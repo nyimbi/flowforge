@@ -32,6 +32,9 @@ flowforge add-jtbd ./more-jobs.json
 # Generate all app skeleton files for a bundle
 flowforge jtbd-generate --jtbd ./jtbd-bundle.json --out ./generated
 
+# Explain what a regen would change without writing files
+flowforge regen-explain --jtbd ./jtbd-bundle.json --out ./generated
+
 # Add custom generated artefacts from a plugin
 flowforge jtbd-generate --jtbd ./jtbd-bundle.json --out ./generated --plugin my_pkg.codegen:PLUGIN
 
@@ -58,6 +61,7 @@ flowforge audit-2026 health --prom-url http://prometheus.local:9090
 | `flowforge new <project> --jtbd <bundle>` | Implemented | Scaffold a new project from a JTBD bundle using Jinja2 backend templates. |
 | `flowforge add-jtbd <bundle>` | Implemented | Idempotently merge a JTBD bundle into an existing project. |
 | `flowforge jtbd-generate --jtbd <bundle> --out <dir>` | Implemented | Run the U19 deterministic generator; emits 12+ files per JTBD. |
+| `flowforge regen-explain --jtbd <bundle> --out <dir>` | Implemented | Explain added/changed/unchanged generated files without writing. |
 | `flowforge jtbd lint --bundle <path>` | Implemented | Lint a JTBD bundle via `flowforge_jtbd.lint.Linter`. |
 | `flowforge jtbd fork <bundle>` | Implemented | Fork a bundle for per-tenant customisation. |
 | `flowforge jtbd migrate` | Implemented | Run a JTBD bundle migration. |
@@ -110,6 +114,12 @@ PLUGIN = GeneratorPlugin(name="example", scope="bundle", emit=emit)
 ```
 
 Run it with `flowforge jtbd-generate --plugin my_plugin:PLUGIN`. Built-in and plugin outputs are sorted deterministically; if multiple emitters write the same path, the later emitter wins just like the built-in pipeline dedup rule.
+
+## Regen Explain
+
+`flowforge regen-explain --jtbd <bundle> --out <dir>` runs the generator in memory and compares every generated file with the target directory. It reports whether each file would be `added`, `changed`, or `unchanged`, including content hashes and the first differing line for changed files in `--format json`.
+
+Use `--include-stale` to also list files under `--out` that are no longer emitted by the current generator. The command exits 1 when drift is present unless `--exit-zero` is set.
 
 ## Configuration
 

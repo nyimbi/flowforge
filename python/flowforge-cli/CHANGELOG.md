@@ -6,6 +6,9 @@
   `GeneratorPlugin` objects to `generate(...)`; CLI users can repeat
   `flowforge jtbd-generate --plugin module:attribute` to append custom
   bundle- or JTBD-scoped generated artefacts.
+- Added `flowforge regen-explain`, a read-only companion to
+  `jtbd-generate` that explains added, changed, unchanged, and optional
+  stale generated files before writing.
 
 ## 0.2.0
 

@@ -43,6 +43,7 @@ from .commands import (
 	polish_copy,
 	pre_upgrade_check,
 	regen_catalog,
+	regen_explain,
 	replay,
 	simulate,
 	status,
@@ -119,6 +120,7 @@ new_workflow.register(app)
 add_jtbd.register(app)
 jtbd_generate.register(app)
 regen_catalog.register(app)
+regen_explain.register(app)
 validate.register(app)
 simulate.register(app)
 diff.register(app)
@@ -154,6 +156,7 @@ _COMMAND_EXAMPLES = {
 	"add-jtbd": "flowforge add-jtbd extra-jtbd.json --project ./apps/claims",
 	"jtbd-generate": "flowforge jtbd-generate --jtbd bundle.json --out generated --force",
 	"regen-catalog": "flowforge regen-catalog --root workflows",
+	"regen-explain": "flowforge regen-explain --jtbd bundle.json --out generated --format json",
 	"validate": "flowforge validate --root workflows",
 	"simulate": "flowforge simulate --def workflows/claim/definition.json --events submit",
 	"diff": "flowforge diff old.json new.json --exit-zero",
@@ -198,16 +201,19 @@ def _apply_example_epilogs(group: typer.Typer, prefix: str = "") -> None:
 			command_info.epilog = f"[bold]--example[/]: {example}"
 	for group_info in group.registered_groups:
 		name = group_info.name
+		typer_instance = group_info.typer_instance
+		if typer_instance is None:
+			continue
 		if not name:
-			info = getattr(group_info.typer_instance, "info", None)
+			info = getattr(typer_instance, "info", None)
 			name = getattr(info, "name", None)
 		if not name:
 			continue
 		key = f"{prefix} {name}".strip()
 		example = _COMMAND_EXAMPLES.get(key)
-		if example and not group_info.typer_instance.info.epilog:
-			group_info.typer_instance.info.epilog = f"[bold]--example[/]: {example}"
-		_apply_example_epilogs(group_info.typer_instance, key)
+		if example and not typer_instance.info.epilog:
+			typer_instance.info.epilog = f"[bold]--example[/]: {example}"
+		_apply_example_epilogs(typer_instance, key)
 
 
 _apply_example_epilogs(app)
