@@ -1757,6 +1757,7 @@ def test_audit_2026_macro_includes_package_readiness_gates() -> None:
         "audit-2026-core-coverage",
         "audit-2026-property-coverage",
         "audit-2026-i18n-coverage",
+        "audit-2026-jtbd-release-lint",
         "audit-2026-closed-package-coverage",
         "audit-2026-pypi-build",
         "audit-2026-polish-copy-sidecar",
@@ -1839,10 +1840,11 @@ def test_ums_parity_has_fail_closed_release_target() -> None:
     assert "pnpm types:check" in check_all
     assert "pnpm runtime-schemas:check" in check_all
     assert "Generated JS schema drift check" in check_all
+    assert "make audit-2026-jtbd-release-lint" in check_all
     assert "make audit-2026-closed-package-coverage" in check_all
     assert "make audit-2026-pypi-build" in check_all
     assert "make audit-2026-polish-copy-sidecar" in check_all
-    assert "20/20  Summary" in check_all
+    assert "21/21  Summary" in check_all
     run_integration = _read("scripts/run_integration.sh")
     assert "bash scripts/run_integration.sh" in run_integration
     assert "path to flowforge repo root" in run_integration

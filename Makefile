@@ -30,7 +30,9 @@ help:
 	@echo "  audit-2026-release-local  fail-closed local release gate; excludes documented visual/browser/UMS/Postgres-live checks"
 	@echo "  audit-2026-release-external  fail-closed external FlowForge release checks"
 	@echo "  audit-2026-release-external-preflight  summarize missing external release prerequisites"
+	@echo "  audit-2026-release-readiness-dashboard  summarize local/external release gate status"
 	@echo "  audit-2026-polish-copy-sidecar  reviewed polish-copy sidecar release evidence"
+	@echo "  check-all-phases          list cacheable scripts/check_all.sh phases"
 	@echo "  audit-2026-unit           per-finding regression tests"
 	@echo "  audit-2026-property       hypothesis property tests"
 	@echo "  audit-2026-integration    cross-package integration tests"
@@ -50,6 +52,7 @@ help:
 	@echo "  audit-2026-core-coverage  flowforge-core 100% statement/branch coverage"
 	@echo "  audit-2026-property-coverage  every generator has a property test + seed uniqueness (W4a / ADR-003)"
 	@echo "  audit-2026-i18n-coverage  no untranslated strings in compliance: JTBDs (W4b / item 17)"
+	@echo "  audit-2026-jtbd-release-lint  strict JTBD quality/compliance lint on release branches"
 	@echo "  audit-2026-closed-package-coverage  100% coverage ratchet for closed shipping packages"
 	@echo "  audit-2026-pypi-build  build/check/smoke the 16 PyPI-publishable packages"
 	@echo "  audit-2026-pypi-build-dist  build/check/smoke uploadable dist/ artifacts"
@@ -79,6 +82,7 @@ audit-2026: \
 		audit-2026-core-coverage \
 		audit-2026-property-coverage \
 		audit-2026-i18n-coverage \
+		audit-2026-jtbd-release-lint \
 		audit-2026-closed-package-coverage \
 		audit-2026-pypi-build \
 		audit-2026-polish-copy-sidecar \
@@ -101,6 +105,7 @@ audit-2026-release-local: \
 		audit-2026-core-coverage \
 		audit-2026-property-coverage \
 		audit-2026-i18n-coverage \
+		audit-2026-jtbd-release-lint \
 		audit-2026-closed-package-coverage \
 		audit-2026-pypi-build \
 		audit-2026-polish-copy-sidecar \
@@ -138,9 +143,17 @@ audit-2026-release-external:
 audit-2026-release-external-preflight:
 	uv run python scripts/audit_2026/check_external_release_preflight.py
 
+.PHONY: audit-2026-release-readiness-dashboard
+audit-2026-release-readiness-dashboard:
+	uv run python scripts/audit_2026/release_readiness_dashboard.py
+
 .PHONY: audit-2026-polish-copy-sidecar
 audit-2026-polish-copy-sidecar:
 	uv run python scripts/audit_2026/check_polish_copy_sidecar.py
+
+.PHONY: audit-2026-jtbd-release-lint
+audit-2026-jtbd-release-lint:
+	uv run python scripts/audit_2026/jtbd_release_lint_gate.py
 
 .PHONY: audit-2026-pypi-build
 audit-2026-pypi-build:
@@ -448,6 +461,31 @@ audit-2026-visual-regression-ssim:
 check-all:
 	bash scripts/check_all.sh
 	$(MAKE) audit-2026
+
+.PHONY: check-all-phases check-all-bootstrap check-all-python check-all-security check-all-javascript check-all-generation check-all-release check-all-integration
+check-all-phases:
+	bash scripts/check_all.sh --list-phases
+
+check-all-bootstrap:
+	FLOWFORGE_CHECK_PHASES=bootstrap bash scripts/check_all.sh
+
+check-all-python:
+	FLOWFORGE_CHECK_PHASES=python bash scripts/check_all.sh
+
+check-all-security:
+	FLOWFORGE_CHECK_PHASES=security bash scripts/check_all.sh
+
+check-all-javascript:
+	FLOWFORGE_CHECK_PHASES=javascript bash scripts/check_all.sh
+
+check-all-generation:
+	FLOWFORGE_CHECK_PHASES=generation bash scripts/check_all.sh
+
+check-all-release:
+	FLOWFORGE_CHECK_PHASES=release bash scripts/check_all.sh
+
+check-all-integration:
+	FLOWFORGE_CHECK_PHASES=integration bash scripts/check_all.sh
 
 # ── v0.2.0 engineering gate ───────────────────────────────────────────────────
 #
