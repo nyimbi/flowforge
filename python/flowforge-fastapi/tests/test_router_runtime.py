@@ -29,6 +29,7 @@ from flowforge_fastapi import (
 	mount_routers,
 	reset_state,
 )
+from flowforge_fastapi.protocols import OptimisticSnapshotStore, RuntimeUnitOfWork
 from flowforge_fastapi.auth import (
 	PrincipalExtractor,
 	csrf_protect,
@@ -809,6 +810,8 @@ async def test_fire_with_unit_of_work_supports_transactional_and_rollback(
 				tenant_id=kwargs["tenant_id"],
 			)
 
+	transactional_store = TransactionalStore()
+	assert isinstance(transactional_store, RuntimeUnitOfWork)
 	result = await _fire_with_unit_of_work(
 		wd=claim_workflow_def,
 		instance=instance,
@@ -816,7 +819,7 @@ async def test_fire_with_unit_of_work_supports_transactional_and_rollback(
 		payload=None,
 		principal=principal,
 		tenant_id="t-1",
-		store=TransactionalStore(),
+		store=transactional_store,
 	)
 	assert result.new_state == "review"
 	assert calls == ["submit"]
@@ -850,6 +853,7 @@ async def test_fire_with_unit_of_work_supports_transactional_and_rollback(
 			self.expected_seq = expected_seq
 
 	cas_store = CasStore()
+	assert isinstance(cas_store, OptimisticSnapshotStore)
 	result = await _fire_with_unit_of_work(
 		wd=claim_workflow_def,
 		instance=instance,

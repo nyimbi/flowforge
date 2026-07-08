@@ -35,6 +35,7 @@ from .auth import (
 	resolve_principal_extractor,
 	resolve_tenant_resolver,
 )
+from .protocols import OptimisticSnapshotStore, RuntimeUnitOfWork
 from .registry import (
 	IdempotencyStore,
 	InstanceStore,
@@ -67,12 +68,11 @@ async def _fire_with_unit_of_work(
 	view matches reality.
 
 	The deep-copy is the price of the rollback contract for an in-memory
-	store; production hosts that wrap a real DB will swap this helper for
-	a transactional ``async with store.transaction(): ...`` once the
-	UoW protocol lands (audit-fix-plan §13.7).
+	store; production stores can implement ``RuntimeUnitOfWork`` to run
+	the fire and persistence path atomically.
 	"""
-	if (fire_and_commit := getattr(store, "fire_and_commit", None)) is not None:
-		return await fire_and_commit(
+	if isinstance(store, RuntimeUnitOfWork):
+		return await store.fire_and_commit(
 			wd=wd,
 			instance=instance,
 			event=event,
@@ -92,8 +92,8 @@ async def _fire_with_unit_of_work(
 		tenant_id=tenant_id,
 	)
 	try:
-		if (compare_and_put := getattr(store, "compare_and_put", None)) is not None:
-			await compare_and_put(instance, expected_seq=expected_seq)
+		if isinstance(store, OptimisticSnapshotStore):
+			await store.compare_and_put(instance, expected_seq=expected_seq)
 		elif isinstance(store, InstanceStore):
 			await store.put(instance, tenant_id=tenant_id)
 		else:

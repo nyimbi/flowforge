@@ -47,6 +47,7 @@ from .registry import (
 	get_registry,
 	reset_state,
 )
+from .protocols import OptimisticSnapshotStore, RuntimeUnitOfWork
 from .router_designer import build_designer_router
 from .router_runtime import build_runtime_router
 from .ws import WorkflowEventsHub, build_ws_router, get_events_hub
@@ -162,7 +163,9 @@ __all__ = [
 	"IdempotencyClaim",
 	"IdempotencyStore",
 	"InstanceStore",
+	"OptimisticSnapshotStore",
 	"PrincipalExtractor",
+	"RuntimeUnitOfWork",
 	"StaticPrincipalExtractor",
 	"StaticTenantResolver",
 	"TenantResolver",
