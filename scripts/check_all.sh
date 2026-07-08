@@ -222,12 +222,13 @@ pnpm audit --prod
 ok "JS production dependency audit clean"
 cd "$FRAMEWORK_ROOT"
 
-# ---------- Step 8: Generated TypeScript schema drift check -----------
+# ---------- Step 8: Generated JS schema drift check -------------------
 
-step "8/20  Generated TypeScript schema drift check"
+step "8/20  Generated JS schema drift check"
 cd "$FRAMEWORK_ROOT/js"
 pnpm types:check
-ok "generated TypeScript schema types are current"
+pnpm runtime-schemas:check
+ok "generated JS schemas and TypeScript types are current"
 cd "$FRAMEWORK_ROOT"
 
 # ---------- Step 9: JS typecheck (pnpm -r build covers all pkgs) -----

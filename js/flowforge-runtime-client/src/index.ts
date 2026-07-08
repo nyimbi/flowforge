@@ -8,7 +8,7 @@
  * - `FlowforgeWsClient` — WebSocket subscription client with exponential-backoff reconnect
  * - `useFlowforgeWorkflow` — React hook combining REST + WS for a single instance
  * - `useTenantQueryKey` — host-pluggable React Query key builder
- * - Zod schemas and TypeScript types for all API shapes
+ * - OpenAPI-generated Zod schemas and TypeScript types for API shapes
  */
 
 export {

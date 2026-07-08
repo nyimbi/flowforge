@@ -44,6 +44,22 @@ class ValidateResponse(BaseModel):
 	warnings: list[str]
 
 
+class DefSummary(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	key: str
+	version: str
+	subject_kind: str
+	initial_state: str
+	states: list[str]
+
+
+class ListDefsResponse(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	defs: list[DefSummary]
+
+
 def build_designer_router(
 	*,
 	principal_extractor: PrincipalExtractor | None = None,
@@ -67,12 +83,14 @@ def build_designer_router(
 	async def _principal(req_principal: Principal = Depends(extractor)) -> Principal:
 		return req_principal
 
-	@router.get("/defs")
+	@router.get("/defs", response_model=ListDefsResponse)
 	async def list_defs(
 		registry: WorkflowDefRegistry = Depends(get_registry),
 		_: Principal = Depends(_principal),
-	) -> dict[str, Any]:
-		return {"defs": registry.list()}
+	) -> ListDefsResponse:
+		return ListDefsResponse(
+			defs=[DefSummary.model_validate(row) for row in registry.list()]
+		)
 
 	@router.get("/defs/{key}")
 	async def get_def(
@@ -123,4 +141,10 @@ def build_designer_router(
 	return router
 
 
-__all__ = ["ValidateRequest", "ValidateResponse", "build_designer_router"]
+__all__ = [
+	"DefSummary",
+	"ListDefsResponse",
+	"ValidateRequest",
+	"ValidateResponse",
+	"build_designer_router",
+]

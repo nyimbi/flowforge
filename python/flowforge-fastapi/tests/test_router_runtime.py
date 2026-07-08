@@ -673,8 +673,14 @@ async def test_openapi_documents_runtime_wiring_and_write_headers(
 	assert "TenantResolver" in create["description"]
 
 	components = schema["components"]["schemas"]
+	list_defs_schema = components["ListDefsResponse"]
+	def_summary_schema = components["DefSummary"]
 	create_schema = components["CreateInstanceRequest"]
 	fire_schema = components["FireEventRequest"]
+	assert list_defs_schema["properties"]["defs"]["items"]["$ref"].endswith(
+		"/DefSummary"
+	)
+	assert def_summary_schema["properties"]["states"]["items"]["type"] == "string"
 	assert create_schema["examples"][0]["def_key"] == "demo_claim"
 	assert fire_schema["examples"][0]["event"] == "submit"
 

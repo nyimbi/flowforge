@@ -6,6 +6,8 @@
   "scripts": {
     "types:gen": "pnpm --filter @flowforge/types gen",
     "types:check": "pnpm --filter @flowforge/types gen:check",
+    "runtime-schemas:gen": "pnpm --filter @flowforge/runtime-client gen:schemas",
+    "runtime-schemas:check": "pnpm --filter @flowforge/runtime-client gen:schemas:check",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "build": "pnpm -r build"

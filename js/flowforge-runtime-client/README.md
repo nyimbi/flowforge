@@ -11,6 +11,21 @@ Typed REST and WebSocket client for the `flowforge-fastapi` backend.
 - Cookie auth with double-submit-cookie CSRF (`X-CSRF-Token`)
 - Idempotency-Key on all mutating requests
 - Retry with exponential backoff + jitter on transient failures
+- OpenAPI-generated response schemas from the `flowforge-fastapi` Pydantic models
+
+## Generated Schemas
+
+Response validators in `src/generated/schemas.ts` are generated from the
+`flowforge-fastapi` OpenAPI component schemas:
+
+```bash
+pnpm --filter @flowforge/runtime-client gen:schemas
+pnpm --filter @flowforge/runtime-client gen:schemas:check
+```
+
+The main `scripts/check_all.sh` gate runs `pnpm runtime-schemas:check`, so
+Python API model changes must include regenerated client schemas in the same
+change.
 
 ## Quick start
 

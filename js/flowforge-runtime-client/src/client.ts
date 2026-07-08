@@ -12,7 +12,33 @@
  * `maxAttempts` times with exponential backoff + jitter.
  */
 
-import { z } from "zod";
+import {
+  fireResultViewSchema,
+  instanceViewSchema,
+  listDefsResponseSchema,
+  validateResponseSchema,
+} from "./generated/schemas.js";
+import type {
+  DefSummary,
+  FireResultView,
+  InstanceView,
+  ValidateResponse,
+} from "./generated/schemas.js";
+
+export {
+  defSummarySchema,
+  fireResultViewSchema,
+  instanceViewSchema,
+  listDefsResponseSchema,
+  validateResponseSchema,
+} from "./generated/schemas.js";
+export type {
+  DefSummary,
+  FireResultView,
+  InstanceView,
+  ListDefsResponse,
+  ValidateResponse,
+} from "./generated/schemas.js";
 
 // ---------------------------------------------------------------------------
 // Error
@@ -28,53 +54,18 @@ export class FlowforgeApiError extends Error {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Zod schemas — mirror the Pydantic models in router_designer.py /
-// router_runtime.py exactly.
-// ---------------------------------------------------------------------------
+interface ResponseSchema<T> {
+  parse(value: unknown): T;
+}
 
-export const defSummarySchema = z.object({
-  key: z.string(),
-  version: z.string(),
-  subject_kind: z.string(),
-  initial_state: z.string(),
-  states: z.array(z.string()),
-});
-
-export const instanceViewSchema = z.object({
-  id: z.string(),
-  def_key: z.string(),
-  def_version: z.string(),
-  state: z.string(),
-  context: z.record(z.unknown()),
-  history: z.array(z.string()),
-  saga: z.array(z.record(z.unknown())),
-  created_entities: z.array(z.tuple([z.string(), z.record(z.unknown())])),
-});
-
-export const fireResultViewSchema = z.object({
-  instance: instanceViewSchema,
-  matched_transition_id: z.string().nullable(),
-  new_state: z.string(),
-  terminal: z.boolean(),
-  audit_event_kinds: z.array(z.string()),
-  outbox_kinds: z.array(z.string()),
-});
-
-export const validateResponseSchema = z.object({
-  ok: z.boolean(),
-  errors: z.array(z.string()),
-  warnings: z.array(z.string()),
-});
-
-export const listDefsResponseSchema = z.object({
-  defs: z.array(defSummarySchema),
-});
-
-export type DefSummary = z.infer<typeof defSummarySchema>;
-export type InstanceView = z.infer<typeof instanceViewSchema>;
-export type FireResultView = z.infer<typeof fireResultViewSchema>;
-export type ValidateResponse = z.infer<typeof validateResponseSchema>;
+const recordResponseSchema: ResponseSchema<Record<string, unknown>> = {
+  parse(value: unknown): Record<string, unknown> {
+    if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      return value as Record<string, unknown>;
+    }
+    throw new TypeError("Expected JSON object response");
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Request body types
@@ -172,7 +163,7 @@ export class FlowforgeClient {
   private async fetch<T>(
     method: string,
     path: string,
-    schema: z.ZodType<T>,
+    schema: ResponseSchema<T>,
     opts: {
       body?: unknown;
       idempotencyKey?: string;
@@ -259,7 +250,11 @@ export class FlowforgeClient {
   /** Fetch a single definition by key (and optional version). */
   getDef(key: string, version?: string): Promise<Record<string, unknown>> {
     const qs = version ? `?version=${encodeURIComponent(version)}` : "";
-    return this.fetch("GET", `/defs/${encodeURIComponent(key)}${qs}`, z.record(z.unknown()));
+    return this.fetch(
+      "GET",
+      `/defs/${encodeURIComponent(key)}${qs}`,
+      recordResponseSchema,
+    );
   }
 
   /** Validate a workflow definition JSON. */
@@ -269,7 +264,7 @@ export class FlowforgeClient {
 
   /** Fetch the full workflow catalog. */
   getCatalog(): Promise<Record<string, unknown>> {
-    return this.fetch("GET", "/catalog", z.record(z.unknown()));
+    return this.fetch("GET", "/catalog", recordResponseSchema);
   }
 
   // -------------------------------------------------------------------------

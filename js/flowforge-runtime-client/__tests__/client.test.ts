@@ -151,6 +151,27 @@ describe("FlowforgeClient — designer", () => {
     });
   });
 
+  it("listDefs rejects responses that drift from generated OpenAPI schemas", async () => {
+    server.use(
+      http.get(`${BASE}/defs`, () =>
+        HttpResponse.json({
+          defs: [
+            {
+              key: "claim-intake",
+              version: "1.0.0",
+              subject_kind: "claim",
+              initial_state: "draft",
+              states: "draft",
+            },
+          ],
+        }),
+      ),
+    );
+
+    const client = makeClient();
+    await expect(client.listDefs()).rejects.toMatchObject({ status: 0 });
+  });
+
   it("getDef returns a workflow def JSON blob", async () => {
     const client = makeClient();
     const def = await client.getDef("claim-intake");

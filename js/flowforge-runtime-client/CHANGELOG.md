@@ -14,5 +14,5 @@ Initial release (U16).
 - Cookie auth (`credentials: "include"`) + double-submit-cookie CSRF (`X-CSRF-Token`)
 - Idempotency-Key header on all writes
 - Retry/backoff on network errors and 5xx responses
-- Zod schemas for all API response shapes
-- 23 vitest tests covering REST, WS, retry, CSRF, idempotency, and hook utilities
+- OpenAPI-generated Zod schemas for all API response shapes
+- Vitest tests covering REST, WS, retry, CSRF, idempotency, and hook utilities

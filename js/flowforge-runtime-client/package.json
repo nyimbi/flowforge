@@ -10,6 +10,8 @@
     ".": "./src/index.ts"
   },
   "scripts": {
+    "gen:schemas": "uv run python scripts/gen_schemas.py",
+    "gen:schemas:check": "uv run python scripts/gen_schemas.py --check",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
