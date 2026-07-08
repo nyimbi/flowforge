@@ -41,6 +41,27 @@ async def test_connector_result_defaults():
 	assert r.error == "boom"
 
 
+async def test_connector_base_async_context_manager_calls_close():
+	class CloseTrackingConnector(ConnectorBase):
+		connector_id = "close_tracking"
+
+		def __init__(self) -> None:
+			self.closed = False
+
+		async def execute(self, payload):
+			_ = payload
+			return ConnectorResult(ok=True)
+
+		async def close(self) -> None:
+			self.closed = True
+
+	connector = CloseTrackingConnector()
+	async with connector as entered:
+		assert entered is connector
+		assert connector.closed is False
+	assert connector.closed is True
+
+
 # ---------------------------------------------------------------------------
 # HTTPWebhookConnector
 # ---------------------------------------------------------------------------

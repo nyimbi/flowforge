@@ -6,6 +6,8 @@
   `payload_models` while preserving legacy dict payload compatibility.
 - Added injectable HTTP retry/backoff/rate-limit policy hooks for HTTP-based
   connectors. Defaults preserve single-attempt behavior.
+- Added async context-manager lifecycle support on `ConnectorBase`; stateful
+  connectors release held clients from `close()` on context exit.
 
 ## 0.1.0
 

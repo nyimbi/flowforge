@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any, ClassVar, Protocol, TypeAlias
+from types import TracebackType
+from typing import Any, ClassVar, Protocol, Self, TypeAlias
 
 
 class ConnectorPayload(Protocol):
@@ -54,6 +55,25 @@ class ConnectorBase(ABC):
 		Implementations MUST NOT raise — wrap failures in a
 		:class:`ConnectorResult` with ``ok=False``.
 		"""
+
+	async def close(self) -> None:
+		"""Release connector-owned resources.
+
+		Most starter connectors create clients per call and have nothing to
+		close. Stateful connectors such as Kafka/SQS override this.
+		"""
+
+	async def __aenter__(self) -> Self:
+		return self
+
+	async def __aexit__(
+		self,
+		exc_type: type[BaseException] | None,
+		exc: BaseException | None,
+		tb: TracebackType | None,
+	) -> None:
+		_ = exc_type, exc, tb
+		await self.close()
 
 	async def verify_webhook(self, body: bytes, headers: dict[str, str]) -> bool:
 		"""Verify an inbound webhook signature.

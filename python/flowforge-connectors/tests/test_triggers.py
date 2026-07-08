@@ -148,6 +148,17 @@ async def test_kafka_trigger_close_noop_if_no_consumer():
 	await t.close()  # should not raise
 
 
+async def test_kafka_trigger_async_context_manager_closes_consumer():
+	mock_consumer = AsyncMock()
+	mock_consumer.stop = AsyncMock()
+	t = KafkaTrigger(topic="t", bootstrap_servers="x:9092")
+	async with t as entered:
+		assert entered is t
+		t._consumer = mock_consumer
+	mock_consumer.stop.assert_awaited_once()
+	assert t._consumer is None
+
+
 # ---------------------------------------------------------------------------
 # SQSTrigger — construction validation
 # ---------------------------------------------------------------------------

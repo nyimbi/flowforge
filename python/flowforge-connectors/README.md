@@ -23,6 +23,8 @@ described in the root project documentation.
 
 All connectors subclass `ConnectorBase` and return `ConnectorResult` instead of
 raising operational failures.
+Connectors can be used as async context managers; `ConnectorBase.__aexit__`
+calls `close()`, and stateful connectors override `close()` to release clients.
 
 Each connector also exposes a `payload_models` catalog keyed by operation name.
 Models are frozen dataclasses with `from_payload(...)` and `to_payload()` helpers,
@@ -48,6 +50,9 @@ if not result.ok:
 slack = SlackConnector("https://hooks.slack.com/services/T000/B000/xxxx")
 payload = SlackMessagePayload(text="workflow completed")
 result = await slack.execute(payload)
+
+async with slack:
+    await slack.execute(payload)
 ```
 
 Webhook verifiers implement `verify_webhook(body, headers)` and return a boolean
