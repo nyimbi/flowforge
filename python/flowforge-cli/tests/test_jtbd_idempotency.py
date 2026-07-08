@@ -256,6 +256,35 @@ def test_router_requires_host_auth_and_explicit_tenant() -> None:
 	assert 'Principal(user_id="anonymous"' not in router.content
 
 
+def test_router_enforces_event_permissions_before_idempotency_claim() -> None:
+	files = generate(_bundle())
+	(router,) = [
+		f for f in files if f.path.endswith("/routers/claim_intake_router.py")
+	]
+	assert "from ..permissions import has as _role_has_permission" in router.content
+	assert 'EVENT_PERMISSIONS: dict[str, tuple[str, ...]] = {' in router.content
+	assert '"submit": (' in router.content
+	assert '"claim_intake.submit"' in router.content
+	assert "def _require_event_permission(event: str, principal: Principal) -> None:" in router.content
+	assert "status.HTTP_403_FORBIDDEN" in router.content
+	assert "_require_event_permission(body.event, principal)" in router.content
+	assert router.content.index("_require_event_permission(body.event, principal)") < router.content.index(
+		"check_idempotency_key("
+	)
+
+
+def test_authorization_tests_emitted_per_event_permission() -> None:
+	files = generate(_bundle())
+	(auth_test,) = [
+		f for f in files if f.path.endswith("/claim_intake/test_authorization.py")
+	]
+	assert 'from idem_demo.routers.claim_intake_router import _require_event_permission' in auth_test.content
+	assert '("submit", "claim_intake.submit")' in auth_test.content
+	assert "test_event_permission_denies_principal_without_role" in auth_test.content
+	assert "test_event_permission_allows_configured_role" in auth_test.content
+	assert 'roles=("adjuster",)' in auth_test.content
+
+
 def test_generated_workflow_adapter_keeps_stable_instance_when_id_supplied() -> None:
 	files = generate(_bundle())
 	(adapter,) = [

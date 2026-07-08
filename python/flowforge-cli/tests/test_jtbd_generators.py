@@ -168,6 +168,7 @@ def test_generate_emits_at_least_12_files_for_one_jtbd() -> None:
 		"backend/migrations/versions/",
 		"backend/migrations/env.py",
 		"backend/alembic.ini",
+		"backend/tests/claim_intake/test_authorization.py",
 		"backend/tests/claim_intake/test_simulation.py",
 		"frontend/src/components/claim-intake/ClaimIntakeStep.tsx",
 		"frontend/src/app/claim-intake/page.tsx",
@@ -370,6 +371,14 @@ def test_cross_bundle_permissions_dedup() -> None:
 	flat = " ".join(lines)
 	assert "claim_intake.submit" in flat
 	assert "claim_payout.submit" in flat
+
+
+def test_generated_permissions_fail_closed_for_unknown_role() -> None:
+	files = generate(_claim_bundle())
+	(perms,) = [f for f in files if f.path.endswith("permissions.py")]
+
+	assert "ROLE_PERMISSIONS.get(role, ())" in perms.content
+	assert "ROLE_PERMISSIONS.get(role, PERMISSIONS)" not in perms.content
 
 
 def test_cross_bundle_audit_topics_dedup() -> None:
