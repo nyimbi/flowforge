@@ -67,15 +67,43 @@ describe("test_JS_04_undo_redo_version_gate", () => {
 			},
 		});
 		expect(store.getState().version).toBe(2);
+		expect(store.getState().collaboration.conflict).toMatchObject({
+			reason: "remote_patch_during_undo",
+			localVersion: 1,
+			remoteVersion: 2,
+		});
 
 		// User now hits redo. The future entry's version (2) equals the
 		// current version (2) — NOT current+1 — so the gate rejects.
 		const res = safeRedo(store);
 		expect(res.ok).toBe(false);
 		expect(res.message).toContain("collaborator");
+		expect(store.getState().collaboration.conflict).toBeNull();
 		// Store untouched.
 		const states = store.getState().workflow.states.map((s) => s.id);
 		expect(states).toEqual(["a", "collab"]);
+	});
+
+	it("raw remote patches persist collaboration conflicts in store state", () => {
+		const store = createDesignerStore();
+		store.getState().addState(_state("a"));
+		safeUndo(store);
+
+		store.getState().applyRemotePatch({
+			workflow: {
+				...store.getState().workflow,
+				states: [_state("remote")],
+			},
+		});
+
+		const conflict = store.getState().collaboration.conflict;
+		expect(conflict?.message).toContain("collaborator");
+		expect(conflict).toMatchObject({
+			reason: "remote_patch_during_undo",
+			localVersion: 0,
+			remoteVersion: 1,
+		});
+		expect(safeRedo(store).ok).toBe(false);
 	});
 
 	it("safeUndo / safeRedo report empty stacks with a friendly message", () => {

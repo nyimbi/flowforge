@@ -233,11 +233,13 @@ describe("test_IT_03_simultaneous_edit_conflict", () => {
 			"alpha",
 			"collab_only",
 		]);
+		expect(store.getState().collaboration.conflict?.message).toMatch(/collaborator/i);
 
 		// User now hits redo. The conflict tracker rejects with a clear message.
 		const redo = safeRedo(store);
 		expect(redo.ok).toBe(false);
 		expect(redo.message).toMatch(/collaborator/i);
+		expect(store.getState().collaboration.conflict).toBeNull();
 
 		// State is unchanged — collaborator's patch survives.
 		expect(store.getState().workflow.states.map((s) => s.id)).toEqual([

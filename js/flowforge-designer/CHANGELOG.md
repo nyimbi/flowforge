@@ -5,6 +5,9 @@
 - Added host-extensible node palettes for `Designer` and `createDesignerStore`,
   including typed palette item exports, default-palette replacement by `type`,
   and an option to hide built-in palette items.
+- Persisted collaboration conflict metadata in `DesignerState` so hosts can
+  save, display, and clear remote-patch redo conflicts without relying on
+  process-local helper state.
 
 ## 0.1.0 — U18
 

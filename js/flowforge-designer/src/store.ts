@@ -47,12 +47,25 @@ export type SelectionKind =
 	| { kind: "field"; id: string }
 	| { kind: "none" };
 
+export interface DesignerCollaborationConflict {
+	reason: "remote_patch_during_undo";
+	message: string;
+	localVersion: number;
+	remoteVersion: number;
+}
+
+export interface DesignerCollaborationState {
+	pendingUndoCount: number;
+	conflict: DesignerCollaborationConflict | null;
+}
+
 export interface DesignerState {
 	workflow: WorkflowDef;
 	form: FormSpec | null;
 	selection: SelectionKind;
 	nodes: DesignerNodeMap;
 	nodePalette: NodePaletteItem[];
+	collaboration: DesignerCollaborationState;
 	/**
 	 * Designer-local version counter. Increments on every mutating
 	 * action; participates in undo/redo snapshots so the safeRedo
@@ -69,6 +82,7 @@ export interface DesignerState {
 		items: readonly NodePaletteItem[],
 		options?: { includeDefaultNodePalette?: boolean },
 	) => void;
+	clearCollaborationConflict: () => void;
 	updateState: (id: string, patch: Partial<WorkflowState>) => void;
 	updateNodePosition: (id: string, position: CanvasPosition) => void;
 	removeState: (id: string) => void;
@@ -269,6 +283,44 @@ const paletteItemByType = (
 	type: NodePaletteType,
 ): NodePaletteItem | undefined => items.find((item) => item.type === type);
 
+const COLLABORATION_CONFLICT_MESSAGE =
+	"A collaborator updated this workflow while undo was in progress. " +
+	"Redo refused to overwrite their change — please refresh and " +
+	"re-apply your edit if it still applies.";
+
+const emptyCollaborationState = (): DesignerCollaborationState => ({
+	pendingUndoCount: 0,
+	conflict: null,
+});
+
+const localMutationCollaborationState = (): DesignerCollaborationState =>
+	emptyCollaborationState();
+
+const remotePatchCollaborationState = (
+	version: number,
+	collaboration: DesignerCollaborationState,
+): DesignerCollaborationState => ({
+	pendingUndoCount: 0,
+	conflict:
+		collaboration.pendingUndoCount > 0
+			? {
+					reason: "remote_patch_during_undo",
+					message: COLLABORATION_CONFLICT_MESSAGE,
+					localVersion: version,
+					remoteVersion: version + 1,
+				}
+			: collaboration.conflict,
+});
+
+const updateCollaboration = (
+	store: DesignerStore,
+	updater: (current: DesignerCollaborationState) => DesignerCollaborationState,
+): void => {
+	store.setState((state) => ({
+		collaboration: updater(state.collaboration),
+	}));
+};
+
 const removeWorkflowElements = (
 	workflow: WorkflowDef,
 	stateIds: Set<string>,
@@ -328,10 +380,19 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 				 */
 				const bump = <T extends Partial<DesignerState>>(
 					producer: (s: DesignerState) => T,
-				): ((s: DesignerState) => T & { version: number }) => {
+				): ((s: DesignerState) => T & {
+					collaboration: DesignerCollaborationState;
+					version: number;
+				}) => {
 					return (s) => {
 						const partial = producer(s);
-						return { ...partial, version: s.version + 1 } as T & {
+						return {
+							...partial,
+							collaboration:
+								partial.collaboration ?? localMutationCollaborationState(),
+							version: s.version + 1,
+						} as T & {
+							collaboration: DesignerCollaborationState;
 							version: number;
 						};
 					};
@@ -343,6 +404,7 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 					selection: { kind: "none" },
 					nodes: initialNodes,
 					nodePalette: initialNodePalette,
+					collaboration: emptyCollaborationState(),
 					version: 0,
 
 					setWorkflow: (wf) =>
@@ -402,6 +464,14 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 						set({
 							nodePalette: normalizeNodePalette(items, options),
 						}),
+
+					clearCollaborationConflict: () =>
+						set((s) => ({
+							collaboration: {
+								...s.collaboration,
+								conflict: null,
+							},
+						})),
 
 					updateState: (id, patch) =>
 						set(
@@ -585,6 +655,10 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 									workflow: withSerializedNodes(workflow, nodes),
 									nodes,
 									form: patch.form !== undefined ? patch.form : s.form,
+									collaboration: remotePatchCollaborationState(
+										s.version,
+										s.collaboration,
+									),
 								};
 							}),
 						),
@@ -629,42 +703,12 @@ export interface SafeRedoResult {
 }
 
 /**
- * Per-store collaboration state, kept outside the zustand snapshot so it
- * survives the temporal middleware's undo/redo replays. Tracks:
- *
- * - ``undoCount`` — number of pending undos that haven't been redone or
- *   invalidated by a user mutation. Incremented in ``safeUndo``, reset
- *   when the user makes a normal mutation (the ``bump`` helper) or
- *   redoes successfully.
- * - ``conflict`` — set to ``true`` by ``applyRemotePatch`` when it lands
- *   while ``undoCount > 0``. Cleared by the next ``safeRedo`` call (which
- *   surfaces the conflict message and refuses the redo).
- */
-interface CollabState {
-	undoCount: number;
-	conflict: boolean;
-}
-
-const _collab = new WeakMap<object, CollabState>();
-
-function _collabFor(store: DesignerStore): CollabState {
-	let s = _collab.get(store);
-	if (!s) {
-		s = { undoCount: 0, conflict: false };
-		_collab.set(store, s);
-	}
-	return s;
-}
-
-/**
- * Mark the store as "non-collab mutation just happened". Called by the
- * `bump` helper inside ``createDesignerStore`` so user edits reset the
- * pending-undo counter (the temporal middleware just cleared the future
- * stack so a redo would be impossible anyway).
+ * Mark the store as "non-collab mutation just happened". Public for older
+ * test harnesses; normal store mutations now reset the same persisted
+ * collaboration state through the `bump` helper.
  */
 export function _resetUndoCount(store: DesignerStore): void {
-	const c = _collabFor(store);
-	c.undoCount = 0;
+	updateCollaboration(store, () => emptyCollaborationState());
 }
 
 /**
@@ -673,11 +717,10 @@ export function _resetUndoCount(store: DesignerStore): void {
  * clear user message rather than dropping the redo silently.
  */
 export function _markRemotePatch(store: DesignerStore): void {
-	const c = _collabFor(store);
-	if (c.undoCount > 0) {
-		c.conflict = true;
-	}
-	c.undoCount = 0;
+	const version = store.getState().version;
+	updateCollaboration(store, (collaboration) =>
+		remotePatchCollaborationState(version, collaboration),
+	);
 }
 
 /**
@@ -692,15 +735,16 @@ export function _markRemotePatch(store: DesignerStore): void {
  * ```
  */
 export function safeRedo(store: DesignerStore): SafeRedoResult {
-	const collab = _collabFor(store);
-	if (collab.conflict) {
-		collab.conflict = false;
+	const conflict = store.getState().collaboration.conflict;
+	if (conflict) {
+		updateCollaboration(store, (collaboration) => ({
+			...collaboration,
+			conflict: null,
+			pendingUndoCount: 0,
+		}));
 		return {
 			ok: false,
-			message:
-				"A collaborator updated this workflow while undo was in progress. " +
-				"Redo refused to overwrite their change — please refresh and " +
-				"re-apply your edit if it still applies.",
+			message: conflict.message,
 		};
 	}
 	const temporalApi = (store as unknown as {
@@ -716,21 +760,23 @@ export function safeRedo(store: DesignerStore): SafeRedoResult {
 		return { ok: false, message: "Nothing to redo." };
 	}
 	redo();
-	collab.undoCount = Math.max(0, collab.undoCount - 1);
+	updateCollaboration(store, (collaboration) => ({
+		...collaboration,
+		conflict: null,
+		pendingUndoCount: Math.max(0, collaboration.pendingUndoCount - 1),
+	}));
 	return { ok: true };
 }
 
 /**
- * Apply a remote collaborator patch and update the conflict tracker
- * atomically. Always call this rather than ``store.getState().applyRemotePatch``
- * directly — the latter only mutates state, this also flags a pending
- * conflict so the next ``safeRedo`` surfaces the collaboration message.
+ * Apply a remote collaborator patch and update the persisted conflict state
+ * atomically. The raw store action also records the conflict; this helper is
+ * kept as the recommended public API.
  */
 export function applyRemotePatch(
 	store: DesignerStore,
 	patch: { workflow?: WorkflowDef; form?: FormSpec | null },
 ): void {
-	_markRemotePatch(store);
 	store.getState().applyRemotePatch(patch);
 }
 
@@ -751,7 +797,9 @@ export function safeUndo(store: DesignerStore): SafeRedoResult {
 		return { ok: false, message: "Nothing to undo." };
 	}
 	undo();
-	const collab = _collabFor(store);
-	collab.undoCount += 1;
+	updateCollaboration(store, (collaboration) => ({
+		...collaboration,
+		pendingUndoCount: collaboration.pendingUndoCount + 1,
+	}));
 	return { ok: true };
 }

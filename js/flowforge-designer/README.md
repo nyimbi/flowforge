@@ -58,6 +58,14 @@ The store is a vanilla Zustand store wrapped with `zundo`. Selection state is
 intentionally excluded from the temporal partial so cursor moves do not consume
 undo slots.
 
+## Collaboration Conflicts
+
+`safeUndo`, `safeRedo`, and `applyRemotePatch` coordinate through
+`store.getState().collaboration`. When a remote patch lands while a redo is
+pending, the store records a serializable `collaboration.conflict` object with
+the user-facing message and the local/remote version numbers. Calling
+`safeRedo(store)` returns the same message and clears the persisted conflict.
+
 ## Node Palette Extensions
 
 Hosts can extend or replace the canvas node palette through `nodePalette`.

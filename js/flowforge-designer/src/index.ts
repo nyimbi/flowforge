@@ -32,6 +32,8 @@ export {
 	safeUndo,
 	type BuiltInNodePaletteType,
 	type CreateStoreOptions,
+	type DesignerCollaborationConflict,
+	type DesignerCollaborationState,
 	type DesignerState,
 	type DesignerStore,
 	type NodePaletteItem,
