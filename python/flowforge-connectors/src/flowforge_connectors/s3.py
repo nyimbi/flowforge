@@ -5,7 +5,13 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import (
+	PayloadValidationError,
+	S3PresignedPutPayload,
+	S3PutObjectPayload,
+	parse_s3_payload,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -19,6 +25,10 @@ class S3Connector(ConnectorBase):
 	"""
 
 	connector_id = "s3"
+	payload_models = {
+		"put_presigned": S3PresignedPutPayload,
+		"put_object": S3PutObjectPayload,
+	}
 
 	def __init__(
 		self,
@@ -31,19 +41,18 @@ class S3Connector(ConnectorBase):
 		self._secret_key = aws_secret_access_key
 		self._region = region
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
-		presigned_url = payload.get("presigned_url")
-		content = payload.get("content", b"")
-		if isinstance(content, str):
-			content = content.encode()
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
+		try:
+			model = parse_s3_payload(payload)
+		except PayloadValidationError as exc:
+			return ConnectorResult(ok=False, error=f"S3: {exc}")
 
-		if presigned_url:
-			return await self._put_presigned(presigned_url, content, payload.get("content_type", "application/octet-stream"))
+		if isinstance(model, S3PresignedPutPayload):
+			return await self._put_presigned(model.presigned_url, model.content, model.content_type)
 
-		bucket = payload.get("bucket", "")
-		key = payload.get("key", "")
-		if not bucket or not key:
-			return ConnectorResult(ok=False, error="S3: provide presigned_url or (bucket + key) in payload")
+		bucket = model.bucket
+		key = model.key
+		content = model.content
 
 		try:
 			import aiobotocore.session  # type: ignore[import]

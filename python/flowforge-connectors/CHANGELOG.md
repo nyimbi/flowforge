@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added typed payload dataclasses per connector operation. Connectors expose
+  `payload_models` while preserving legacy dict payload compatibility.
+
 ## 0.1.0
 
 - Added the incubating connector SDK with `ConnectorBase` and `ConnectorResult`.

@@ -7,7 +7,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Any
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import PayloadValidationError, SMTPEmailPayload
 
 _log = logging.getLogger(__name__)
 
@@ -16,6 +17,7 @@ class SMTPConnector(ConnectorBase):
 	"""Send email via SMTP using aiosmtplib."""
 
 	connector_id = "smtp"
+	payload_models = {"send_email": SMTPEmailPayload}
 
 	def __init__(
 		self,
@@ -34,20 +36,18 @@ class SMTPConnector(ConnectorBase):
 		self._from = from_addr
 		self._use_tls = use_tls
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
-		to = payload.get("to", "")
-		subject = payload.get("subject", "(no subject)")
-		body_text = payload.get("body", "")
-		body_html = payload.get("body_html", "")
-		if not to:
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
+		try:
+			model = SMTPEmailPayload.from_payload(payload)
+		except PayloadValidationError:
 			return ConnectorResult(ok=False, error="SMTP: 'to' is required in payload")
 		msg = MIMEMultipart("alternative")
-		msg["Subject"] = subject
+		msg["Subject"] = model.subject
 		msg["From"] = self._from
-		msg["To"] = to
-		msg.attach(MIMEText(body_text, "plain"))
-		if body_html:
-			msg.attach(MIMEText(body_html, "html"))
+		msg["To"] = model.to
+		msg.attach(MIMEText(model.body, "plain"))
+		if model.body_html:
+			msg.attach(MIMEText(model.body_html, "html"))
 		try:
 			import aiosmtplib
 			await aiosmtplib.send(
@@ -58,7 +58,7 @@ class SMTPConnector(ConnectorBase):
 				password=self._password or None,
 				start_tls=self._use_tls,
 			)
-			return ConnectorResult(ok=True, data={"to": to})
+			return ConnectorResult(ok=True, data={"to": model.to})
 		except Exception as exc:
 			_log.error("SMTPConnector.execute failed: %s", exc)
 			return ConnectorResult(ok=False, error=str(exc))

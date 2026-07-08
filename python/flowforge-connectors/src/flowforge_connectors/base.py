@@ -12,7 +12,18 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar, Protocol, TypeAlias
+
+
+class ConnectorPayload(Protocol):
+	"""Typed payload model accepted by connectors."""
+
+	def to_payload(self) -> dict[str, Any]:
+		"""Return the legacy dict shape for compatibility."""
+		...
+
+
+PayloadInput: TypeAlias = dict[str, Any] | ConnectorPayload
 
 
 @dataclass(frozen=True)
@@ -34,9 +45,10 @@ class ConnectorBase(ABC):
 
 	#: Human-readable name, used in logs and audit events.
 	connector_id: str = "unknown"
+	payload_models: ClassVar[dict[str, type[Any]]] = {}
 
 	@abstractmethod
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		"""Execute the connector action described by *payload*.
 
 		Implementations MUST NOT raise — wrap failures in a

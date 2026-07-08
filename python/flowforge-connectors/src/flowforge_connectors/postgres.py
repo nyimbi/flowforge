@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import PayloadValidationError, PostgresQueryPayload
 
 _log = logging.getLogger(__name__)
 
@@ -18,17 +19,20 @@ class PostgresQueryConnector(ConnectorBase):
 	"""
 
 	connector_id = "postgres_query"
+	payload_models = {"query": PostgresQueryPayload}
 
 	def __init__(self, dsn: str) -> None:
 		if not dsn:
 			raise ValueError("PostgresQueryConnector requires a DSN")
 		self._dsn = dsn
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
-		sql = payload.get("sql", "")
-		params = payload.get("params", {})
-		if not sql:
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
+		try:
+			model = PostgresQueryPayload.from_payload(payload)
+		except PayloadValidationError:
 			return ConnectorResult(ok=False, error="PostgresQueryConnector: 'sql' required in payload")
+		sql = model.sql
+		params = model.params
 		try:
 			from sqlalchemy.ext.asyncio import create_async_engine
 			from sqlalchemy import text

@@ -7,7 +7,8 @@ import hmac
 import time
 from typing import Any
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import PassthroughPayload, payload_to_dict
 
 
 class StripeWebhookVerifier(ConnectorBase):
@@ -19,6 +20,7 @@ class StripeWebhookVerifier(ConnectorBase):
 	"""
 
 	connector_id = "stripe_webhook"
+	payload_models = {"passthrough": PassthroughPayload}
 	_TOLERANCE_SECONDS = 300
 
 	def __init__(self, webhook_secret: str) -> None:
@@ -26,8 +28,8 @@ class StripeWebhookVerifier(ConnectorBase):
 			raise ValueError("StripeWebhookVerifier requires webhook_secret")
 		self._secret = webhook_secret
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
-		return ConnectorResult(ok=True, data=payload)
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
+		return ConnectorResult(ok=True, data=payload_to_dict(payload))
 
 	async def verify_webhook(self, body: bytes, headers: dict[str, str]) -> bool:
 		sig_header = headers.get("Stripe-Signature") or headers.get("stripe-signature", "")

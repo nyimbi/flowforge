@@ -23,7 +23,8 @@ import json
 import logging
 from typing import Any
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import PassthroughPayload
 
 _log = logging.getLogger(__name__)
 
@@ -41,6 +42,7 @@ class SQSTrigger(ConnectorBase):
 	"""
 
 	connector_id = "sqs_trigger"
+	payload_models = {"receive": PassthroughPayload}
 
 	def __init__(
 		self,
@@ -111,7 +113,7 @@ class SQSTrigger(ConnectorBase):
 		self._client = await ctx.__aenter__()
 		return self._client
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		"""Receive up to *max_messages* from the SQS queue.
 
 		Returns ``data={"messages": [...]}`` where each message has

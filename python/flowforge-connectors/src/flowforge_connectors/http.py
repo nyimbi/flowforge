@@ -7,7 +7,8 @@ from typing import Any
 
 import httpx
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import HTTPWebhookPayload
 
 _log = logging.getLogger(__name__)
 
@@ -22,6 +23,7 @@ class HTTPWebhookConnector(ConnectorBase):
 	"""
 
 	connector_id = "http_webhook"
+	payload_models = {"post_json": HTTPWebhookPayload}
 
 	def __init__(
 		self,
@@ -36,10 +38,11 @@ class HTTPWebhookConnector(ConnectorBase):
 		self._headers = headers or {}
 		self._timeout = timeout
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		try:
+			model = HTTPWebhookPayload.from_payload(payload)
 			async with httpx.AsyncClient(timeout=self._timeout) as client:
-				r = await client.post(self._url, json=payload, headers=self._headers)
+				r = await client.post(self._url, json=model.to_payload(), headers=self._headers)
 			if r.is_success:
 				try:
 					data = r.json()

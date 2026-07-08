@@ -7,7 +7,8 @@ from typing import Any
 
 import httpx
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import HubSpotObjectPayload, PayloadValidationError
 
 _log = logging.getLogger(__name__)
 _HUBSPOT_API = "https://api.hubapi.com"
@@ -21,16 +22,21 @@ class HubSpotConnector(ConnectorBase):
 	"""
 
 	connector_id = "hubspot"
+	payload_models = {"object": HubSpotObjectPayload}
 
 	def __init__(self, api_key: str) -> None:
 		if not api_key:
 			raise ValueError("HubSpotConnector requires an api_key")
 		self._headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
-		op = payload.get("op", "")
-		properties = payload.get("properties", {})
-		object_id = payload.get("id")
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
+		try:
+			model = HubSpotObjectPayload.from_payload(payload)
+		except PayloadValidationError as exc:
+			return ConnectorResult(ok=False, error=str(exc))
+		op = model.op
+		properties = model.properties
+		object_id = model.id
 
 		try:
 			async with httpx.AsyncClient(timeout=15.0) as client:

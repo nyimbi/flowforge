@@ -25,7 +25,8 @@ import json
 import logging
 from typing import Any
 
-from .base import ConnectorBase, ConnectorResult
+from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .payloads import PassthroughPayload
 
 _log = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ class KafkaTrigger(ConnectorBase):
 	"""
 
 	connector_id = "kafka_trigger"
+	payload_models = {"poll": PassthroughPayload}
 
 	def __init__(
 		self,
@@ -109,7 +111,7 @@ class KafkaTrigger(ConnectorBase):
 		_log.info("KafkaTrigger: consumer started for topic=%r group=%r", self._topic, self._group_id)
 		return consumer
 
-	async def execute(self, payload: dict[str, Any]) -> ConnectorResult:
+	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		"""Poll the Kafka topic for up to *max_records* messages.
 
 		Returns ``data={"messages": [...]}`` where each message is a
