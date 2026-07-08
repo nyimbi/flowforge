@@ -221,6 +221,59 @@ def test_guard_vars_ignore_non_expr_and_non_context_vars() -> None:
 	assert reachability._guard_vars(transition) == ["keep"]
 
 
+def test_guard_vars_collect_nested_context_vars() -> None:
+	transition = {
+		"guards": [
+			{
+				"kind": "expr",
+				"expr": {
+					"and": [
+						{">": [{"var": "context.loss_amount"}, 100000]},
+						{"==": [{"var": "context.region"}, "EU"]},
+					]
+				},
+			}
+		]
+	}
+	assert reachability._guard_vars(transition) == ["loss_amount", "region"]
+
+
+def test_numeric_guard_constraints_mark_contradiction_unreachable() -> None:
+	pytest.importorskip("z3", reason="this test exercises the z3-installed path")
+	transition = {
+		"guards": [
+			{
+				"kind": "expr",
+				"expr": {
+					"and": [
+						{">": [{"var": "context.loss_amount"}, 100000]},
+						{"<=": [{"var": "context.loss_amount"}, 1000]},
+					]
+				},
+			}
+		]
+	}
+	assert reachability._check_transition_reachable(transition) == (False, None)
+
+
+def test_string_guard_constraints_mark_contradiction_unreachable() -> None:
+	pytest.importorskip("z3", reason="this test exercises the z3-installed path")
+	transition = {
+		"guards": [
+			{
+				"kind": "expr",
+				"expr": {
+					"and": [
+						{"==": [{"var": "context.region"}, "EU"]},
+						{"==": [{"var": "context.region"}, "US"]},
+					]
+				},
+			}
+		]
+	}
+	assert reachability._check_transition_reachable(transition) == (False, None)
+
+
 def test_unsat_solver_result_marks_transition_unreachable(
 	monkeypatch: pytest.MonkeyPatch,
 ) -> None:

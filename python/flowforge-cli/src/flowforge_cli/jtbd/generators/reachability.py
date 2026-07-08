@@ -38,7 +38,7 @@ step 8.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import Any, Literal
 
 from ..normalize import NormalizedBundle, NormalizedJTBD
 from .._types import GeneratedFile
@@ -67,22 +67,164 @@ SKIPPED_PLACEHOLDER: str = (
 )
 
 
+SortKind = Literal["bool", "number", "string"]
+
+
+def _collect_guard_vars(node: Any, out: set[str]) -> None:
+	if isinstance(node, list):
+		for item in node:
+			_collect_guard_vars(item, out)
+		return
+	if not isinstance(node, dict):
+		return
+	if len(node) == 1 and "var" in node:
+		v = node.get("var")
+		if isinstance(v, str) and v.startswith("context."):
+			out.add(v[len("context."):])
+		return
+	for value in node.values():
+		_collect_guard_vars(value, out)
+
+
 def _guard_vars(transition: dict[str, Any]) -> list[str]:
 	"""Return the ``context.<name>`` variables read by *transition*'s guards.
 
-	The synthesiser only ever emits ``{kind: "expr", expr: {var: ...}}``
-	guards (cross-runtime parity invariant 5). Returns sorted unique
-	names so the z3 declaration order is deterministic.
+	Returns sorted unique names so the z3 declaration order is deterministic.
 	"""
 
 	out: set[str] = set()
 	for g in transition.get("guards") or ():
 		if g.get("kind") == "expr":
-			expr = g.get("expr") or {}
-			v = expr.get("var")
-			if isinstance(v, str) and v.startswith("context."):
-				out.add(v[len("context."):])
+			_collect_guard_vars(g.get("expr") or {}, out)
 	return sorted(out)
+
+
+def _literal_sort(value: Any) -> SortKind:
+	if isinstance(value, bool):
+		return "bool"
+	if isinstance(value, int | float):
+		return "number"
+	if isinstance(value, str):
+		return "string"
+	return "bool"
+
+
+def _context_var_name(node: Any) -> str | None:
+	if isinstance(node, dict) and len(node) == 1 and "var" in node:
+		value = node.get("var")
+		if isinstance(value, str) and value.startswith("context."):
+			return value[len("context."):]
+	return None
+
+
+def _op_args(raw: Any) -> list[Any]:
+	return raw if isinstance(raw, list) else [raw]
+
+
+def _expr_to_z3(
+	node: Any,
+	z3: Any,
+	vars_by_name: dict[str, Any],
+	sort_by_name: dict[str, SortKind],
+	*,
+	expected: SortKind = "bool",
+) -> Any:
+	"""Translate a safe expression subset to z3, falling back to bool vars."""
+
+	def var(name: str, sort: SortKind) -> Any:
+		if name in vars_by_name:
+			return vars_by_name[name]
+		sort_by_name[name] = sort
+		if sort == "number":
+			vars_by_name[name] = z3.Real(name)
+		elif sort == "string":
+			vars_by_name[name] = z3.String(name)
+		else:
+			vars_by_name[name] = z3.Bool(name)
+		return vars_by_name[name]
+
+	def literal(value: Any) -> Any:
+		if isinstance(value, bool):
+			return z3.BoolVal(value)
+		if isinstance(value, int | float):
+			return z3.RealVal(str(value))
+		if isinstance(value, str):
+			return z3.StringVal(value)
+		return z3.BoolVal(bool(value))
+
+	def operand(value: Any, sort: SortKind) -> Any:
+		name = _context_var_name(value)
+		if name is not None:
+			return var(name, sort)
+		return _expr_to_z3(
+			value,
+			z3,
+			vars_by_name,
+			sort_by_name,
+			expected=sort,
+		)
+
+	if not isinstance(node, dict) or len(node) != 1:
+		return literal(node)
+
+	((op, raw),) = node.items()
+	if op == "var":
+		name = _context_var_name(node)
+		return var(name, expected) if name is not None else z3.BoolVal(False)
+
+	args = _op_args(raw)
+	if op == "and":
+		return z3.And(
+			*[
+				_expr_to_z3(arg, z3, vars_by_name, sort_by_name, expected="bool")
+				for arg in args
+			]
+		)
+	if op == "or":
+		return z3.Or(
+			*[
+				_expr_to_z3(arg, z3, vars_by_name, sort_by_name, expected="bool")
+				for arg in args
+			]
+		)
+	if op == "not" and len(args) == 1:
+		return z3.Not(_expr_to_z3(args[0], z3, vars_by_name, sort_by_name, expected="bool"))
+	if op == "between" and len(args) == 3:
+		value = operand(args[0], "number")
+		lo = operand(args[1], "number")
+		hi = operand(args[2], "number")
+		return z3.And(value >= lo, value <= hi)
+	if op in {">", ">=", "<", "<="} and len(args) == 2:
+		left = operand(args[0], "number")
+		right = operand(args[1], "number")
+		if op == ">":
+			return left > right
+		if op == ">=":
+			return left >= right
+		if op == "<":
+			return left < right
+		return left <= right
+	if op in {"==", "!="} and len(args) == 2:
+		left_name = _context_var_name(args[0])
+		right_name = _context_var_name(args[1])
+		if left_name is not None and right_name is None:
+			sort = _literal_sort(args[1])
+		elif right_name is not None and left_name is None:
+			sort = _literal_sort(args[0])
+		else:
+			sort = "bool"
+		left = operand(args[0], sort)
+		right = operand(args[1], sort)
+		return left == right if op == "==" else left != right
+
+	fallback_vars: dict[str, Any] = {}
+	fallback_names: set[str] = set()
+	_collect_guard_vars(node, fallback_names)
+	for name in sorted(fallback_names):
+		fallback_vars[name] = var(name, "bool")
+	if fallback_vars:
+		return z3.And(*fallback_vars.values())
+	return z3.BoolVal(bool(node))
 
 
 def _check_transition_reachable(transition: dict[str, Any]) -> tuple[bool, str | None]:
@@ -109,17 +251,21 @@ def _check_transition_reachable(transition: dict[str, Any]) -> tuple[bool, str |
 		# stable when z3 internals change).
 		return True, None
 
-	# Each ``context.<X>`` is a free boolean — the synthesiser only
-	# emits boolean guard reads (cross-runtime parity invariant 5).
-	# Numeric / string guards would require typed sorts; that is
-	# deliberately deferred to v0.4.0.
-	z3_vars = {name: z3.Bool(name) for name in guard_vars}
+	z3_vars: dict[str, Any] = {}
+	sort_by_name: dict[str, SortKind] = {}
 	solver = z3.Solver()
-	# AND every guard's truth value. The synthesised guard is
-	# ``{var: "context.X"}`` which evaluates to truthy when X is true,
-	# so the symbolic constraint is just the variable itself.
-	for name in guard_vars:
-		solver.add(z3_vars[name])
+	for guard in transition.get("guards") or ():
+		if guard.get("kind") != "expr":
+			continue
+		solver.add(
+			_expr_to_z3(
+				guard.get("expr") or {},
+				z3,
+				z3_vars,
+				sort_by_name,
+				expected="bool",
+			)
+		)
 
 	if solver.check() != z3.sat:
 		return False, None
