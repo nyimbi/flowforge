@@ -17,6 +17,7 @@ Audit reference: framework/docs/audit-fix-plan.md §7 E-69.
 
 from __future__ import annotations
 
+import ast
 import re
 import tomllib
 from pathlib import Path
@@ -96,6 +97,35 @@ def _tier_for(pkg_dir_name: str) -> str:
 	raise AssertionError(f"unknown pkg tier for {pkg_dir_name!r}")
 
 
+def _literal_exported_versions(pkg_dir: Path) -> dict[Path, str]:
+	"""Return literal ``__version__`` exports without importing packages."""
+	versions: dict[Path, str] = {}
+	src_dir = pkg_dir / "src"
+	if not src_dir.is_dir():
+		return versions
+
+	for path in sorted(src_dir.rglob("*.py")):
+		if path.name not in {"__init__.py", "version.py"}:
+			continue
+		tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+		for node in tree.body:
+			value: ast.expr | None = None
+			targets: list[ast.expr] = []
+			if isinstance(node, ast.Assign):
+				value = node.value
+				targets = list(node.targets)
+			elif isinstance(node, ast.AnnAssign):
+				value = node.value
+				targets = [node.target]
+			if value is None:
+				continue
+			if not isinstance(value, ast.Constant) or not isinstance(value.value, str):
+				continue
+			if any(isinstance(target, ast.Name) and target.id == "__version__" for target in targets):
+				versions[path] = value.value
+	return versions
+
+
 def test_DOC_05_versions_consistent_per_tier() -> None:
 	"""Every pkg's version matches the cadence policy for its tier.
 
@@ -146,6 +176,24 @@ def test_DOC_05_versions_consistent_per_tier() -> None:
 			f"tier-1 packages have inconsistent versions: "
 			+ ", ".join(f"{k}={v}" for k, v in sorted(tier1_versions.items()))
 		)
+
+
+def test_DOC_05_exported_versions_match_tier1_pyproject() -> None:
+	"""Tier-1 runtime exports cannot drift behind release metadata."""
+	for pkg_dir in sorted(_PYTHON_DIR.iterdir()):
+		if not pkg_dir.is_dir():
+			continue
+		pyproj = pkg_dir / "pyproject.toml"
+		if not pyproj.exists() or _tier_for(pkg_dir.name) != "tier-1":
+			continue
+		with pyproj.open("rb") as f:
+			data = tomllib.load(f)
+		expected = data["project"]["version"]
+		for path, actual in _literal_exported_versions(pkg_dir).items():
+			assert actual == expected, (
+				f"{path.relative_to(_REPO_ROOT)} exports __version__={actual!r}, "
+				f"but {pyproj.relative_to(_REPO_ROOT)} declares {expected!r}"
+			)
 
 
 def test_DOC_05_cadence_documented_in_root_pyproject() -> None:

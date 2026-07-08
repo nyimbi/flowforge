@@ -9,4 +9,4 @@ import ``app`` from :mod:`flowforge_cli.main` and drive it through
 from .main import app
 
 __all__ = ["app"]
-__version__ = "0.1.0"
+__version__ = "0.5.0"

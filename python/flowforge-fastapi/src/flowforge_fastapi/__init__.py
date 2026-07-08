@@ -48,7 +48,7 @@ from .router_designer import build_designer_router
 from .router_runtime import build_runtime_router
 from .ws import WorkflowEventsHub, build_ws_router, get_events_hub
 
-__version__ = "0.1.0"
+__version__ = "0.5.0"
 
 
 def mount_routers(
