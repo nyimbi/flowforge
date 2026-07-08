@@ -16,11 +16,29 @@ be replaced by SQL-backed adapters in :mod:`flowforge_sqlalchemy`.
 
 from __future__ import annotations
 
+import json
+import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from flowforge.dsl import WorkflowDef
 from flowforge.engine import InMemorySnapshotStore, Instance
+
+
+def _version_sort_key(version: str) -> tuple[tuple[int, int | str], ...]:
+	"""Return a stable numeric-aware sort key for definition versions."""
+
+	parts: list[tuple[int, int | str]] = []
+	for token in re.findall(r"\d+|[A-Za-z]+|[^A-Za-z0-9]+", version):
+		if token.isdigit():
+			parts.append((0, int(token)))
+		elif token.isalpha():
+			parts.append((1, token.lower()))
+		else:
+			parts.append((2, token))
+	return tuple(parts)
 
 
 class WorkflowDefRegistry:
@@ -45,9 +63,7 @@ class WorkflowDefRegistry:
 			if wd is None:
 				raise KeyError(f"unknown version {version!r} for {key!r}")
 			return wd
-		# Latest version by string sort — semver-ish definitions sort correctly
-		# enough for this in-memory adapter; UMS-side adapter does proper semver.
-		latest = sorted(bucket.keys())[-1]
+		latest = max(bucket.keys(), key=_version_sort_key)
 		return bucket[latest]
 
 	def list(self) -> list[dict[str, Any]]:
@@ -69,6 +85,40 @@ class WorkflowDefRegistry:
 
 	def clear(self) -> None:
 		self._by_key.clear()
+
+
+class FileWorkflowDefRegistry(WorkflowDefRegistry):
+	"""Workflow definition registry persisted as JSON files under a directory."""
+
+	def __init__(self, root: str | Path) -> None:
+		super().__init__()
+		self.root = Path(root)
+		self.root.mkdir(parents=True, exist_ok=True)
+		self.reload()
+
+	def reload(self) -> None:
+		"""Reload all persisted definitions from disk."""
+
+		super().clear()
+		for path in sorted(self.root.glob("*/*.json")):
+			data = json.loads(path.read_text(encoding="utf-8"))
+			super().register(WorkflowDef.model_validate(data))
+
+	def register(self, wd: WorkflowDef) -> None:
+		"""Register and durably persist *wd*."""
+
+		super().register(wd)
+		path = self._path_for(wd.key, wd.version)
+		path.parent.mkdir(parents=True, exist_ok=True)
+		tmp = path.with_suffix(path.suffix + ".tmp")
+		tmp.write_text(
+			wd.model_dump_json(exclude_none=True, indent=2) + "\n",
+			encoding="utf-8",
+		)
+		tmp.replace(path)
+
+	def _path_for(self, key: str, version: str) -> Path:
+		return self.root / quote(key, safe="") / f"{quote(version, safe='')}.json"
 
 
 class InstanceStore:
@@ -227,6 +277,7 @@ def reset_state() -> None:
 
 
 __all__ = [
+	"FileWorkflowDefRegistry",
 	"IdempotencyClaim",
 	"IdempotencyStore",
 	"InstanceStore",

@@ -20,6 +20,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from flowforge_fastapi import (
 	CookiePrincipalExtractor,
 	ConfigError,
+	FileWorkflowDefRegistry,
 	InstanceStore,
 	StaticPrincipalExtractor,
 	StaticTenantResolver,
@@ -284,6 +285,21 @@ async def test_designer_catalog_deduplicates_definition_versions(
 		resp = await ac.get(f"{PREFIX}/catalog")
 	assert resp.status_code == 200
 	assert list(resp.json()["subjects"].keys()).count("claim") == 1
+
+
+async def test_file_registry_persists_definitions_and_sorts_versions(
+	claim_workflow_def: WorkflowDef,
+	tmp_path,
+) -> None:
+	registry = FileWorkflowDefRegistry(tmp_path / "defs")
+	registry.register(claim_workflow_def.model_copy(update={"version": "1.9.0"}))
+	registry.register(claim_workflow_def.model_copy(update={"version": "1.10.0"}))
+
+	assert registry.get("demo_claim").version == "1.10.0"
+
+	reloaded = FileWorkflowDefRegistry(tmp_path / "defs")
+	assert reloaded.get("demo_claim").version == "1.10.0"
+	assert reloaded.get("demo_claim", "1.9.0").version == "1.9.0"
 
 
 async def test_principal_extractor_is_pluggable(

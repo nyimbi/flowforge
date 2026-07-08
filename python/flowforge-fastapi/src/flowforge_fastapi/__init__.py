@@ -38,6 +38,7 @@ from .auth import (
 	issue_csrf_token,
 )
 from .registry import (
+	FileWorkflowDefRegistry,
 	IdempotencyClaim,
 	IdempotencyStore,
 	InstanceStore,
@@ -160,6 +161,7 @@ def mount_routers(
 __all__ = [
 	"ConfigError",
 	"CookiePrincipalExtractor",
+	"FileWorkflowDefRegistry",
 	"IdempotencyClaim",
 	"IdempotencyStore",
 	"InstanceStore",
