@@ -78,6 +78,7 @@ class Finding:
 	message: str
 	suggested_rewrite: str
 	blast_radius: str
+	online_safe_rewrite: str | None = None
 
 	def to_baseline_line(self) -> str:
 		"""Format for inclusion in ``migration_safety_baseline.txt``."""
@@ -103,6 +104,50 @@ class MigrationFile:
 
 
 _DEFAULT_BIG_TABLE_THRESHOLD = 1_000_000
+
+
+def _create_index_online_rewrite() -> str:
+	return "\n".join(
+		[
+			"with op.get_context().autocommit_block():",
+			"    op.create_index(",
+			"        ...,",
+			"        postgresql_concurrently=True,",
+			"    )",
+		]
+	)
+
+
+def _not_null_online_rewrite(table: str, column: str) -> str:
+	return "\n".join(
+		[
+			f"op.add_column({table!r}, sa.Column({column!r}, <type>, nullable=True))",
+			f"# Backfill {table}.{column} online in bounded batches, outside peak traffic.",
+			f"op.execute(\"UPDATE {table} SET {column} = <value> WHERE {column} IS NULL\")",
+			f"op.alter_column({table!r}, {column!r}, nullable=False)",
+		]
+	)
+
+
+def _type_narrow_online_rewrite(table: str, column: str, new_width: int) -> str:
+	return "\n".join(
+		[
+			f"op.execute(\"SELECT 1 FROM {table} WHERE length({column}) > {new_width} LIMIT 1\")",
+			"# Abort or backfill rows that exceed the new bound before narrowing.",
+			f"op.alter_column({table!r}, {column!r}, existing_type=<old>, type_=<new>)",
+		]
+	)
+
+
+def _column_drop_online_rewrite(table: str, column: str) -> str:
+	return "\n".join(
+		[
+			f"# release N: deprecation-window: {table}.{column}",
+			f"op.alter_column({table!r}, {column!r}, nullable=True)",
+			"# release N+1 after readers stop using the column:",
+			f"op.drop_column({table!r}, {column!r})",
+		]
+	)
 
 
 def _load_size_hints(hints_path: Path | None) -> dict[str, int]:
@@ -336,6 +381,7 @@ def _check_create_index_concurrent(mig: MigrationFile) -> list[Finding]:
 					"`with op.get_context().autocommit_block(): op.create_index(..., postgresql_concurrently=True)`."
 				),
 				blast_radius="entire table — write-blocking on production traffic",
+				online_safe_rewrite=_create_index_online_rewrite(),
 			)
 		)
 	return out
@@ -393,6 +439,11 @@ def _check_not_null_backfill(
 			# Column allows NULL — safe.
 			continue
 		# `nullable=False` — check for default in the Column() construction.
+		column_name = (
+			_string_arg(column, 0)
+			if column is not None
+			else None
+		) or "<column>"
 		has_default = (
 			column is not None
 			and (
@@ -438,6 +489,7 @@ def _check_not_null_backfill(
 						"3) `op.alter_column(..., nullable=False)` after backfill verifies."
 					),
 					blast_radius=f"every row of `{table}` ({size_hint:,} rows)",
+					online_safe_rewrite=_not_null_online_rewrite(table, column_name),
 				)
 			)
 		else:
@@ -457,6 +509,7 @@ def _check_not_null_backfill(
 						"three-step add-nullable / backfill / set-NOT-NULL pattern."
 					),
 					blast_radius=f"every row of `{table}` (size unknown)",
+					online_safe_rewrite=_not_null_online_rewrite(table, column_name),
 				)
 			)
 	return out
@@ -504,6 +557,7 @@ def _check_type_narrow(mig: MigrationFile) -> list[Finding]:
 						"in a separate migration first."
 					),
 					blast_radius=f"`{table}.{column}` — every row scanned",
+					online_safe_rewrite=_type_narrow_online_rewrite(table, column, new_w),
 				)
 			)
 	return out
@@ -550,6 +604,7 @@ def _check_column_drop(mig: MigrationFile) -> list[Finding]:
 					"comment to silence this finding."
 				),
 				blast_radius=f"`{table}.{column}` — data loss is permanent on apply",
+				online_safe_rewrite=_column_drop_online_rewrite(table, column),
 			)
 		)
 	return out
@@ -841,6 +896,12 @@ def render_findings_markdown(report: ScanReport) -> str:
 			lines.append(f"- `{f.rule}` @ `{f.location}` — {f.message}")
 			lines.append(f"  - Blast radius: {f.blast_radius}")
 			lines.append(f"  - Suggested rewrite: {f.suggested_rewrite}")
+			if f.online_safe_rewrite:
+				lines.append("  - Online-safe rewrite:")
+				lines.append("    ```python")
+				for line in f.online_safe_rewrite.splitlines():
+					lines.append(f"    {line}")
+				lines.append("    ```")
 		lines.append("")
 	return "\n".join(lines)
 
@@ -927,6 +988,7 @@ def migration_safety_cmd(
 					"message": f.message,
 					"blast_radius": f.blast_radius,
 					"suggested_rewrite": f.suggested_rewrite,
+					"online_safe_rewrite": f.online_safe_rewrite,
 				}
 				for f in report.findings
 			],
@@ -950,6 +1012,10 @@ def _print_text(report: ScanReport) -> None:
 		typer.echo(f"  [{f.severity.value.upper()}] {f.location}: {f.rule} — {f.message}")
 		typer.echo(f"    blast radius: {f.blast_radius}")
 		typer.echo(f"    suggested rewrite: {f.suggested_rewrite}")
+		if f.online_safe_rewrite:
+			typer.echo("    online-safe rewrite:")
+			for line in f.online_safe_rewrite.splitlines():
+				typer.echo(f"      {line}")
 
 
 def _parse_baseline(path: Path) -> set[str]:

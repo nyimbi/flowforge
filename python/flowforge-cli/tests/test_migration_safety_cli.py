@@ -938,6 +938,37 @@ def test_cli_json_output(tmp_path: Path) -> None:
 	assert isinstance(payload["findings"], list)
 
 
+def test_cli_json_output_includes_online_safe_rewrite(tmp_path: Path) -> None:
+	d = tmp_path / "versions"
+	d.mkdir()
+	_write_migration(
+		d,
+		"idx.py",
+		"""
+		from alembic import op
+
+		revision = "idx"
+		down_revision = None
+
+
+		def upgrade() -> None:
+			op.create_index("ix_users_email", "users", ["email"])
+
+
+		def downgrade() -> None:
+			pass
+		""",
+	)
+
+	r = runner.invoke(app, ["migration-safety", str(d), "--format", "json"])
+	assert r.exit_code == 1, r.output
+	payload = json.loads(r.output)
+	[finding] = payload["findings"]
+	assert finding["rule"] == "create_index_without_concurrently"
+	assert "autocommit_block" in finding["online_safe_rewrite"]
+	assert "postgresql_concurrently=True" in finding["online_safe_rewrite"]
+
+
 def test_cli_markdown_output(tmp_path: Path) -> None:
 	d = tmp_path / "versions"
 	d.mkdir()
