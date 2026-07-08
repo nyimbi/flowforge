@@ -359,6 +359,9 @@ async def test_hub_exposes_drop_metrics_and_prometheus_text() -> None:
 		"published_total": 0,
 		"delivered_total": 0,
 		"dropped_total": 0,
+		"fanout_published_total": 0,
+		"fanout_received_total": 0,
+		"fanout_errors_total": 0,
 	}
 
 	assert await hub.publish({"type": "demo", "n": 1}) == 1
@@ -371,12 +374,98 @@ async def test_hub_exposes_drop_metrics_and_prometheus_text() -> None:
 		"published_total": 2,
 		"delivered_total": 1,
 		"dropped_total": 1,
+		"fanout_published_total": 0,
+		"fanout_received_total": 0,
+		"fanout_errors_total": 0,
 	}
 	text = hub.prometheus_text()
 	assert "flowforge_fastapi_ws_subscribers 1" in text
 	assert "flowforge_fastapi_ws_published_envelopes_total 2" in text
 	assert "flowforge_fastapi_ws_delivered_envelopes_total 1" in text
 	assert "flowforge_fastapi_ws_dropped_envelopes_total 1" in text
+	assert "flowforge_fastapi_ws_fanout_published_envelopes_total 0" in text
+	assert "flowforge_fastapi_ws_fanout_received_envelopes_total 0" in text
+	assert "flowforge_fastapi_ws_fanout_errors_total 0" in text
+
+
+@pytest.mark.asyncio
+async def test_hub_publishes_local_events_to_configured_fanout() -> None:
+	class FakeFanout:
+		def __init__(self) -> None:
+			self.started = 0
+			self.stopped = 0
+			self.published: list[dict[str, Any]] = []
+
+		async def start(self, deliver) -> None:
+			_ = deliver
+			self.started += 1
+
+		async def publish(self, envelope: dict[str, Any]) -> None:
+			self.published.append(dict(envelope))
+
+		async def stop(self) -> None:
+			self.stopped += 1
+
+	fanout = FakeFanout()
+	hub = WorkflowEventsHub(fanout=fanout)
+	q = await hub.subscribe()
+
+	assert fanout.started == 1
+	assert await hub.publish({"type": "demo", "n": 1}) == 1
+	assert q.get_nowait() == {"type": "demo", "n": 1}
+	assert fanout.published == [{"type": "demo", "n": 1}]
+	assert hub.metrics()["fanout_published_total"] == 1
+
+	await hub.stop_fanout()
+	assert fanout.stopped == 1
+
+
+@pytest.mark.asyncio
+async def test_hub_delivers_external_fanout_without_echoing_to_broker() -> None:
+	class FakeFanout:
+		def __init__(self) -> None:
+			self.deliver = None
+			self.published: list[dict[str, Any]] = []
+
+		async def start(self, deliver) -> None:
+			self.deliver = deliver
+
+		async def publish(self, envelope: dict[str, Any]) -> None:
+			self.published.append(dict(envelope))
+
+		async def stop(self) -> None:
+			pass
+
+	fanout = FakeFanout()
+	hub = WorkflowEventsHub(fanout=fanout)
+	q = await hub.subscribe()
+	assert fanout.deliver is not None
+
+	await fanout.deliver({"type": "external"})
+	assert q.get_nowait() == {"type": "external"}
+	assert fanout.published == []
+	assert hub.metrics()["fanout_received_total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_hub_treats_fanout_publish_failure_as_observable_nonfatal_error() -> None:
+	class FailingFanout:
+		async def start(self, deliver) -> None:
+			_ = deliver
+
+		async def publish(self, envelope: dict[str, Any]) -> None:
+			_ = envelope
+			raise RuntimeError("broker down")
+
+		async def stop(self) -> None:
+			pass
+
+	hub = WorkflowEventsHub(fanout=FailingFanout())
+	q = await hub.subscribe()
+
+	assert await hub.publish({"type": "demo"}) == 1
+	assert q.get_nowait() == {"type": "demo"}
+	assert hub.metrics()["fanout_errors_total"] == 1
 
 
 @pytest.mark.asyncio

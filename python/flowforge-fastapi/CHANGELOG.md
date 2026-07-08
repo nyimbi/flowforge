@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added optional WebSocket broker fan-out adapters for Redis pub/sub, NATS,
+  and Postgres LISTEN/NOTIFY.  `mount_routers(ws_fanout=...)` wires a
+  per-app broker bridge without adding hard runtime dependencies; broker
+  errors are logged and counted without failing local WebSocket delivery.
+
 - **[SECURITY] (audit-2026 E-41, P1/P2)** FastAPI + WS hardening (FA-01..FA-06).
   - **FA-01.** `CookiePrincipalExtractor` verify canonicalises base64
     padding before recomputing the HMAC.  Cookies whose body or signature

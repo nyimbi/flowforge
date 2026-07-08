@@ -37,6 +37,14 @@ from .auth import (
 	csrf_protect,
 	issue_csrf_token,
 )
+from .fanout import (
+	NatsWorkflowEventsFanout,
+	PostgresNotifyWorkflowEventsFanout,
+	RedisWorkflowEventsFanout,
+	WorkflowEventDeliver,
+	WorkflowEventEnvelope,
+	WorkflowEventsFanout,
+)
 from .registry import (
 	FileWorkflowDefRegistry,
 	IdempotencyClaim,
@@ -69,6 +77,8 @@ def mount_routers(
 	instance_store: "Any | None" = None,
 	registry: "WorkflowDefRegistry | None" = None,
 	idempotency_store: "Any | None" = None,
+	ws_fanout: "WorkflowEventsFanout | None" = None,
+	ws_max_queue_size: int = 256,
 ) -> None:
 	"""Attach designer + runtime + WS routers to *app*.
 
@@ -101,6 +111,11 @@ def mount_routers(
 	* ``idempotency_store`` — optional runtime idempotency adapter. When
 	  omitted, the app gets an isolated in-memory
 	  :class:`IdempotencyStore`.
+	* ``ws_fanout`` — optional broker bridge for multi-process WebSocket
+	  fan-out. Use one of the dependency-free Redis, NATS, or Postgres
+	  adapters, or pass a custom object implementing ``WorkflowEventsFanout``.
+	* ``ws_max_queue_size`` — per-subscriber in-process queue size for the
+	  app-scoped :class:`WorkflowEventsHub`.
 	"""
 
 	from fastapi import FastAPI
@@ -131,9 +146,13 @@ def mount_routers(
 	# to ``app.state`` and overrides the ``get_events_hub`` dependency
 	# so two FastAPI apps in the same process never share subscribers.
 	# Cross-test leak is structurally impossible.
-	app_hub = WorkflowEventsHub()
+	app_hub = WorkflowEventsHub(max_queue_size=ws_max_queue_size, fanout=ws_fanout)
 	app.state.flowforge_events_hub = app_hub
 	app.dependency_overrides[get_events_hub] = lambda: app_hub
+	if ws_fanout is not None:
+		add_event_handler = getattr(app, "add_event_handler")
+		add_event_handler("startup", app_hub.start_fanout)
+		add_event_handler("shutdown", app_hub.stop_fanout)
 	app_idempotency = (
 		idempotency_store if idempotency_store is not None else IdempotencyStore()
 	)
@@ -165,15 +184,21 @@ __all__ = [
 	"IdempotencyClaim",
 	"IdempotencyStore",
 	"InstanceStore",
+	"NatsWorkflowEventsFanout",
 	"OptimisticSnapshotStore",
+	"PostgresNotifyWorkflowEventsFanout",
 	"PrincipalExtractor",
+	"RedisWorkflowEventsFanout",
 	"RuntimeUnitOfWork",
 	"StaticPrincipalExtractor",
 	"StaticTenantResolver",
 	"TenantResolver",
+	"WorkflowEventDeliver",
+	"WorkflowEventEnvelope",
 	"WSPrincipalExtractor",
 	"WorkflowDefRegistry",
 	"WorkflowEventsHub",
+	"WorkflowEventsFanout",
 	"__version__",
 	"build_designer_router",
 	"build_runtime_router",

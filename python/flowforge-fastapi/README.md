@@ -16,7 +16,7 @@ pip install flowforge-fastapi
 
 `flowforge-fastapi` mounts three routers onto an existing `FastAPI` application: a designer router for reading and validating workflow definitions, a runtime router for creating instances and firing events, and a WebSocket router for pushing state changes to subscribed clients. One `mount_routers()` call wires all three under a shared path prefix.
 
-The adapter owns transport concerns only — request parsing, CSRF protection, cookie-based auth, principal extraction, and WebSocket fan-out. All workflow state goes through `flowforge.config` ports. The adapter holds no globals beyond the per-app `WorkflowEventsHub` attached to `app.state`.
+The adapter owns transport concerns only — request parsing, CSRF protection, cookie-based auth, principal extraction, and WebSocket fan-out. All workflow state goes through `flowforge.config` ports. The adapter holds no globals beyond the per-app `WorkflowEventsHub` attached to `app.state`. By default WebSocket fan-out is in-process; hosts that run multiple API processes can opt into Redis, NATS, or Postgres LISTEN/NOTIFY fan-out by passing a broker adapter to `mount_routers(ws_fanout=...)`.
 
 Auth is pluggable: implement the `PrincipalExtractor` protocol (an `async __call__(Request) -> Principal`) and pass it to `mount_routers`. Two implementations ship out of the box — `StaticPrincipalExtractor` for tests, and `CookiePrincipalExtractor` for signed-cookie sessions with `iat`/`exp` expiry enforcement.
 
@@ -57,7 +57,7 @@ Tests use `httpx.ASGITransport` — no live server is started.
 
 ## Public API
 
-- `mount_routers(app, *, prefix, principal_extractor, tags, require_csrf)` — attach all three routers to a `FastAPI` app; creates a per-app `WorkflowEventsHub`.
+- `mount_routers(app, *, prefix, principal_extractor, tags, require_csrf, ws_fanout)` — attach all three routers to a `FastAPI` app; creates a per-app `WorkflowEventsHub`.
 - `build_designer_router(...)` — returns just the designer router if you need finer control over mounting.
 - `build_runtime_router(...)` — returns just the runtime router.
 - `build_ws_router(...)` — returns just the WebSocket router.
@@ -66,6 +66,8 @@ Tests use `httpx.ASGITransport` — no live server is started.
 - `InstanceStore` — engine snapshot store with `create_instance`, `get_for_tenant`, and an instance/def index for runtime `POST`, `GET`, and fire routes. Durable hosts can override `get_instance_store()` with a tenant-scoped adapter such as `SqlAlchemySnapshotStore`.
 - `get_instance_store()` — module-level singleton accessor for `InstanceStore`.
 - `WorkflowEventsHub` — pub/sub hub for WebSocket fan-out; one per `FastAPI` app.
+- `RedisWorkflowEventsFanout`, `NatsWorkflowEventsFanout`, `PostgresNotifyWorkflowEventsFanout` — optional dependency-free broker bridges for cross-process WebSocket fan-out.
+- `WorkflowEventsFanout` — protocol for custom broker bridges.
 - `get_events_hub()` — FastAPI dependency; overridden per-app by `mount_routers`.
 - `PrincipalExtractor` — protocol: `async __call__(Request) -> Principal`.
 - `WSPrincipalExtractor` — protocol: `async __call__(WebSocket) -> Principal` (FA-03).
@@ -83,9 +85,30 @@ Tests use `httpx.ASGITransport` — no live server is started.
 |---|---|---|
 | `prefix` | `""` | Common path prefix for all three routers. |
 | `require_csrf` | `False` | Enforce double-submit CSRF on mutating runtime endpoints. |
+| `ws_fanout` | `None` | Optional Redis/NATS/Postgres/custom broker fan-out adapter for multi-process WebSocket delivery. |
+| `ws_max_queue_size` | `256` | Per-subscriber queue size for the app-scoped WebSocket hub. |
 | `CookiePrincipalExtractor.ttl_seconds` | `86400` | Cookie lifetime before `exp` rejection (24 h). |
 
 No environment variables are required. The adapter reads only from `flowforge.config`.
+
+### Optional WebSocket fan-out
+
+Broker fan-out is opt-in and brings no extra dependencies into `flowforge-fastapi`.
+Pass an already configured async client to the adapter that matches your host:
+
+```python
+from flowforge_fastapi import RedisWorkflowEventsFanout, mount_routers
+
+redis_fanout = RedisWorkflowEventsFanout(redis_client, channel="flowforge.ws.events")
+mount_routers(
+	app,
+	prefix="/api/v1/workflows",
+	principal_extractor=principal_extractor,
+	ws_fanout=redis_fanout,
+)
+```
+
+The shipped adapters target Redis pub/sub (`publish`/`pubsub`), NATS (`publish`/`subscribe`), and asyncpg-style Postgres LISTEN/NOTIFY (`execute`/`add_listener`). Broker failures increment hub fan-out error metrics and are logged; local WebSocket delivery and committed HTTP writes continue.
 
 ## Audit-2026 hardening
 

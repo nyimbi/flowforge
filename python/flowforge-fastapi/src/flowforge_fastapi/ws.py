@@ -18,11 +18,11 @@ E-41 hardening (audit-fix-plan §4.2, §4.3):
   app, so two apps in the same process never share subscribers and
   cross-test leak is structurally impossible.
 
-We deliberately keep this in-process — multi-host fan-out belongs in a
-real broker (Redis pub/sub, NATS, Postgres LISTEN/NOTIFY) wired by an
-``OutboxRegistry`` adapter. The hub only mediates the local connection
-set so tests can verify the WS contract end-to-end with
-``httpx.ASGITransport``-equivalent WS clients.
+The default hub is in-process. Hosts that need multi-process or
+multi-host delivery can pass an optional broker fan-out adapter
+(Redis pub/sub, NATS, or Postgres LISTEN/NOTIFY) to ``mount_routers``.
+The hub still mediates the local connection set so tests can verify the
+WS contract end-to-end with ``httpx.ASGITransport``-equivalent clients.
 """
 
 from __future__ import annotations
@@ -42,6 +42,7 @@ from .auth import (
 	WSPrincipalExtractor,
 	resolve_principal_extractor,
 )
+from .fanout import WorkflowEventEnvelope, WorkflowEventsFanout
 
 
 logger = logging.getLogger(__name__)
@@ -51,32 +52,95 @@ class WorkflowEventsHub:
 	"""In-process broadcast hub.
 
 	Subscribers receive a fresh :class:`asyncio.Queue`; the hub fans out
-	every published envelope to every queue. Disconnected subscribers are
-	dropped on next publish.
+	every published envelope to every queue. When a fan-out adapter is
+	configured, local publishes are also forwarded to the broker and broker
+	messages are delivered back into the local queues without echoing.
 	"""
 
-	def __init__(self, *, max_queue_size: int = 256) -> None:
+	def __init__(
+		self,
+		*,
+		max_queue_size: int = 256,
+		fanout: WorkflowEventsFanout | None = None,
+	) -> None:
 		assert max_queue_size > 0, "max_queue_size must be positive"
 		self._max_queue_size = max_queue_size
-		self._subscribers: set[asyncio.Queue[dict[str, Any]]] = set()
+		self._subscribers: set[asyncio.Queue[WorkflowEventEnvelope]] = set()
 		self._lock = asyncio.Lock()
+		self._fanout_lock = asyncio.Lock()
+		self._fanout = fanout
+		self._fanout_started = False
 		self._published_total = 0
 		self._delivered_total = 0
 		self._dropped_total = 0
+		self._fanout_published_total = 0
+		self._fanout_received_total = 0
+		self._fanout_errors_total = 0
 
-	async def subscribe(self) -> asyncio.Queue[dict[str, Any]]:
-		queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=self._max_queue_size)
+	async def subscribe(self) -> asyncio.Queue[WorkflowEventEnvelope]:
+		await self.start_fanout()
+		queue: asyncio.Queue[WorkflowEventEnvelope] = asyncio.Queue(maxsize=self._max_queue_size)
 		async with self._lock:
 			self._subscribers.add(queue)
 		return queue
 
-	async def unsubscribe(self, queue: asyncio.Queue[dict[str, Any]]) -> None:
+	async def unsubscribe(self, queue: asyncio.Queue[WorkflowEventEnvelope]) -> None:
 		async with self._lock:
 			self._subscribers.discard(queue)
 
-	async def publish(self, envelope: dict[str, Any]) -> int:
+	async def publish(
+		self,
+		envelope: WorkflowEventEnvelope,
+		*,
+		_from_fanout: bool = False,
+	) -> int:
 		"""Fan out *envelope* to every subscriber; return delivered count."""
 
+		delivered = await self._publish_local(envelope)
+		if not _from_fanout and self._fanout is not None:
+			await self.start_fanout()
+			try:
+				await self._fanout.publish(envelope)
+				self._fanout_published_total += 1
+			except Exception as exc:  # noqa: BLE001 - WS fanout must not fail writes
+				self._fanout_errors_total += 1
+				logger.warning("flowforge-fastapi: broker fanout publish failed: %s", exc)
+		return delivered
+
+	async def deliver_external(self, envelope: WorkflowEventEnvelope) -> None:
+		"""Deliver a broker-originated envelope to local subscribers only."""
+
+		self._fanout_received_total += 1
+		await self.publish(envelope, _from_fanout=True)
+
+	async def start_fanout(self) -> None:
+		if self._fanout is None or self._fanout_started:
+			return
+		async with self._fanout_lock:
+			if self._fanout is None or self._fanout_started:
+				return
+			try:
+				await self._fanout.start(self.deliver_external)
+				self._fanout_started = True
+			except Exception as exc:  # noqa: BLE001 - local WS should still work
+				self._fanout_errors_total += 1
+				logger.warning("flowforge-fastapi: broker fanout start failed: %s", exc)
+
+	async def stop_fanout(self) -> None:
+		if self._fanout is None or not self._fanout_started:
+			return
+		async with self._fanout_lock:
+			if self._fanout is None or not self._fanout_started:
+				return
+			try:
+				await self._fanout.stop()
+			except Exception as exc:  # noqa: BLE001 - shutdown should proceed
+				self._fanout_errors_total += 1
+				logger.warning("flowforge-fastapi: broker fanout stop failed: %s", exc)
+			finally:
+				self._fanout_started = False
+
+	async def _publish_local(self, envelope: WorkflowEventEnvelope) -> int:
 		async with self._lock:
 			targets = list(self._subscribers)
 			self._published_total += 1
@@ -105,6 +169,9 @@ class WorkflowEventsHub:
 			"published_total": self._published_total,
 			"delivered_total": self._delivered_total,
 			"dropped_total": self._dropped_total,
+			"fanout_published_total": self._fanout_published_total,
+			"fanout_received_total": self._fanout_received_total,
+			"fanout_errors_total": self._fanout_errors_total,
 		}
 
 	def prometheus_text(self, *, prefix: str = "flowforge_fastapi_ws") -> str:
@@ -124,6 +191,15 @@ class WorkflowEventsHub:
 			f"# HELP {prefix}_dropped_envelopes_total WebSocket envelopes dropped for full subscriber queues.",
 			f"# TYPE {prefix}_dropped_envelopes_total counter",
 			f"{prefix}_dropped_envelopes_total {metrics['dropped_total']}",
+			f"# HELP {prefix}_fanout_published_envelopes_total WebSocket envelopes published to broker fanout.",
+			f"# TYPE {prefix}_fanout_published_envelopes_total counter",
+			f"{prefix}_fanout_published_envelopes_total {metrics['fanout_published_total']}",
+			f"# HELP {prefix}_fanout_received_envelopes_total WebSocket envelopes received from broker fanout.",
+			f"# TYPE {prefix}_fanout_received_envelopes_total counter",
+			f"{prefix}_fanout_received_envelopes_total {metrics['fanout_received_total']}",
+			f"# HELP {prefix}_fanout_errors_total WebSocket broker fanout errors.",
+			f"# TYPE {prefix}_fanout_errors_total counter",
+			f"{prefix}_fanout_errors_total {metrics['fanout_errors_total']}",
 		]
 		return "\n".join(lines) + "\n"
 
@@ -134,6 +210,9 @@ class WorkflowEventsHub:
 		self._published_total = 0
 		self._delivered_total = 0
 		self._dropped_total = 0
+		self._fanout_published_total = 0
+		self._fanout_received_total = 0
+		self._fanout_errors_total = 0
 
 
 # Module-level singleton kept ONLY as the default returned by
