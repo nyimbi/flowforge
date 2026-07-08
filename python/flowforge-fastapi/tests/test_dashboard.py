@@ -27,6 +27,10 @@ def test_dashboard_routes_registered():
     paths = {route.path for route in router.routes}
     assert "/flowforge/dashboard/" in paths or any("/dashboard" in p for p in paths)
     assert "/flowforge/dashboard/health" in paths
+    assert "/flowforge/dashboard/api/overview" in paths
+    assert "/flowforge/dashboard/api/instances" in paths
+    assert "/flowforge/dashboard/api/tasks" in paths
+    assert "/flowforge/dashboard/api/audit" in paths
 
 
 def test_custom_prefix():
@@ -86,6 +90,39 @@ def test_dashboard_health_returns_json():
     assert "status" in body
     assert "worker_pool" in body
     assert "outbox_backlog" in body
+
+
+def test_dashboard_json_apis_return_structured_payloads():
+    app = _app_with_mock_session()
+    client = TestClient(app)
+
+    overview = client.get("/flowforge/dashboard/api/overview")
+    assert overview.status_code == 200
+    assert overview.headers["content-type"].startswith("application/json")
+    assert "stats" in overview.json()
+    assert "recent_events" in overview.json()
+
+    instances = client.get(
+        "/flowforge/dashboard/api/instances?state=active&page=2&limit=25"
+    )
+    assert instances.status_code == 200
+    instances_body = instances.json()
+    assert instances_body["items"] == []
+    assert instances_body["filters"] == {"state": "active"}
+    assert instances_body["pagination"]["page"] == 2
+    assert instances_body["pagination"]["limit"] == 25
+
+    tasks = client.get("/flowforge/dashboard/api/tasks?status=resolved")
+    assert tasks.status_code == 200
+    assert tasks.json()["filters"] == {"status": "resolved"}
+
+    audit = client.get("/flowforge/dashboard/api/audit?kind=claim.submitted")
+    assert audit.status_code == 200
+    assert audit.json()["filters"] == {"kind": "claim.submitted"}
+
+    detail = client.get("/flowforge/dashboard/api/instances/missing")
+    assert detail.status_code == 404
+    assert detail.json()["error"] == "instance not found"
 
 
 def test_dashboard_health_serves_html_when_requested():

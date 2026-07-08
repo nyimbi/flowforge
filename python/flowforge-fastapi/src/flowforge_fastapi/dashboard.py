@@ -39,6 +39,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 _log = logging.getLogger(__name__)
@@ -1132,14 +1133,10 @@ def make_dashboard_router(
             "outbox_backlog": outbox_backlog,
         }
 
-    # ------------------------------------------------------------------
-    # Health check
-    # ------------------------------------------------------------------
+    def _json(data: Any) -> JSONResponse:
+        return JSONResponse(jsonable_encoder(data))
 
-    @router.get("/health", response_model=None)
-    async def health(request: Request) -> Response:
-        """Return JSON by default, or HTML when requested by a browser."""
-
+    async def _health_payload() -> dict[str, Any]:
         stats = await _overview_stats()
         outbox_rows = await _query(
             """
@@ -1154,24 +1151,186 @@ def make_dashboard_router(
             default=None,
         )
         worker_health = await _worker_pool_health()
-        health_label, health_tone = _health_tone(
+        health_label, _ = _health_tone(
             pending_tasks=stats["pending_tasks"],
             outbox_backlog=stats["outbox_backlog"],
             error_instances=stats["error_instances"],
         )
-        payload = {
+        return {
             "status": "ok" if health_label == "green" else "degraded",
             "running_instances": stats["active_instances"],
             "pending_tasks": stats["pending_tasks"],
             "outbox_backlog": stats["outbox_backlog"],
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "worker_pool": worker_health,
-            "outbox_by_status": {str(row.get("status", "")): row.get("count", 0) for row in outbox_rows},
+            "outbox_by_status": {
+                str(row.get("status", "")): row.get("count", 0) for row in outbox_rows
+            },
             "last_drain_time": last_drain_time,
         }
 
+    async def _instance_page(
+        *,
+        state: str,
+        page: int,
+        limit: int,
+    ) -> dict[str, Any]:
+        page, limit, offset = _normalize_page(page, limit, page_size)
+        where = "WHERE state = :state" if state else ""
+        params: dict[str, Any] = {"limit": limit, "offset": offset}
+        count_params: dict[str, Any] = {}
+        if state:
+            params["state"] = state
+            count_params["state"] = state
+        rows = await _query(
+            f"""
+            SELECT id, def_key AS workflow_def, state, tenant_id, created_at, updated_at
+            FROM workflow_instances
+            {where}
+            ORDER BY created_at DESC
+            LIMIT :limit OFFSET :offset
+            """,
+            params,
+        )
+        total = int(
+            await _scalar(
+                f"SELECT COUNT(*) FROM workflow_instances {where}",
+                count_params,
+            )
+            or 0
+        )
+        return {
+            "items": rows,
+            "pagination": {
+                "page": page,
+                "limit": limit,
+                "total": total,
+                "offset": offset,
+            },
+            "filters": {"state": state},
+        }
+
+    # ------------------------------------------------------------------
+    # JSON APIs
+    # ------------------------------------------------------------------
+
+    @router.get("/api/overview", response_class=JSONResponse)
+    async def overview_api() -> JSONResponse:
+        stats = await _overview_stats()
+        health_label, health_tone = _health_tone(
+            pending_tasks=stats["pending_tasks"],
+            outbox_backlog=stats["outbox_backlog"],
+            error_instances=stats["error_instances"],
+        )
+        recent_events = await _audit_rows(limit=10)
+        return _json(
+            {
+                "stats": stats,
+                "health": {
+                    "label": health_label,
+                    "tone": health_tone,
+                },
+                "recent_events": recent_events,
+            }
+        )
+
+    @router.get("/api/health", response_class=JSONResponse)
+    async def health_api() -> JSONResponse:
+        return _json(await _health_payload())
+
+    @router.get("/api/instances", response_class=JSONResponse)
+    async def instances_api(
+        state: str = "",
+        page: int = 1,
+        limit: int = 0,
+    ) -> JSONResponse:
+        return _json(await _instance_page(state=state, page=page, limit=limit))
+
+    @router.get("/api/instances/{instance_id}", response_class=JSONResponse)
+    async def instance_detail_api(instance_id: str) -> JSONResponse:
+        rows = await _query(
+            "SELECT * FROM workflow_instances WHERE id = :id",
+            {"id": instance_id},
+        )
+        if not rows:
+            return JSONResponse(
+                {"error": "instance not found", "instance_id": instance_id},
+                status_code=404,
+            )
+        inst = rows[0]
+        ctx_raw = inst.get("context") or {}
+        if isinstance(ctx_raw, str):
+            try:
+                ctx_raw = json.loads(ctx_raw)
+            except Exception:
+                ctx_raw = {"raw": ctx_raw}
+        return _json(
+            {
+                "instance": inst,
+                "context": ctx_raw,
+                "audit_events": await _audit_rows(limit=50, subject_id=instance_id),
+            }
+        )
+
+    @router.get("/api/tasks", response_class=JSONResponse)
+    async def tasks_api(status: str = "pending") -> JSONResponse:
+        rows = await _query(
+            """
+            SELECT id, tenant_id, kind, ref, note, status, created_at, resolved_at
+            FROM workflow_tasks
+            WHERE status = :status
+            ORDER BY created_at ASC
+            LIMIT :limit
+            """,
+            {"status": status, "limit": page_size},
+        )
+        return _json({"items": rows, "filters": {"status": status}})
+
+    @router.get("/api/audit", response_class=JSONResponse)
+    async def audit_api(
+        kind: str = "",
+        page: int = 1,
+        limit: int = 0,
+    ) -> JSONResponse:
+        page, limit, offset = _normalize_page(page, limit, page_size)
+        rows = await _audit_rows(limit=limit, offset=offset, kind=kind)
+        total = await _audit_count(kind=kind)
+        return _json(
+            {
+                "items": rows,
+                "pagination": {
+                    "page": page,
+                    "limit": limit,
+                    "total": total,
+                    "offset": offset,
+                },
+                "filters": {"kind": kind},
+            }
+        )
+
+    # ------------------------------------------------------------------
+    # Health check
+    # ------------------------------------------------------------------
+
+    @router.get("/health", response_model=None)
+    async def health(request: Request) -> Response:
+        """Return JSON by default, or HTML when requested by a browser."""
+
+        payload = await _health_payload()
+        stats = await _overview_stats()
+        outbox_rows = [
+            {"status": status, "count": count}
+            for status, count in payload["outbox_by_status"].items()
+        ]
+        worker_health = payload["worker_pool"]
+        health_label, health_tone = _health_tone(
+            pending_tasks=stats["pending_tasks"],
+            outbox_backlog=stats["outbox_backlog"],
+            error_instances=stats["error_instances"],
+        )
+
         if "text/html" not in request.headers.get("accept", "").lower():
-            return JSONResponse(payload)
+            return _json(payload)
 
         status_rows = [
             [
@@ -1190,7 +1349,7 @@ def make_dashboard_router(
   {_metric_card("System health", health_label, "Composite DB signal", tone=health_tone)}
   {_metric_card("Outbox queue depth", stats["outbox_backlog"], "Pending messages", tone="warning" if stats["outbox_backlog"] else "success")}
   {_metric_card("Worker pool", worker_count, "Status: " + worker_status, tone=_tone_for_status(worker_status))}
-  {_metric_card("Last drain time", _format_ts(last_drain_time) or "unseen", "Newest non-pending outbox row", tone="info")}
+  {_metric_card("Last drain time", _format_ts(payload["last_drain_time"]) or "unseen", "Newest non-pending outbox row", tone="info")}
 </section>
 <section class="grid two section">
   <div>
@@ -1283,31 +1442,12 @@ def make_dashboard_router(
         page: int = 1,
         limit: int = 0,
     ) -> HTMLResponse:
-        page, limit, offset = _normalize_page(page, limit, page_size)
-        where = "WHERE state = :state" if state else ""
-        params: dict[str, Any] = {"limit": limit, "offset": offset}
-        count_params: dict[str, Any] = {}
-        if state:
-            params["state"] = state
-            count_params["state"] = state
-
-        rows = await _query(
-            f"""
-            SELECT id, def_key AS workflow_def, state, tenant_id, created_at, updated_at
-            FROM workflow_instances
-            {where}
-            ORDER BY created_at DESC
-            LIMIT :limit OFFSET :offset
-            """,
-            params,
-        )
-        total = int(
-            await _scalar(
-                f"SELECT COUNT(*) FROM workflow_instances {where}",
-                count_params,
-            )
-            or 0
-        )
+        page_data = await _instance_page(state=state, page=page, limit=limit)
+        rows = page_data["items"]
+        pagination = page_data["pagination"]
+        page = int(pagination["page"])
+        limit = int(pagination["limit"])
+        total = int(pagination["total"])
         state_rows = await _query(
             "SELECT DISTINCT state FROM workflow_instances ORDER BY state"
         )
