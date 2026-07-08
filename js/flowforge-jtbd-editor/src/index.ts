@@ -1,8 +1,17 @@
 export { JobMap } from "./JobMap.js";
 export type { JobMapProps, NodeAnimationState } from "./JobMap.js";
 
-export { JtbdEditor } from "./Editor.js";
-export type { JtbdEditorProps, ValidationIssue } from "./Editor.js";
+export {
+	AUTHORING_DATA_SENSITIVITY,
+	JtbdEditor,
+	serializeJtbdBundle,
+	validateJtbdBundle,
+} from "./Editor.js";
+export type {
+	JtbdEditorProps,
+	ValidationIssue,
+	ValidationSeverity,
+} from "./Editor.js";
 
 export { JobMapAnimation } from "./JobMapAnimation.js";
 export type { JobMapAnimationProps } from "./JobMapAnimation.js";
@@ -55,6 +64,7 @@ export type {
 	JtbdDependency,
 	JtbdDependencyStrength,
 	JtbdDependencyType,
+	JtbdDocReq,
 	JtbdEdgeCase,
 	JtbdField,
 	JtbdNotification,

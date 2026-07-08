@@ -25,6 +25,10 @@ author can follow the dependency graph executing.
   — turn a bundle into a firing-order trace.
 - `animationReducer` + `initialAnimationState` — the pure state
   machine driving the replay.
+- `validateJtbdBundle(bundle)` — editor-side validation aligned with the
+  canonical Python/Pydantic JTBD constraints for ids, semver, success
+  criteria, PII declarations, branch targets, approvals, SLA ranges,
+  notification channels, compliance regimes, and data-sensitivity tags.
 - TS types mirroring the canonical JTBD bundle shape from the Python
   `flowforge_jtbd.dsl` package.
 - `sampleBundle()` — a worked example used by tests and Storybook.

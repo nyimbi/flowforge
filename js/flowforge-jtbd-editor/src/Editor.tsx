@@ -33,12 +33,44 @@ export const STANDARD_DOMAINS = [
 ] as const;
 
 export const AUTHORING_DATA_SENSITIVITY = [
-	"public",
-	"internal",
-	"confidential",
-	"restricted",
-	"highly-restricted",
+	"PII",
+	"PHI",
+	"PCI",
+	"secrets",
+	"regulated",
 ] as const satisfies readonly DataSensitivity[];
+
+const COMPLIANCE_REGIMES = [
+	"GDPR",
+	"SOX",
+	"HIPAA",
+	"PCI-DSS",
+	"ISO27001",
+	"SOC2",
+	"NIST-800-53",
+	"CCPA",
+] as const;
+
+const NOTIFICATION_CHANNELS = [
+	"email",
+	"sms",
+	"slack",
+	"webhook",
+	"in_app",
+	"mail",
+	"push",
+] as const;
+
+const SENSITIVE_FIELD_KINDS = [
+	"email",
+	"phone",
+	"party_ref",
+	"signature",
+	"file",
+	"address",
+	"text",
+	"textarea",
+] as const;
 
 const DEPENDENCY_TYPES = [
 	"triggers",
@@ -80,9 +112,26 @@ interface ParsedDependencyId {
 }
 
 const SEMVER_RE =
-	/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+	/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/;
 
 const isSemver = (value: string): boolean => SEMVER_RE.test(value.trim());
+
+const ID_RE = /^[a-z][a-z0-9_]*$/;
+const SPEC_HASH_RE = /^sha256:[0-9a-f]{64}$/;
+
+const isId = (value: string): boolean => ID_RE.test(value);
+
+const includesString = (
+	items: readonly string[],
+	value: string,
+): boolean => items.includes(value);
+
+const addIssue = (
+	issues: ValidationIssue[],
+	issue: Omit<ValidationIssue, "id"> & { id: string },
+): void => {
+	issues.push(issue);
+};
 
 const parseList = (value: string): string[] =>
 	value
@@ -133,6 +182,45 @@ export const serializeJtbdBundle = (bundle: JtbdBundle): string =>
 
 export const validateJtbdBundle = (bundle: JtbdBundle): ValidationIssue[] => {
 	const issues: ValidationIssue[] = [];
+	if (!bundle.project.package.trim()) {
+		addIssue(issues, {
+			id: "project:missing-package",
+			title: "Project package is required",
+			severity: "error",
+		});
+	} else if (!isId(bundle.project.package)) {
+		addIssue(issues, {
+			id: "project:invalid-package",
+			title:
+				"Project package must use ASCII snake_case and start with a lowercase letter",
+			severity: "error",
+		});
+	}
+	for (const value of bundle.project.data_sensitivity ?? []) {
+		if (!includesString(AUTHORING_DATA_SENSITIVITY, value)) {
+			addIssue(issues, {
+				id: `project:invalid-data-sensitivity:${value}`,
+				title: `Project has unknown data sensitivity tag ${value}`,
+				severity: "error",
+			});
+		}
+	}
+	for (const value of bundle.project.compliance ?? []) {
+		if (!includesString(COMPLIANCE_REGIMES, value)) {
+			addIssue(issues, {
+				id: `project:invalid-compliance:${value}`,
+				title: `Project has unknown compliance regime ${value}`,
+				severity: "error",
+			});
+		}
+	}
+	if (bundle.jtbds.length === 0) {
+		addIssue(issues, {
+			id: "bundle:empty-jtbds",
+			title: "Bundle must include at least one JTBD",
+			severity: "error",
+		});
+	}
 	const seen = new Map<string, number>();
 	for (const spec of bundle.jtbds) {
 		seen.set(spec.id, (seen.get(spec.id) ?? 0) + 1);
@@ -142,15 +230,22 @@ export const validateJtbdBundle = (bundle: JtbdBundle): ValidationIssue[] => {
 	for (const spec of bundle.jtbds) {
 		const label = spec.title || spec.id || "Untitled job";
 		if (!spec.id.trim()) {
-			issues.push({
+			addIssue(issues, {
 				id: `${label}:missing-id`,
 				title: `${label} is missing an id`,
 				severity: "error",
 				jtbdId: spec.id,
 			});
+		} else if (!isId(spec.id)) {
+			addIssue(issues, {
+				id: `${spec.id}:invalid-id`,
+				title: `${label} id must use ASCII snake_case and start with a lowercase letter`,
+				severity: "error",
+				jtbdId: spec.id,
+			});
 		}
 		if ((seen.get(spec.id) ?? 0) > 1) {
-			issues.push({
+			addIssue(issues, {
 				id: `${spec.id}:duplicate-id`,
 				title: `${label} has a duplicate id`,
 				severity: "error",
@@ -158,7 +253,7 @@ export const validateJtbdBundle = (bundle: JtbdBundle): ValidationIssue[] => {
 			});
 		}
 		if (!spec.title?.trim()) {
-			issues.push({
+			addIssue(issues, {
 				id: `${spec.id}:missing-title`,
 				title: `${label} is missing a title`,
 				severity: "warning",
@@ -166,32 +261,40 @@ export const validateJtbdBundle = (bundle: JtbdBundle): ValidationIssue[] => {
 			});
 		}
 		if (spec.version?.trim() && !isSemver(spec.version)) {
-			issues.push({
+			addIssue(issues, {
 				id: `${spec.id}:invalid-version`,
 				title: `${label} has an invalid semver version`,
 				severity: "error",
 				jtbdId: spec.id,
 			});
 		}
-		if (!spec.version?.trim()) {
-			issues.push({
-				id: `${spec.id}:missing-version`,
-				title: `${label} has no version`,
-				severity: "info",
+		if (spec.spec_hash && !SPEC_HASH_RE.test(spec.spec_hash)) {
+			addIssue(issues, {
+				id: `${spec.id}:invalid-spec-hash`,
+				title: `${label} spec_hash must match sha256:<64 lowercase hex chars>`,
+				severity: "error",
 				jtbdId: spec.id,
 			});
 		}
 		if (currentActors(spec).length === 0) {
-			issues.push({
+			addIssue(issues, {
 				id: `${spec.id}:missing-actor`,
 				title: `${label} has no actors`,
 				severity: "error",
 				jtbdId: spec.id,
 			});
 		}
+		if (spec.success_criteria.length === 0) {
+			addIssue(issues, {
+				id: `${spec.id}:missing-success-criteria`,
+				title: `${label} must include at least one success criterion`,
+				severity: "error",
+				jtbdId: spec.id,
+			});
+		}
 		for (const requiredId of spec.requires ?? []) {
 			if (!ids.has(requiredId)) {
-				issues.push({
+				addIssue(issues, {
 					id: `${spec.id}:missing-dependency:${requiredId}`,
 					title: `${label} depends on missing job ${requiredId}`,
 					severity: "error",
@@ -199,7 +302,7 @@ export const validateJtbdBundle = (bundle: JtbdBundle): ValidationIssue[] => {
 				});
 			}
 			if (requiredId === spec.id) {
-				issues.push({
+				addIssue(issues, {
 					id: `${spec.id}:self-dependency`,
 					title: `${label} depends on itself`,
 					severity: "error",
@@ -207,8 +310,109 @@ export const validateJtbdBundle = (bundle: JtbdBundle): ValidationIssue[] => {
 				});
 			}
 		}
+		for (const [index, edgeCase] of (spec.edge_cases ?? []).entries()) {
+			if (edgeCase.handle === "branch" && !edgeCase.branch_to?.trim()) {
+				addIssue(issues, {
+					id: `${spec.id}:edge-case:${edgeCase.id || index}:missing-branch-to`,
+					title: `${label} branch edge case ${edgeCase.id || index + 1} requires branch_to`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
+		for (const [index, field] of (spec.data_capture ?? []).entries()) {
+			if (
+				includesString(SENSITIVE_FIELD_KINDS, field.kind) &&
+				(field.pii === undefined || field.pii === null)
+			) {
+				addIssue(issues, {
+					id: `${spec.id}:field:${field.id || index}:missing-pii`,
+					title: `${label} field ${field.id || index + 1} of kind ${field.kind} must declare pii`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+			for (const value of field.sensitivity ?? []) {
+				if (!includesString(AUTHORING_DATA_SENSITIVITY, value)) {
+					addIssue(issues, {
+						id: `${spec.id}:field:${field.id || index}:invalid-sensitivity:${value}`,
+						title: `${label} field ${field.id || index + 1} has unknown sensitivity tag ${value}`,
+						severity: "error",
+						jtbdId: spec.id,
+					});
+				}
+			}
+		}
+		for (const [index, approval] of (spec.approvals ?? []).entries()) {
+			if (approval.policy === "n_of_m" && approval.n === undefined) {
+				addIssue(issues, {
+					id: `${spec.id}:approval:${index}:missing-n`,
+					title: `${label} n_of_m approval requires n`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+			if (approval.policy === "authority_tier" && approval.tier === undefined) {
+				addIssue(issues, {
+					id: `${spec.id}:approval:${index}:missing-tier`,
+					title: `${label} authority_tier approval requires tier`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
+		if (spec.sla?.warn_pct !== undefined) {
+			if (spec.sla.warn_pct < 1 || spec.sla.warn_pct > 99) {
+				addIssue(issues, {
+					id: `${spec.id}:sla:warn-pct-range`,
+					title: `${label} SLA warn_pct must be between 1 and 99`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
+		if (spec.sla?.breach_seconds !== undefined) {
+			if (spec.sla.breach_seconds < 60) {
+				addIssue(issues, {
+					id: `${spec.id}:sla:breach-seconds-range`,
+					title: `${label} SLA breach_seconds must be at least 60`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
+		for (const [index, notification] of (spec.notifications ?? []).entries()) {
+			if (!includesString(NOTIFICATION_CHANNELS, notification.channel)) {
+				addIssue(issues, {
+					id: `${spec.id}:notification:${index}:invalid-channel`,
+					title: `${label} notification channel ${notification.channel} is not supported`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
+		for (const value of spec.data_sensitivity ?? []) {
+			if (!includesString(AUTHORING_DATA_SENSITIVITY, value)) {
+				addIssue(issues, {
+					id: `${spec.id}:invalid-data-sensitivity:${value}`,
+					title: `${label} has unknown data sensitivity tag ${value}`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
+		for (const value of spec.compliance ?? []) {
+			if (!includesString(COMPLIANCE_REGIMES, value)) {
+				addIssue(issues, {
+					id: `${spec.id}:invalid-compliance:${value}`,
+					title: `${label} has unknown compliance regime ${value}`,
+					severity: "error",
+					jtbdId: spec.id,
+				});
+			}
+		}
 		if (!spec.description?.trim()) {
-			issues.push({
+			addIssue(issues, {
 				id: `${spec.id}:missing-description`,
 				title: `${label} has no description`,
 				severity: "info",
@@ -366,8 +570,8 @@ export const JtbdEditor = ({
 			situation: "",
 			motivation: "",
 			outcome: "",
-			success_criteria: [],
-			data_sensitivity: ["internal"],
+			success_criteria: ["Define success criteria"],
+			data_sensitivity: ["PII"],
 		};
 		commitBundle({
 			...draftBundle,
@@ -410,7 +614,7 @@ export const JtbdEditor = ({
 	const domainOptions = selectedSpec
 		? optionList(STANDARD_DOMAINS, selectedSpec.domain ?? draftBundle.project.domain)
 		: [...STANDARD_DOMAINS];
-	const sensitivity = selectedSpec?.data_sensitivity?.[0] ?? "internal";
+	const sensitivity = selectedSpec?.data_sensitivity?.[0] ?? "PII";
 	const sensitivityOptions = optionList(AUTHORING_DATA_SENSITIVITY, sensitivity);
 	const canvasReady = layoutState.status === "ready";
 	const showEmptyState = canvasReady && layoutState.layout.nodes.length === 0;

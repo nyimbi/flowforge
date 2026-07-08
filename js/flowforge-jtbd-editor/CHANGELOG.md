@@ -1,5 +1,15 @@
 # @flowforge/jtbd-editor changelog
 
+## Unreleased
+
+- Aligned `validateJtbdBundle` and the editor authoring defaults with the
+  canonical Python/Pydantic JTBD constraints, including snake-case ids,
+  strict semver/hash shapes, required success criteria, sensitive-field PII
+  declarations, branch targets, approval policy fields, SLA ranges, supported
+  notification channels, and canonical compliance/data-sensitivity tags.
+- Exported `validateJtbdBundle`, `serializeJtbdBundle`, and
+  `AUTHORING_DATA_SENSITIVITY` from the package entrypoint.
+
 ## 0.1.0 — Historical initial delivery
 
 - E-11: visual swimlane animation.

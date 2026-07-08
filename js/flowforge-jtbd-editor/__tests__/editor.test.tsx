@@ -14,7 +14,7 @@ const editableBundle = (): JtbdBundle => {
 			version: "1.0.0",
 			domain: bundle.project.domain,
 			description: `${spec.title ?? spec.id} description`,
-			data_sensitivity: ["internal"],
+			data_sensitivity: ["PII"],
 		})),
 	};
 };
@@ -48,10 +48,10 @@ describe("JtbdEditor authoring", () => {
 		expect(actorBundle?.jtbds[0]?.actor.role).toBe("broker");
 
 		fireEvent.change(screen.getByLabelText("DataSensitivity"), {
-			target: { value: "restricted" },
+			target: { value: "PHI" },
 		});
 		expect(onChange.mock.lastCall?.[0].jtbds[0]?.data_sensitivity).toEqual([
-			"restricted",
+			"PHI",
 		]);
 
 		fireEvent.change(screen.getByLabelText("Version"), {
@@ -127,6 +127,60 @@ describe("JtbdEditor authoring", () => {
 		expect(validateJtbdBundle(editableBundle())).toEqual([]);
 		render(<JtbdEditor bundle={editableBundle()} withReactFlow={false} />);
 		expect(screen.getByText("✓ No validation issues")).toBeInTheDocument();
+	});
+
+	it("reports Pydantic-aligned schema validation issues", () => {
+		const bundle = editableBundle();
+		const badSpec = {
+			...bundle.jtbds[0],
+			id: "Bad Id",
+			version: "1.0.0-",
+			spec_hash: "sha256:not-lowercase-hex",
+			success_criteria: [],
+			edge_cases: [{ id: "branch_1", condition: "x", handle: "branch" }],
+			data_capture: [{ id: "email", kind: "email" }],
+			approvals: [{ role: "manager", policy: "n_of_m" }],
+			sla: { warn_pct: 100, breach_seconds: 30 },
+			notifications: [
+				{ trigger: "domain_event", channel: "fax", audience: "ops" },
+			],
+			data_sensitivity: ["internal"],
+			compliance: ["UnknownRegime"],
+		} as unknown as JtbdBundle["jtbds"][number];
+		const issues = validateJtbdBundle({
+			...bundle,
+			project: { ...bundle.project, package: "Bad-Package" },
+			jtbds: [badSpec],
+		});
+		const titles = issues.map((issue) => issue.title);
+
+		expect(titles).toContain(
+			"Project package must use ASCII snake_case and start with a lowercase letter",
+		);
+		expect(titles).toContain(
+			"Submit a new motor claim id must use ASCII snake_case and start with a lowercase letter",
+		);
+		expect(titles).toContain(
+			"Submit a new motor claim has an invalid semver version",
+		);
+		expect(titles).toContain(
+			"Submit a new motor claim spec_hash must match sha256:<64 lowercase hex chars>",
+		);
+		expect(titles).toContain(
+			"Submit a new motor claim must include at least one success criterion",
+		);
+		expect(titles).toContain(
+			"Submit a new motor claim branch edge case branch_1 requires branch_to",
+		);
+		expect(titles).toContain(
+			"Submit a new motor claim field email of kind email must declare pii",
+		);
+		expect(titles).toContain("Submit a new motor claim n_of_m approval requires n");
+		expect(titles).toContain("Submit a new motor claim SLA warn_pct must be between 1 and 99");
+		expect(titles).toContain("Submit a new motor claim SLA breach_seconds must be at least 60");
+		expect(titles).toContain("Submit a new motor claim notification channel fax is not supported");
+		expect(titles).toContain("Submit a new motor claim has unknown data sensitivity tag internal");
+		expect(titles).toContain("Submit a new motor claim has unknown compliance regime UnknownRegime");
 	});
 
 	it("exports the current bundle as downloaded JSON", () => {

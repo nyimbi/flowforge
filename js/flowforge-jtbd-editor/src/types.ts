@@ -43,29 +43,20 @@ export type ApprovalPolicy =
 	| "authority_tier";
 
 export type NotificationTrigger =
-	| "state_enter"
-	| "state_exit"
-	| "sla_warn"
-	| "sla_breach"
-	| "approved"
-	| "rejected"
-	| "escalated";
+	string;
 
 export type NotificationChannel =
 	| "email"
 	| "sms"
 	| "slack"
 	| "webhook"
-	| "in_app";
+	| "in_app"
+	| "mail"
+	| "push";
 
 export type TenancyMode = "none" | "single" | "multi";
 
 export type DataSensitivity =
-	| "public"
-	| "internal"
-	| "confidential"
-	| "restricted"
-	| "highly-restricted"
 	| "PII"
 	| "PHI"
 	| "PCI"
@@ -108,7 +99,8 @@ export interface JtbdField {
 	kind: FieldKind;
 	label?: string;
 	required?: boolean;
-	pii?: boolean;
+	pii?: boolean | null;
+	validation?: Record<string, unknown> | null;
 	sensitivity?: DataSensitivity[];
 }
 
@@ -137,6 +129,14 @@ export interface JtbdNotification {
 	audience: string;
 }
 
+export interface JtbdDocReq {
+	kind: string;
+	min?: number;
+	max?: number | null;
+	freshness_days?: number | null;
+	av_required?: boolean;
+}
+
 export interface JtbdSpec {
 	id: string;
 	title?: string;
@@ -155,13 +155,16 @@ export interface JtbdSpec {
 	success_criteria: string[];
 	edge_cases?: JtbdEdgeCase[];
 	data_capture?: JtbdField[];
+	documents_required?: JtbdDocReq[];
 	approvals?: JtbdApproval[];
 	sla?: JtbdSla | null;
 	notifications?: JtbdNotification[];
+	metrics?: string[];
 	requires?: string[];
 	dependencies?: JtbdDependency[];
 	compliance?: ComplianceRegime[];
 	data_sensitivity?: DataSensitivity[];
+	annotations?: Record<string, unknown>;
 }
 
 export interface JtbdDependency {
@@ -178,11 +181,26 @@ export interface JtbdProject {
 	tenancy?: TenancyMode;
 	languages?: string[];
 	currencies?: string[];
+	frontend_framework?: "nextjs" | "remix" | "vite-react";
+	frontend?: {
+		form_renderer?: "skeleton" | "real";
+	};
+	design?: {
+		primary?: string;
+		accent?: string;
+		font_family?: string;
+		density?: "compact" | "comfortable";
+		radius_scale?: number;
+	};
+	compliance?: ComplianceRegime[];
+	data_sensitivity?: DataSensitivity[];
+	annotations?: Record<string, unknown>;
 }
 
 export interface JtbdShared {
 	roles?: string[];
 	permissions?: string[];
+	entities?: Record<string, unknown>[];
 }
 
 export interface JtbdBundle {
