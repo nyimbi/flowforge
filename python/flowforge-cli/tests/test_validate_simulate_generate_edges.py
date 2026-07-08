@@ -165,3 +165,42 @@ def test_jtbd_generate_force_allows_non_empty_target(
 	assert r.exit_code == 0, r.output
 	assert (out / "existing.txt").read_text(encoding="utf-8") == "keep"
 	assert "jtbd-generate:" in r.output
+
+
+def test_jtbd_generate_loads_custom_generator_plugin(
+	jtbd_bundle: Path,
+	tmp_path: Path,
+	monkeypatch: pytest.MonkeyPatch,
+) -> None:
+	plugin_module = tmp_path / "cli_plugin.py"
+	plugin_module.write_text(
+		"""
+from flowforge_cli.jtbd import GeneratedFile, GeneratorPlugin
+
+
+def emit(ctx):
+\treturn GeneratedFile(path="plugins/cli.txt", content=ctx.bundle.project.package)
+
+
+PLUGIN = GeneratorPlugin(name="cli", scope="bundle", emit=emit)
+""",
+		encoding="utf-8",
+	)
+	monkeypatch.syspath_prepend(str(tmp_path))
+	out = tmp_path / "out"
+
+	r = runner.invoke(
+		app,
+		[
+			"jtbd-generate",
+			"--jtbd",
+			str(jtbd_bundle),
+			"--out",
+			str(out),
+			"--plugin",
+			"cli_plugin:PLUGIN",
+		],
+	)
+
+	assert r.exit_code == 0, r.output
+	assert (out / "plugins" / "cli.txt").read_text(encoding="utf-8") == "my_claims"

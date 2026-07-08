@@ -41,6 +41,14 @@ def jtbd_generate_cmd(
 			"explicit flag wins over the co-located file."
 		),
 	),
+	plugins: list[str] | None = typer.Option(
+		None,
+		"--plugin",
+		help=(
+			"Custom generator plugin import spec in module:attribute form. "
+			"Repeat the flag to register multiple plugins."
+		),
+	),
 ) -> None:
 	"""Generate every artefact from *jtbd* under *out*."""
 
@@ -57,7 +65,12 @@ def jtbd_generate_cmd(
 	declared_languages = languages if isinstance(languages, list) else ["en"]
 	i18n_catalogs = load_i18n_sidecars(jtbd, declared_languages=declared_languages)
 	try:
-		files = generate(bundle, overrides=overrides, i18n_catalogs=i18n_catalogs)
+		files = generate(
+			bundle,
+			overrides=overrides,
+			i18n_catalogs=i18n_catalogs,
+			plugins=plugins,
+		)
 	except (JTBDParseError, ValueError) as exc:
 		raise typer.BadParameter(str(exc)) from exc
 

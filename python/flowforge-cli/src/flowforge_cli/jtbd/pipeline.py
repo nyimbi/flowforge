@@ -9,7 +9,7 @@ can assert on byte content without touching a filesystem.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from ._types import GeneratedFile
@@ -54,6 +54,12 @@ from .generators import (
 from .normalize import NormalizedBundle, normalize
 from .overrides import JtbdCopyOverrides
 from .parse import parse_bundle
+from .plugins import (
+	GeneratorPlugin,
+	GeneratorPluginContext,
+	GeneratorPluginLike,
+	load_generator_plugins,
+)
 
 
 __all__ = ["GeneratedFile", "generate", "generate_for_bundle"]
@@ -110,6 +116,7 @@ def generate(
 	bundle: dict[str, Any],
 	overrides: JtbdCopyOverrides | None = None,
 	i18n_catalogs: Mapping[str, Mapping[str, str]] | None = None,
+	plugins: Sequence[GeneratorPluginLike] | None = None,
 ) -> list[GeneratedFile]:
 	"""End-to-end: parse → normalize → run every generator → sort.
 
@@ -126,10 +133,16 @@ def generate(
 	*i18n_catalogs* is an optional authoring sidecar keyed by language.
 	It fills non-default generated catalogs without adding translation
 	fields to the canonical JTBD bundle.
+
+	*plugins* is an optional sequence of :class:`GeneratorPlugin` objects
+	or ``"module:attribute"`` import specs. Plugin outputs are appended
+	after built-in generators and then sorted/deduplicated by path with the
+	same deterministic rules as built-in files.
 	"""
 
 	parse_bundle(bundle)
 	norm = normalize(bundle, overrides=overrides)
+	plugin_objs = load_generator_plugins(plugins)
 
 	files: list[GeneratedFile] = []
 	for jt in norm.jtbds:
@@ -141,6 +154,8 @@ def generate(
 			files.extend(_coerce(i18n.generate(norm, translations=i18n_catalogs)))
 		else:
 			files.extend(_coerce(gen(norm)))
+
+	files.extend(_run_plugins(norm, plugin_objs))
 
 	# Deduplicate (later wins) on path so per-JTBD generators that touch
 	# the same shared file are predictable. None today, but cheap insurance.
@@ -153,9 +168,11 @@ def generate(
 def generate_for_bundle(
 	norm: NormalizedBundle,
 	i18n_catalogs: Mapping[str, Mapping[str, str]] | None = None,
+	plugins: Sequence[GeneratorPluginLike] | None = None,
 ) -> list[GeneratedFile]:
 	"""Skip parse/validate (callers already normalized). Test-only shortcut."""
 
+	plugin_objs = load_generator_plugins(plugins)
 	files: list[GeneratedFile] = []
 	for jt in norm.jtbds:
 		for gen in _PER_JTBD_GENERATORS:
@@ -165,10 +182,37 @@ def generate_for_bundle(
 			files.extend(_coerce(i18n.generate(norm, translations=i18n_catalogs)))
 		else:
 			files.extend(_coerce(gen(norm)))
+	files.extend(_run_plugins(norm, plugin_objs))
 	dedup: dict[str, GeneratedFile] = {}
 	for f in files:
 		dedup[f.path] = f
 	return sorted(dedup.values(), key=lambda f: f.path)
+
+
+def _run_plugins(
+	norm: NormalizedBundle,
+	plugins: Sequence[GeneratorPlugin],
+) -> list[GeneratedFile]:
+	files: list[GeneratedFile] = []
+	for plugin in plugins:
+		if plugin.scope == "jtbd":
+			for jtbd in norm.jtbds:
+				ctx = GeneratorPluginContext(
+					bundle=norm,
+					jtbd=jtbd,
+					scope="jtbd",
+					plugin_name=plugin.name,
+				)
+				files.extend(_coerce(plugin.emit(ctx)))
+		else:
+			ctx = GeneratorPluginContext(
+				bundle=norm,
+				jtbd=None,
+				scope="bundle",
+				plugin_name=plugin.name,
+			)
+			files.extend(_coerce(plugin.emit(ctx)))
+	return files
 
 
 def _coerce(result: Any) -> list[GeneratedFile]:

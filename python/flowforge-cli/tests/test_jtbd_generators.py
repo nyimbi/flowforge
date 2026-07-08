@@ -31,9 +31,11 @@ from typing import Any
 import pytest
 
 from flowforge_cli.jtbd import generate
+from flowforge_cli.jtbd._types import GeneratedFile
 from flowforge_cli.jtbd.normalize import normalize
 from flowforge_cli.jtbd.parse import parse_bundle
 from flowforge_cli.jtbd.pipeline import generate_for_bundle
+from flowforge_cli.jtbd.plugins import GeneratorPlugin, GeneratorPluginContext
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +202,67 @@ def test_generate_for_bundle_matches_public_generate() -> None:
 	assert {f.path: f.content for f in via_normalized} == {
 		f.path: f.content for f in via_public
 	}
+
+
+def test_generate_accepts_bundle_scoped_plugin() -> None:
+	def emit(ctx: GeneratorPluginContext) -> GeneratedFile:
+		assert ctx.scope == "bundle"
+		assert ctx.jtbd is None
+		return GeneratedFile(
+			path="plugins/claims_demo.txt",
+			content=f"{ctx.plugin_name}:{ctx.bundle.project.package}",
+		)
+
+	files = generate(
+		_claim_bundle(),
+		plugins=[GeneratorPlugin(name="summary", scope="bundle", emit=emit)],
+	)
+
+	(plugin_file,) = [f for f in files if f.path == "plugins/claims_demo.txt"]
+	assert plugin_file.content == "summary:claims_demo"
+
+
+def test_generate_accepts_jtbd_scoped_plugin() -> None:
+	def emit(ctx: GeneratorPluginContext) -> list[GeneratedFile]:
+		assert ctx.scope == "jtbd"
+		assert ctx.jtbd is not None
+		return [
+			GeneratedFile(
+				path=f"plugins/{ctx.jtbd.module_name}.txt",
+				content=ctx.jtbd.id,
+			)
+		]
+
+	files = generate(
+		_claim_bundle(),
+		plugins=[GeneratorPlugin(name="per-jtbd", scope="jtbd", emit=emit)],
+	)
+
+	(plugin_file,) = [f for f in files if f.path == "plugins/claim_intake.txt"]
+	assert plugin_file.content == "claim_intake"
+
+
+def test_generate_loads_plugin_import_specs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+	plugin_module = tmp_path / "custom_jtbd_plugin.py"
+	plugin_module.write_text(
+		"""
+from flowforge_cli.jtbd import GeneratedFile, GeneratorPlugin
+
+
+def emit(ctx):
+\treturn GeneratedFile(path="plugins/imported.txt", content=ctx.bundle.project.package)
+
+
+PLUGIN = GeneratorPlugin(name="imported", scope="bundle", emit=emit)
+""",
+		encoding="utf-8",
+	)
+	monkeypatch.syspath_prepend(str(tmp_path))
+
+	files = generate(_claim_bundle(), plugins=["custom_jtbd_plugin:PLUGIN"])
+
+	(plugin_file,) = [f for f in files if f.path == "plugins/imported.txt"]
+	assert plugin_file.content == "claims_demo"
 
 
 # ---------------------------------------------------------------------------

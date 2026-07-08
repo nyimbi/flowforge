@@ -32,6 +32,9 @@ flowforge add-jtbd ./more-jobs.json
 # Generate all app skeleton files for a bundle
 flowforge jtbd-generate --jtbd ./jtbd-bundle.json --out ./generated
 
+# Add custom generated artefacts from a plugin
+flowforge jtbd-generate --jtbd ./jtbd-bundle.json --out ./generated --plugin my_pkg.codegen:PLUGIN
+
 # Lint a JTBD bundle file
 flowforge jtbd lint --bundle ./jtbd-bundle.json
 
@@ -75,7 +78,7 @@ flowforge audit-2026 health --prom-url http://prometheus.local:9090
 
 ## JTBD generator (U19)
 
-`flowforge jtbd-generate --jtbd <bundle> --out <dir>` runs a deterministic, byte-identical transform from a validated JTBD bundle to a full app skeleton. Per JTBD it emits:
+`flowforge jtbd-generate --jtbd <bundle> --out <dir>` runs a deterministic, byte-identical transform from a validated JTBD bundle to a full app skeleton. Add `--plugin module:attribute` to append custom generated artefacts; repeat the flag to load multiple plugins. Per JTBD it emits:
 
 - `workflows/<id>/definition.json` — JSON DSL workflow definition
 - `workflows/<id>/form_spec.json` — intake step form spec
@@ -87,6 +90,26 @@ flowforge audit-2026 health --prom-url http://prometheus.local:9090
 - `backend/tests/<id>/test_simulation.py` — simulation pytest
 
 Cross-bundle aggregations: `permissions.py`, `audit_taxonomy.py`, `notifications.py`, `migrations/env.py`, `alembic.ini`, `README.md`, `.env.example`. No LLM calls.
+
+### JTBD generator plugins
+
+Custom emitters use `flowforge_cli.jtbd.GeneratorPlugin` with either `scope="bundle"` or `scope="jtbd"`. The plugin receives a `GeneratorPluginContext` and returns `None`, one `GeneratedFile`, or an iterable of `GeneratedFile` objects.
+
+```python
+from flowforge_cli.jtbd import GeneratedFile, GeneratorPlugin
+
+
+def emit(ctx):
+	return GeneratedFile(
+		path=f"plugins/{ctx.bundle.project.package}.txt",
+		content=ctx.plugin_name,
+	)
+
+
+PLUGIN = GeneratorPlugin(name="example", scope="bundle", emit=emit)
+```
+
+Run it with `flowforge jtbd-generate --plugin my_plugin:PLUGIN`. Built-in and plugin outputs are sorted deterministically; if multiple emitters write the same path, the later emitter wins just like the built-in pipeline dedup rule.
 
 ## Configuration
 

@@ -1,5 +1,12 @@
 # flowforge-cli changelog
 
+## Unreleased
+
+- Added a JTBD generator plugin API. Programmatic callers can pass
+  `GeneratorPlugin` objects to `generate(...)`; CLI users can repeat
+  `flowforge jtbd-generate --plugin module:attribute` to append custom
+  bundle- or JTBD-scoped generated artefacts.
+
 ## 0.2.0
 
 - **U19 — JTBD-to-app generator**: deterministic transform from a JTBD
