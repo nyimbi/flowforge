@@ -22,7 +22,7 @@ The adapter does not own state — every port goes through
 
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Any, Sequence
 
 from .auth import (
 	ConfigError,
@@ -38,8 +38,11 @@ from .auth import (
 	issue_csrf_token,
 )
 from .registry import (
+	IdempotencyClaim,
+	IdempotencyStore,
 	InstanceStore,
 	WorkflowDefRegistry,
+	get_idempotency_store,
 	get_instance_store,
 	get_registry,
 	reset_state,
@@ -63,6 +66,7 @@ def mount_routers(
 	allow_test_defaults: bool = False,
 	instance_store: "Any | None" = None,
 	registry: "WorkflowDefRegistry | None" = None,
+	idempotency_store: "Any | None" = None,
 ) -> None:
 	"""Attach designer + runtime + WS routers to *app*.
 
@@ -92,6 +96,9 @@ def mount_routers(
 	  overrides the module-level singleton for this app so that multiple
 	  FastAPI apps in the same process can hold independent definition
 	  sets.
+	* ``idempotency_store`` — optional runtime idempotency adapter. When
+	  omitted, the app gets an isolated in-memory
+	  :class:`IdempotencyStore`.
 	"""
 
 	from fastapi import FastAPI
@@ -125,6 +132,11 @@ def mount_routers(
 	app_hub = WorkflowEventsHub()
 	app.state.flowforge_events_hub = app_hub
 	app.dependency_overrides[get_events_hub] = lambda: app_hub
+	app_idempotency = (
+		idempotency_store if idempotency_store is not None else IdempotencyStore()
+	)
+	app.state.flowforge_idempotency_store = app_idempotency
+	app.dependency_overrides[get_idempotency_store] = lambda: app_idempotency
 
 	# DI injection for durable stores. When provided, override the module-level
 	# in-memory singletons so every request handled by this app uses the
@@ -147,6 +159,8 @@ def mount_routers(
 __all__ = [
 	"ConfigError",
 	"CookiePrincipalExtractor",
+	"IdempotencyClaim",
+	"IdempotencyStore",
 	"InstanceStore",
 	"PrincipalExtractor",
 	"StaticPrincipalExtractor",
@@ -163,6 +177,7 @@ __all__ = [
 	"csrf_header_name",
 	"csrf_protect",
 	"get_events_hub",
+	"get_idempotency_store",
 	"get_instance_store",
 	"get_registry",
 	"issue_csrf_token",

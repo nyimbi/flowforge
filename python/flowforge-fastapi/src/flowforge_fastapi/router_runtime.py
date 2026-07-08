@@ -17,9 +17,11 @@ the builder.
 from __future__ import annotations
 
 import copy
-from typing import Any, Sequence
+import hashlib
+import json
+from typing import Annotated, Any, Sequence
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict
 
 from flowforge.dsl import WorkflowDef
@@ -34,8 +36,10 @@ from .auth import (
 	resolve_tenant_resolver,
 )
 from .registry import (
+	IdempotencyStore,
 	InstanceStore,
 	WorkflowDefRegistry,
+	get_idempotency_store,
 	get_instance_store,
 	get_registry,
 )
@@ -160,6 +164,28 @@ def _to_view(instance: Instance) -> InstanceView:
 	)
 
 
+def _fingerprint_request(*, method: str, path: str, body: BaseModel) -> str:
+	canonical = json.dumps(
+		{
+			"body": body.model_dump(mode="json", exclude_none=True),
+			"method": method.upper(),
+			"path": path,
+		},
+		sort_keys=True,
+		separators=(",", ":"),
+	)
+	return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _require_idempotency_key(idempotency_key: str | None) -> str:
+	if idempotency_key is None or not idempotency_key.strip():
+		raise HTTPException(
+			status_code=status.HTTP_400_BAD_REQUEST,
+			detail="Idempotency-Key header is required",
+		)
+	return idempotency_key.strip()
+
+
 def build_runtime_router(
 	*,
 	principal_extractor: PrincipalExtractor | None = None,
@@ -215,12 +241,22 @@ def build_runtime_router(
 	)
 	async def create_instance(
 		body: CreateInstanceRequest,
+		request: Request,
+		response: Response,
+		idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 		registry: WorkflowDefRegistry = Depends(get_registry),
 		store: InstanceStore = Depends(get_instance_store),
+		idempotency: IdempotencyStore = Depends(get_idempotency_store),
 		hub: WorkflowEventsHub = Depends(get_events_hub),
 		principal: Principal = Depends(_principal),
 		tenant_id: str = Depends(_tenant_id),
 	) -> InstanceView:
+		key = _require_idempotency_key(idempotency_key)
+		fingerprint = _fingerprint_request(
+			method=request.method,
+			path=request.url.path,
+			body=body,
+		)
 		try:
 			wd = registry.get(body.def_key, body.def_version)
 		except KeyError as exc:
@@ -228,6 +264,20 @@ def build_runtime_router(
 				status_code=status.HTTP_404_NOT_FOUND,
 				detail=str(exc),
 			) from exc
+		claim = await idempotency.claim(
+			tenant_id=tenant_id,
+			idempotency_key=key,
+			request_fingerprint=fingerprint,
+		)
+		if claim.kind == "replay":
+			response.headers["X-Idempotent-Replay"] = "1"
+			response.status_code = claim.response_status or status.HTTP_201_CREATED
+			return InstanceView.model_validate(claim.response_body or {})
+		if claim.kind == "conflict":
+			raise HTTPException(
+				status_code=status.HTTP_409_CONFLICT,
+				detail="Idempotency-Key is already in use for a different or in-flight request",
+			)
 		instance = new_instance(
 			wd,
 			instance_id=body.instance_id,
@@ -245,7 +295,15 @@ def build_runtime_router(
 				"tenant_id": tenant_id,
 			}
 		)
-		return _to_view(instance)
+		view = _to_view(instance)
+		await idempotency.record(
+			tenant_id=tenant_id,
+			idempotency_key=key,
+			request_fingerprint=fingerprint,
+			response_status=status.HTTP_201_CREATED,
+			response_body=view.model_dump(mode="json"),
+		)
+		return view
 
 	@router.post(
 		"/instances/{instance_id}/events",
@@ -255,12 +313,22 @@ def build_runtime_router(
 	async def fire_event(
 		instance_id: str,
 		body: FireEventRequest,
+		request: Request,
+		response: Response,
+		idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 		registry: WorkflowDefRegistry = Depends(get_registry),
 		store: InstanceStore = Depends(get_instance_store),
+		idempotency: IdempotencyStore = Depends(get_idempotency_store),
 		hub: WorkflowEventsHub = Depends(get_events_hub),
 		principal: Principal = Depends(_principal),
 		tenant_id: str = Depends(_tenant_id),
 	) -> FireResultView:
+		key = _require_idempotency_key(idempotency_key)
+		fingerprint = _fingerprint_request(
+			method=request.method,
+			path=request.url.path,
+			body=body,
+		)
 		instance = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
 		if instance is None:
 			raise HTTPException(
@@ -274,6 +342,21 @@ def build_runtime_router(
 				status_code=status.HTTP_409_CONFLICT,
 				detail=f"definition no longer registered: {exc}",
 			) from exc
+
+		claim = await idempotency.claim(
+			tenant_id=tenant_id,
+			idempotency_key=key,
+			request_fingerprint=fingerprint,
+		)
+		if claim.kind == "replay":
+			response.headers["X-Idempotent-Replay"] = "1"
+			response.status_code = claim.response_status or status.HTTP_200_OK
+			return FireResultView.model_validate(claim.response_body or {})
+		if claim.kind == "conflict":
+			raise HTTPException(
+				status_code=status.HTTP_409_CONFLICT,
+				detail="Idempotency-Key is already in use for a different or in-flight request",
+			)
 
 		prev_state = instance.state
 		# E-41 / FA-05: engine_fire + store.put as one unit of work.
@@ -304,7 +387,7 @@ def build_runtime_router(
 				}
 			)
 
-		return FireResultView(
+		view = FireResultView(
 			instance=_to_view(instance),
 			matched_transition_id=result.matched_transition_id,
 			new_state=result.new_state,
@@ -312,6 +395,14 @@ def build_runtime_router(
 			audit_event_kinds=[e.kind for e in result.audit_events],
 			outbox_kinds=[e.kind for e in result.outbox_envelopes],
 		)
+		await idempotency.record(
+			tenant_id=tenant_id,
+			idempotency_key=key,
+			request_fingerprint=fingerprint,
+			response_status=status.HTTP_200_OK,
+			response_body=view.model_dump(mode="json"),
+		)
+		return view
 
 	@router.get("/instances/{instance_id}", response_model=InstanceView)
 	async def read_instance(

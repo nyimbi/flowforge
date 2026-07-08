@@ -42,6 +42,10 @@ from flowforge_fastapi.ws import _extract_ws_principal, _hub_for
 PREFIX = "/api/v1/workflows"
 
 
+def _idem(key: str) -> dict[str, str]:
+	return {"Idempotency-Key": f"test-{key}"}
+
+
 @pytest.mark.asyncio
 async def test_hub_publish_fans_out_to_subscribers() -> None:
 	hub = WorkflowEventsHub()
@@ -85,7 +89,9 @@ def test_ws_pushes_state_change(claim_workflow_def: WorkflowDef) -> None:
 			# Drive the HTTP side from the same TestClient — TestClient
 			# multiplexes WS + HTTP over the same in-process ASGI app.
 			create = tc.post(
-				f"{PREFIX}/instances", json={"def_key": "demo_claim"}
+				f"{PREFIX}/instances",
+				json={"def_key": "demo_claim"},
+				headers=_idem("ws-create"),
 			)
 			assert create.status_code == 201
 			created = json.loads(ws.receive_text())
@@ -94,6 +100,7 @@ def test_ws_pushes_state_change(claim_workflow_def: WorkflowDef) -> None:
 			fire_resp = tc.post(
 				f"{PREFIX}/instances/{create.json()['id']}/events",
 				json={"event": "submit"},
+				headers=_idem("ws-submit"),
 			)
 			assert fire_resp.status_code == 200
 

@@ -16,6 +16,7 @@ be replaced by SQL-backed adapters in :mod:`flowforge_sqlalchemy`.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from flowforge.dsl import WorkflowDef
@@ -125,9 +126,78 @@ class InstanceStore:
 		self._meta.clear()
 
 
+@dataclass(frozen=True)
+class IdempotencyClaim:
+	"""Result of claiming a runtime ``Idempotency-Key``."""
+
+	kind: str
+	response_status: int | None = None
+	response_body: dict[str, Any] | None = None
+
+
+class IdempotencyStore:
+	"""Process-local idempotency table used by the FastAPI runtime router."""
+
+	def __init__(self) -> None:
+		self._rows: dict[tuple[str, str], dict[str, Any]] = {}
+
+	async def claim(
+		self,
+		*,
+		tenant_id: str,
+		idempotency_key: str,
+		request_fingerprint: str,
+	) -> IdempotencyClaim:
+		"""Reserve or replay an idempotency key for a tenant."""
+
+		assert tenant_id, "tenant_id required"
+		assert idempotency_key, "idempotency_key required"
+		key = (tenant_id, idempotency_key)
+		row = self._rows.get(key)
+		if row is None:
+			self._rows[key] = {
+				"request_fingerprint": request_fingerprint,
+				"response_status": None,
+				"response_body": None,
+				"in_flight": True,
+			}
+			return IdempotencyClaim(kind="miss")
+		if row["request_fingerprint"] != request_fingerprint or row["in_flight"]:
+			return IdempotencyClaim(kind="conflict")
+		return IdempotencyClaim(
+			kind="replay",
+			response_status=int(row["response_status"]),
+			response_body=dict(row["response_body"]),
+		)
+
+	async def record(
+		self,
+		*,
+		tenant_id: str,
+		idempotency_key: str,
+		request_fingerprint: str,
+		response_status: int,
+		response_body: dict[str, Any],
+	) -> None:
+		"""Store the completed response for later replay."""
+
+		assert tenant_id, "tenant_id required"
+		assert idempotency_key, "idempotency_key required"
+		self._rows[(tenant_id, idempotency_key)] = {
+			"request_fingerprint": request_fingerprint,
+			"response_status": response_status,
+			"response_body": dict(response_body),
+			"in_flight": False,
+		}
+
+	def clear(self) -> None:
+		self._rows.clear()
+
+
 # Module-level singletons. Tests reset them via :func:`reset_state`.
 _registry = WorkflowDefRegistry()
 _instance_store = InstanceStore()
+_idempotency_store = IdempotencyStore()
 
 
 def get_registry() -> WorkflowDefRegistry:
@@ -142,16 +212,26 @@ def get_instance_store() -> InstanceStore:
 	return _instance_store
 
 
+def get_idempotency_store() -> IdempotencyStore:
+	"""Return the module-level singleton :class:`IdempotencyStore`."""
+
+	return _idempotency_store
+
+
 def reset_state() -> None:
 	"""Reset both module-level singletons. Use in test fixtures."""
 
 	_registry.clear()
 	_instance_store.clear()
+	_idempotency_store.clear()
 
 
 __all__ = [
+	"IdempotencyClaim",
+	"IdempotencyStore",
 	"InstanceStore",
 	"WorkflowDefRegistry",
+	"get_idempotency_store",
 	"get_instance_store",
 	"get_registry",
 	"reset_state",

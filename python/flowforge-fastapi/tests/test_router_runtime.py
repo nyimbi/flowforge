@@ -50,11 +50,16 @@ pytestmark = pytest.mark.asyncio
 PREFIX = "/api/v1/workflows"
 
 
+def _idem(key: str) -> dict[str, str]:
+	return {"Idempotency-Key": f"test-{key}"}
+
+
 async def test_create_then_fire_round_trip(client: httpx.AsyncClient) -> None:
 	# 1. create
 	create_resp = await client.post(
 		f"{PREFIX}/instances",
 		json={"def_key": "demo_claim", "tenant_id": "t-1"},
+		headers=_idem("create-round-trip"),
 	)
 	assert create_resp.status_code == 201, create_resp.text
 	instance = create_resp.json()
@@ -66,6 +71,7 @@ async def test_create_then_fire_round_trip(client: httpx.AsyncClient) -> None:
 	fire_resp = await client.post(
 		f"{PREFIX}/instances/{instance_id}/events",
 		json={"event": "submit", "tenant_id": "t-1"},
+		headers=_idem("submit-round-trip"),
 	)
 	assert fire_resp.status_code == 200, fire_resp.text
 	body = fire_resp.json()
@@ -85,6 +91,7 @@ async def test_create_then_fire_round_trip(client: httpx.AsyncClient) -> None:
 	approve_resp = await client.post(
 		f"{PREFIX}/instances/{instance_id}/events",
 		json={"event": "approve"},
+		headers=_idem("approve-round-trip"),
 	)
 	assert approve_resp.status_code == 200
 	approve_body = approve_resp.json()
@@ -96,6 +103,7 @@ async def test_create_unknown_def_returns_404(client: httpx.AsyncClient) -> None
 	resp = await client.post(
 		f"{PREFIX}/instances",
 		json={"def_key": "no_such_workflow"},
+		headers=_idem("unknown-def"),
 	)
 	assert resp.status_code == 404
 
@@ -104,6 +112,7 @@ async def test_fire_unknown_instance_returns_404(client: httpx.AsyncClient) -> N
 	resp = await client.post(
 		f"{PREFIX}/instances/does-not-exist/events",
 		json={"event": "submit"},
+		headers=_idem("unknown-instance"),
 	)
 	assert resp.status_code == 404
 
@@ -120,19 +129,84 @@ async def test_get_unknown_def_version_returns_404(client: httpx.AsyncClient) ->
 
 async def test_fire_unmatched_event_keeps_state(client: httpx.AsyncClient) -> None:
 	create = await client.post(
-		f"{PREFIX}/instances", json={"def_key": "demo_claim"}
+		f"{PREFIX}/instances",
+		json={"def_key": "demo_claim"},
+		headers=_idem("unmatched-create"),
 	)
 	instance_id = create.json()["id"]
 	# 'approve' from intake doesn't match any transition (intake->review only).
 	resp = await client.post(
 		f"{PREFIX}/instances/{instance_id}/events",
 		json={"event": "approve"},
+		headers=_idem("unmatched-approve"),
 	)
 	assert resp.status_code == 200
 	body = resp.json()
 	assert body["matched_transition_id"] is None
 	assert body["new_state"] == "intake"
 	assert body["terminal"] is False
+
+
+async def test_runtime_requires_idempotency_key(client: httpx.AsyncClient) -> None:
+	resp = await client.post(f"{PREFIX}/instances", json={"def_key": "demo_claim"})
+	assert resp.status_code == 400
+	assert resp.json()["detail"] == "Idempotency-Key header is required"
+
+
+async def test_create_instance_replays_idempotency_key(client: httpx.AsyncClient) -> None:
+	headers = _idem("create-replay")
+	first = await client.post(
+		f"{PREFIX}/instances",
+		json={"def_key": "demo_claim"},
+		headers=headers,
+	)
+	assert first.status_code == 201, first.text
+	replay = await client.post(
+		f"{PREFIX}/instances",
+		json={"def_key": "demo_claim"},
+		headers=headers,
+	)
+	assert replay.status_code == 201, replay.text
+	assert replay.headers["X-Idempotent-Replay"] == "1"
+	assert replay.json() == first.json()
+
+	conflict = await client.post(
+		f"{PREFIX}/instances",
+		json={"def_key": "demo_claim", "instance_id": "different-body"},
+		headers=headers,
+	)
+	assert conflict.status_code == 409
+
+
+async def test_fire_event_replays_idempotency_key(client: httpx.AsyncClient) -> None:
+	create = await client.post(
+		f"{PREFIX}/instances",
+		json={"def_key": "demo_claim"},
+		headers=_idem("fire-replay-create"),
+	)
+	instance_id = create.json()["id"]
+	headers = _idem("fire-replay-submit")
+	first = await client.post(
+		f"{PREFIX}/instances/{instance_id}/events",
+		json={"event": "submit"},
+		headers=headers,
+	)
+	assert first.status_code == 200, first.text
+	replay = await client.post(
+		f"{PREFIX}/instances/{instance_id}/events",
+		json={"event": "submit"},
+		headers=headers,
+	)
+	assert replay.status_code == 200, replay.text
+	assert replay.headers["X-Idempotent-Replay"] == "1"
+	assert replay.json() == first.json()
+
+	conflict = await client.post(
+		f"{PREFIX}/instances/{instance_id}/events",
+		json={"event": "approve"},
+		headers=headers,
+	)
+	assert conflict.status_code == 409
 
 
 async def test_designer_endpoints_list_and_validate(
@@ -253,7 +327,7 @@ async def test_principal_extractor_is_pluggable(
 		ok = await ac.post(
 			f"{PREFIX}/instances",
 			json={"def_key": "demo_claim"},
-			headers={"X-User": "bob"},
+			headers={"X-User": "bob", **_idem("pluggable-auth-create")},
 		)
 		assert ok.status_code == 201
 
@@ -361,7 +435,11 @@ async def test_runtime_uses_resolved_tenant_not_request_body(
 				"tenant_id": "attacker-body-tenant",
 				"instance_id": "tenant-proof",
 			},
-			headers={"X-User": "alice", "X-Tenant": "tenant-a"},
+			headers={
+				"X-User": "alice",
+				"X-Tenant": "tenant-a",
+				**_idem("tenant-proof-create"),
+			},
 		)
 		assert create.status_code == 201, create.text
 		created = await asyncio.wait_for(queue.get(), timeout=1.0)
@@ -376,7 +454,11 @@ async def test_runtime_uses_resolved_tenant_not_request_body(
 		fire = await ac.post(
 			f"{PREFIX}/instances/tenant-proof/events",
 			json={"event": "submit", "tenant_id": "attacker-body-tenant"},
-			headers={"X-User": "alice", "X-Tenant": "tenant-a"},
+			headers={
+				"X-User": "alice",
+				"X-Tenant": "tenant-a",
+				**_idem("tenant-proof-submit"),
+			},
 		)
 		assert fire.status_code == 200, fire.text
 		changed = await asyncio.wait_for(queue.get(), timeout=1.0)
@@ -385,7 +467,11 @@ async def test_runtime_uses_resolved_tenant_not_request_body(
 		cross_fire = await ac.post(
 			f"{PREFIX}/instances/tenant-proof/events",
 			json={"event": "approve"},
-			headers={"X-User": "bob", "X-Tenant": "tenant-b"},
+			headers={
+				"X-User": "bob",
+				"X-Tenant": "tenant-b",
+				**_idem("tenant-proof-cross-fire"),
+			},
 		)
 		assert cross_fire.status_code == 404
 
@@ -419,7 +505,11 @@ async def test_runtime_rejects_empty_resolved_tenant(
 	async with httpx.AsyncClient(
 		transport=transport, base_url="http://testserver"
 	) as ac:
-		resp = await ac.post(f"{PREFIX}/instances", json={"def_key": "demo_claim"})
+		resp = await ac.post(
+			f"{PREFIX}/instances",
+			json={"def_key": "demo_claim"},
+			headers=_idem("empty-tenant-create"),
+		)
 	assert resp.status_code == 401
 
 
@@ -454,6 +544,7 @@ async def test_fire_returns_409_when_definition_disappears(
 		resp = await ac.post(
 			f"{PREFIX}/instances/{instance.id}/events",
 			json={"event": "submit"},
+			headers=_idem("missing-def-submit"),
 		)
 	assert resp.status_code == 409
 
@@ -513,7 +604,7 @@ async def test_csrf_protection_enforced_when_enabled(
 		ok = await ac.post(
 			f"{PREFIX}/instances",
 			json={"def_key": "demo_claim"},
-			headers={csrf_header_name: token},
+			headers={csrf_header_name: token, **_idem("csrf-create")},
 		)
 		assert ok.status_code == 201
 
@@ -547,7 +638,9 @@ async def test_state_change_publishes_to_hub(client: httpx.AsyncClient, app: Fas
 	queue = await hub.subscribe()
 
 	create = await client.post(
-		f"{PREFIX}/instances", json={"def_key": "demo_claim"}
+		f"{PREFIX}/instances",
+		json={"def_key": "demo_claim"},
+		headers=_idem("hub-create"),
 	)
 	instance_id = create.json()["id"]
 
@@ -558,6 +651,7 @@ async def test_state_change_publishes_to_hub(client: httpx.AsyncClient, app: Fas
 	await client.post(
 		f"{PREFIX}/instances/{instance_id}/events",
 		json={"event": "submit"},
+		headers=_idem("hub-submit"),
 	)
 	envelope: dict[str, Any] = await asyncio.wait_for(queue.get(), timeout=1.0)
 	assert envelope["type"] == "instance.state_changed"
