@@ -1,5 +1,11 @@
 # @flowforge/designer changelog
 
+## Unreleased
+
+- Added host-extensible node palettes for `Designer` and `createDesignerStore`,
+  including typed palette item exports, default-palette replacement by `type`,
+  and an option to hide built-in palette items.
+
 ## 0.1.0 — U18
 
 - ReactFlow canvas with click-to-select state/transition wiring.

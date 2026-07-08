@@ -15,7 +15,25 @@ export interface CanvasPosition {
 	y: number;
 }
 
-export type NodePaletteType = "state" | "transition" | "task" | "gate";
+export type BuiltInNodePaletteType = "state" | "transition" | "task" | "gate";
+export type NodePaletteType = BuiltInNodePaletteType | (string & {});
+
+export interface NodePaletteItem {
+	/** Stable palette id used for clicks, drag/drop, and generated ids. */
+	type: NodePaletteType;
+	/** Accessible label for the palette button. */
+	label: string;
+	/** Short visual title. Defaults to `label`. */
+	title?: string;
+	/** Workflow state kind created by this palette item. */
+	stateKind: WorkflowStateKind;
+	/** Prefix for generated state ids. Defaults to `<type>_node`. */
+	idPrefix?: string;
+	/** Base display name for generated states. Defaults to `title ?? label`. */
+	stateName?: string;
+	/** Description for generated states. Defaults to a palette-origin message. */
+	description?: string;
+}
 
 export interface DesignerNodeMeta {
 	position: CanvasPosition;
@@ -34,6 +52,7 @@ export interface DesignerState {
 	form: FormSpec | null;
 	selection: SelectionKind;
 	nodes: DesignerNodeMap;
+	nodePalette: NodePaletteItem[];
 	/**
 	 * Designer-local version counter. Increments on every mutating
 	 * action; participates in undo/redo snapshots so the safeRedo
@@ -46,6 +65,10 @@ export interface DesignerState {
 	setWorkflow: (wf: WorkflowDef) => void;
 	addState: (state: WorkflowState) => void;
 	addNode: (node: { type: NodePaletteType; position: CanvasPosition }) => void;
+	setNodePalette: (
+		items: readonly NodePaletteItem[],
+		options?: { includeDefaultNodePalette?: boolean },
+	) => void;
 	updateState: (id: string, patch: Partial<WorkflowState>) => void;
 	updateNodePosition: (id: string, position: CanvasPosition) => void;
 	removeState: (id: string) => void;
@@ -88,18 +111,60 @@ type WorkflowWithMetadata = WorkflowDef & {
 	metadata?: unknown;
 };
 
-const PALETTE_STATE_KIND: Record<NodePaletteType, WorkflowStateKind> = {
-	state: "manual_review",
-	transition: "signal_wait",
-	task: "automatic",
-	gate: "parallel_fork",
-};
+export const DEFAULT_NODE_PALETTE: readonly NodePaletteItem[] = [
+	{
+		type: "state",
+		label: "State node",
+		title: "State",
+		stateKind: "manual_review",
+		idPrefix: "state_node",
+		stateName: "State",
+	},
+	{
+		type: "transition",
+		label: "Transition node",
+		title: "Transition",
+		stateKind: "signal_wait",
+		idPrefix: "transition_node",
+		stateName: "Transition",
+	},
+	{
+		type: "task",
+		label: "Task node",
+		title: "Task",
+		stateKind: "automatic",
+		idPrefix: "task_node",
+		stateName: "Task",
+	},
+	{
+		type: "gate",
+		label: "Gate node",
+		title: "Gate",
+		stateKind: "parallel_fork",
+		idPrefix: "gate_node",
+		stateName: "Gate",
+	},
+];
 
-const PALETTE_STATE_NAME: Record<NodePaletteType, string> = {
-	state: "State",
-	transition: "Transition",
-	task: "Task",
-	gate: "Gate",
+export const normalizeNodePalette = (
+	items: readonly NodePaletteItem[] = [],
+	options: { includeDefaultNodePalette?: boolean } = {},
+): NodePaletteItem[] => {
+	const includeDefault = options.includeDefaultNodePalette ?? true;
+	const palette = includeDefault ? [...DEFAULT_NODE_PALETTE, ...items] : [...items];
+	const byType = new Map<string, NodePaletteItem>();
+	for (const item of palette) {
+		const type = item.type.trim();
+		if (!type) continue;
+		byType.set(type, {
+			...item,
+			type,
+			title: item.title ?? item.label,
+			idPrefix: item.idPrefix ?? `${type}_node`,
+			stateName: item.stateName ?? item.title ?? item.label,
+		});
+	}
+	return [...byType.values()];
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -170,10 +235,10 @@ const withSerializedNodes = (
 };
 
 const paletteStateId = (
-	type: NodePaletteType,
+	item: NodePaletteItem,
 	states: WorkflowState[],
 ): string => {
-	const base = `${type}_node`;
+	const base = item.idPrefix ?? `${item.type}_node`;
 	const used = new Set(states.map((state) => state.id));
 	let index = states.length + 1;
 	let id = `${base}_${index}`;
@@ -185,17 +250,24 @@ const paletteStateId = (
 };
 
 const paletteState = (
-	type: NodePaletteType,
+	item: NodePaletteItem,
 	states: WorkflowState[],
 ): WorkflowState => {
-	const id = paletteStateId(type, states);
+	const id = paletteStateId(item, states);
+	const stateName = item.stateName ?? item.title ?? item.label;
 	return {
 		id,
-		name: `${PALETTE_STATE_NAME[type]} ${states.length + 1}`,
-		kind: PALETTE_STATE_KIND[type],
-		description: `Created from the ${PALETTE_STATE_NAME[type]} palette item.`,
+		name: `${stateName} ${states.length + 1}`,
+		kind: item.stateKind,
+		description:
+			item.description ?? `Created from the ${stateName} palette item.`,
 	};
 };
+
+const paletteItemByType = (
+	items: readonly NodePaletteItem[],
+	type: NodePaletteType,
+): NodePaletteItem | undefined => items.find((item) => item.type === type);
 
 const removeWorkflowElements = (
 	workflow: WorkflowDef,
@@ -231,6 +303,8 @@ const replaceById = <T extends { id: string }>(
 export interface CreateStoreOptions {
 	workflow?: WorkflowDef;
 	form?: FormSpec | null;
+	nodePalette?: readonly NodePaletteItem[];
+	includeDefaultNodePalette?: boolean;
 }
 
 /**
@@ -243,6 +317,9 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 			(set) => {
 				const initialWorkflow = opts.workflow ?? emptyWorkflow();
 				const initialNodes = workflowNodes(initialWorkflow);
+				const initialNodePalette = normalizeNodePalette(opts.nodePalette, {
+					includeDefaultNodePalette: opts.includeDefaultNodePalette,
+				});
 
 				/**
 				 * Wrap a state-update producer so the resulting set call also
@@ -265,6 +342,7 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 					form: opts.form ?? null,
 					selection: { kind: "none" },
 					nodes: initialNodes,
+					nodePalette: initialNodePalette,
 					version: 0,
 
 					setWorkflow: (wf) =>
@@ -300,7 +378,9 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 					addNode: ({ type, position }) =>
 						set(
 							bump((s) => {
-								const state = paletteState(type, s.workflow.states);
+								const item = paletteItemByType(s.nodePalette, type);
+								if (!item) return {};
+								const state = paletteState(item, s.workflow.states);
 								const workflow = {
 									...s.workflow,
 									states: [...s.workflow.states, state],
@@ -317,6 +397,11 @@ export const createDesignerStore = (opts: CreateStoreOptions = {}) =>
 								};
 							}),
 						),
+
+					setNodePalette: (items, options) =>
+						set({
+							nodePalette: normalizeNodePalette(items, options),
+						}),
 
 					updateState: (id, patch) =>
 						set(

@@ -10,7 +10,7 @@ export { ForkButton } from "./ForkButton.js";
 export type { ForkButtonProps } from "./ForkButton.js";
 export { ReviewPanel } from "./ReviewPanel.js";
 export type { ReviewDecision, ReviewPanelProps } from "./ReviewPanel.js";
-export type { DesignerProps, DesignerTab } from "./Designer.js";
+export type { DesignerNodePaletteItem, DesignerProps, DesignerTab } from "./Designer.js";
 export { DiffViewer } from "./DiffViewer.js";
 export type { DiffViewerProps } from "./DiffViewer.js";
 export { FormBuilder } from "./FormBuilder.js";
@@ -23,14 +23,19 @@ export { ValidationPanel } from "./ValidationPanel.js";
 export type { ValidationPanelProps } from "./ValidationPanel.js";
 
 export {
+	DEFAULT_NODE_PALETTE,
 	applyRemotePatch,
 	createDesignerStore,
 	emptyWorkflow,
+	normalizeNodePalette,
 	safeRedo,
 	safeUndo,
+	type BuiltInNodePaletteType,
 	type CreateStoreOptions,
 	type DesignerState,
 	type DesignerStore,
+	type NodePaletteItem,
+	type NodePaletteType,
 	type SafeRedoResult,
 	type SelectionKind,
 } from "./store.js";

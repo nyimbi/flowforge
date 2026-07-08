@@ -30,11 +30,15 @@ import { FormBuilder } from "./FormBuilder.js";
 import { PropertyPanel } from "./PropertyPanel.js";
 import { SimulationPanel } from "./SimulationPanel.js";
 import {
+	DEFAULT_NODE_PALETTE,
 	createDesignerStore,
+	normalizeNodePalette,
 	safeRedo,
 	safeUndo,
+	type BuiltInNodePaletteType,
 	type CanvasPosition,
 	type DesignerStore,
+	type NodePaletteItem,
 	type NodePaletteType,
 } from "./store.js";
 import type {
@@ -51,6 +55,13 @@ export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "dif
 export interface DesignerProps {
 	workflow?: WorkflowDef;
 	form?: FormSpec | null;
+	/**
+	 * Host-provided node palette extensions. Defaults are included unless
+	 * `includeDefaultNodePalette` is false. Items with the same `type`
+	 * replace the default item for that type.
+	 */
+	nodePalette?: readonly DesignerNodePaletteItem[];
+	includeDefaultNodePalette?: boolean;
 	/** Optional second workflow used by the diff tab. */
 	compareTo?: WorkflowDef;
 	/** Inject an external store; useful for tests and host apps that need to
@@ -75,6 +86,10 @@ type FlowEdgeData = {
 	event: string;
 };
 
+export interface DesignerNodePaletteItem extends NodePaletteItem {
+	icon?: JSX.Element;
+}
+
 const PALETTE_MIME = "application/x-flowforge-node";
 
 const STATE_COLORS: Record<WorkflowState["kind"], string> = {
@@ -89,76 +104,85 @@ const STATE_COLORS: Record<WorkflowState["kind"], string> = {
 	terminal_fail: "var(--ff-designer-state-terminal-fail, #dc2626)",
 };
 
-const PALETTE_ITEMS: Array<{
-	type: NodePaletteType;
-	label: string;
-	title: string;
-	icon: JSX.Element;
-}> = [
-	{
-		type: "state",
-		label: "State node",
-		title: "State",
-		icon: (
-			<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
-				<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
-			</svg>
-		),
-	},
-	{
-		type: "transition",
-		label: "Transition node",
-		title: "Transition",
-		icon: (
-			<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
-				<path
-					d="M4 10h10M10 6l4 4-4 4"
-					fill="none"
-					stroke="currentColor"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					strokeWidth="2"
-				/>
-			</svg>
-		),
-	},
-	{
-		type: "task",
-		label: "Task node",
-		title: "Task",
-		icon: (
-			<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
-				<rect x="4" y="4" width="12" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-				<path
-					d="M7 10l2 2 4-5"
-					fill="none"
-					stroke="currentColor"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-					strokeWidth="2"
-				/>
-			</svg>
-		),
-	},
-	{
-		type: "gate",
-		label: "Gate node",
-		title: "Gate",
-		icon: (
-			<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
-				<path d="M10 3l7 7-7 7-7-7 7-7z" fill="none" stroke="currentColor" strokeWidth="2" />
-			</svg>
-		),
-	},
-];
+const BUILT_IN_PALETTE_ICONS: Record<BuiltInNodePaletteType, JSX.Element> = {
+	state: (
+		<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
+			<circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" strokeWidth="2" />
+		</svg>
+	),
+	transition: (
+		<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
+			<path
+				d="M4 10h10M10 6l4 4-4 4"
+				fill="none"
+				stroke="currentColor"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				strokeWidth="2"
+			/>
+		</svg>
+	),
+	task: (
+		<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
+			<rect x="4" y="4" width="12" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+			<path
+				d="M7 10l2 2 4-5"
+				fill="none"
+				stroke="currentColor"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				strokeWidth="2"
+			/>
+		</svg>
+	),
+	gate: (
+		<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
+			<path d="M10 3l7 7-7 7-7-7 7-7z" fill="none" stroke="currentColor" strokeWidth="2" />
+		</svg>
+	),
+};
+
+const CUSTOM_PALETTE_ICON = (
+	<svg viewBox="0 0 20 20" aria-hidden="true" width="18" height="18">
+		<rect x="4" y="4" width="12" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
+		<path d="M10 7v6M7 10h6" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+	</svg>
+);
+
+const isBuiltInNodePaletteType = (type: string): type is BuiltInNodePaletteType =>
+	(DEFAULT_NODE_PALETTE as readonly NodePaletteItem[]).some((item) => item.type === type);
+
+const nodePaletteIcon = (item: DesignerNodePaletteItem): JSX.Element =>
+	item.icon ??
+	(isBuiltInNodePaletteType(item.type)
+		? BUILT_IN_PALETTE_ICONS[item.type]
+		: CUSTOM_PALETTE_ICON);
+
+const normalizeDesignerNodePalette = (
+	items: readonly DesignerNodePaletteItem[] = [],
+	includeDefaultNodePalette = true,
+): DesignerNodePaletteItem[] => {
+	const iconByType = new Map(items.map((item) => [item.type, item.icon]));
+	return normalizeNodePalette(items, { includeDefaultNodePalette }).map((item) => ({
+		...item,
+		icon: iconByType.get(item.type),
+	}));
+};
+
+const storeNodePalette = (
+	items: readonly DesignerNodePaletteItem[] = [],
+): NodePaletteItem[] =>
+	items.map(({ icon: _icon, ...item }) => item);
+
+const hasNodePaletteType = (
+	items: readonly DesignerNodePaletteItem[],
+	type: string,
+): type is NodePaletteType => items.some((item) => item.type === type);
 
 const layoutPosition = (index: number): CanvasPosition => ({
 	x: 80 + (index % 4) * 220,
 	y: 80 + Math.floor(index / 4) * 140,
 });
-
-const isNodePaletteType = (value: string): value is NodePaletteType =>
-	value === "state" || value === "transition" || value === "task" || value === "gate";
 
 const toNode = (
 	state: WorkflowState,
@@ -253,10 +277,11 @@ const issueTargetNodeId = (
 };
 
 interface NodePaletteProps {
+	items: readonly DesignerNodePaletteItem[];
 	onAddNode: (type: NodePaletteType, position?: CanvasPosition) => void;
 }
 
-const NodePalette = ({ onAddNode }: NodePaletteProps): JSX.Element => (
+const NodePalette = ({ items, onAddNode }: NodePaletteProps): JSX.Element => (
 	<aside
 		data-testid="node-palette"
 		aria-label="Node palette"
@@ -270,7 +295,7 @@ const NodePalette = ({ onAddNode }: NodePaletteProps): JSX.Element => (
 			gap: 8,
 		}}
 	>
-		{PALETTE_ITEMS.map((item) => (
+		{items.map((item) => (
 			<button
 				key={item.type}
 				type="button"
@@ -303,7 +328,7 @@ const NodePalette = ({ onAddNode }: NodePaletteProps): JSX.Element => (
 				}}
 			>
 				<span aria-hidden="true" style={{ display: "inline-flex" }}>
-					{item.icon}
+					{nodePaletteIcon(item)}
 				</span>
 				<span>{item.title}</span>
 			</button>
@@ -379,6 +404,7 @@ const EmptyCanvasState = ({ onAddState }: EmptyCanvasStateProps): JSX.Element =>
 interface EditableCanvasProps {
 	store: DesignerStore;
 	withReactFlow: boolean;
+	nodePalette: readonly DesignerNodePaletteItem[];
 	selectedNodeIds: string[];
 	selectedTransitionIds: string[];
 	focusNodeId: string | null;
@@ -391,6 +417,7 @@ interface EditableCanvasProps {
 const EditableCanvas = ({
 	store,
 	withReactFlow,
+	nodePalette,
 	selectedNodeIds,
 	selectedTransitionIds,
 	focusNodeId,
@@ -574,10 +601,10 @@ const EditableCanvas = ({
 			const rawType =
 				event.dataTransfer.getData(PALETTE_MIME) ||
 				event.dataTransfer.getData("text/plain");
-			if (!isNodePaletteType(rawType)) return;
+			if (!hasNodePaletteType(nodePalette, rawType)) return;
 			onAddNode(rawType, dropPosition(event));
 		},
-		[dropPosition, onAddNode],
+		[dropPosition, nodePalette, onAddNode],
 	);
 
 	const onDragOver = useCallback((event: React.DragEvent<HTMLDivElement>): void => {
@@ -606,7 +633,12 @@ const EditableCanvas = ({
 
 	const emptyState = (
 		<EmptyCanvasState
-			onAddState={() => onAddNode("state", reactFlowInstance?.screenToFlowPosition({ x: 180, y: 160 }))}
+			onAddState={() =>
+				onAddNode(
+					nodePalette[0]?.type ?? "state",
+					reactFlowInstance?.screenToFlowPosition({ x: 180, y: 160 }),
+				)
+			}
 		/>
 	);
 
@@ -624,7 +656,7 @@ const EditableCanvas = ({
 				background: "var(--ff-designer-canvas-bg, #ffffff)",
 			}}
 		>
-			<NodePalette onAddNode={onAddNode} />
+			<NodePalette items={nodePalette} onAddNode={onAddNode} />
 			<div
 				ref={wrapperRef}
 				data-testid="ff-canvas"
@@ -749,6 +781,8 @@ const ClickableValidationPanel = ({
 export const Designer = ({
 	workflow,
 	form,
+	nodePalette,
+	includeDefaultNodePalette = true,
 	compareTo,
 	store: externalStore,
 	withReactFlow = true,
@@ -759,12 +793,21 @@ export const Designer = ({
 	const internalStore = useMemo(
 		() =>
 			externalStore ??
-			createDesignerStore({ workflow, form: form ?? null }),
+			createDesignerStore({
+				workflow,
+				form: form ?? null,
+				nodePalette: storeNodePalette(nodePalette),
+				includeDefaultNodePalette,
+			}),
 		// Intentionally only build once per Designer mount.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[],
 	);
 	const store = externalStore ?? internalStore;
+	const activeNodePalette = useMemo(
+		() => normalizeDesignerNodePalette(nodePalette, includeDefaultNodePalette),
+		[nodePalette, includeDefaultNodePalette],
+	);
 	const previousWorkflowProp = useRef(workflow);
 	const previousFormProp = useRef(form);
 	const [tab, setTab] = useState<DesignerTab>(initialTab);
@@ -775,6 +818,12 @@ export const Designer = ({
 	const selectedTransitionIdsRef = useRef<string[]>(selectedTransitionIds);
 	const currentWorkflowRef = useRef<WorkflowDef | null>(null);
 	const tabRef = useRef<DesignerTab>(tab);
+
+	useEffect(() => {
+		store.getState().setNodePalette(storeNodePalette(nodePalette), {
+			includeDefaultNodePalette,
+		});
+	}, [includeDefaultNodePalette, nodePalette, store]);
 
 	useEffect(() => {
 		if (externalStore) return;
@@ -968,6 +1017,7 @@ export const Designer = ({
 						<EditableCanvas
 							store={store}
 							withReactFlow={withReactFlow}
+							nodePalette={activeNodePalette}
 							selectedNodeIds={selectedNodeIds}
 							selectedTransitionIds={selectedTransitionIds}
 							focusNodeId={focusNodeId}

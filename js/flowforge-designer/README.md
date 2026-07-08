@@ -58,6 +58,32 @@ The store is a vanilla Zustand store wrapped with `zundo`. Selection state is
 intentionally excluded from the temporal partial so cursor moves do not consume
 undo slots.
 
+## Node Palette Extensions
+
+Hosts can extend or replace the canvas node palette through `nodePalette`.
+Palette items define the generated workflow state kind, id prefix, and display
+name.
+
+```tsx
+import { Designer, type DesignerNodePaletteItem } from "@flowforge/designer";
+
+const nodePalette: DesignerNodePaletteItem[] = [
+  {
+    type: "domain-approval",
+    label: "Domain approval node",
+    title: "Domain approval",
+    stateKind: "manual_review",
+    idPrefix: "domain_approval",
+    stateName: "Domain approval",
+  },
+];
+
+<Designer nodePalette={nodePalette} />;
+```
+
+Default palette items are included unless `includeDefaultNodePalette={false}`.
+An item with the same `type` as a default item replaces that default.
+
 ## Skinning
 
 The root element always has `ff-designer` plus any host `className`. Major

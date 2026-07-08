@@ -2,12 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { describe, expect, it } from "vitest";
 import type { CSSProperties } from "react";
 
-import { Designer } from "../src/Designer.js";
+import { Designer, type DesignerNodePaletteItem } from "../src/Designer.js";
 import { DiffViewer } from "../src/DiffViewer.js";
 import { diffWorkflows } from "../src/diff.js";
 import { sampleForm, sampleWorkflow } from "../src/fixtures.js";
 import { simulate } from "../src/simulation.js";
-import { createDesignerStore } from "../src/store.js";
+import { createDesignerStore, type NodePaletteItem } from "../src/store.js";
 import type { WorkflowDef } from "../src/types.js";
 import { validateWorkflow } from "../src/validation.js";
 
@@ -62,6 +62,40 @@ describe("createDesignerStore", () => {
 		expect(workflow.metadata?.nodes?.[state?.id ?? ""]?.position).toEqual({
 			x: 240,
 			y: 180,
+		});
+	});
+
+	it("supports host-defined palette items in the store", () => {
+		const nodePalette: NodePaletteItem[] = [
+			{
+				type: "review-timer",
+				label: "Review timer node",
+				title: "Review timer",
+				stateKind: "timer",
+				idPrefix: "review_timer",
+				stateName: "Review timer",
+			},
+		];
+		const store = createDesignerStore({
+			nodePalette,
+			includeDefaultNodePalette: false,
+		});
+
+		store.getState().addNode({
+			type: "review-timer",
+			position: { x: 320, y: 220 },
+		});
+		store.getState().addNode({
+			type: "state",
+			position: { x: 120, y: 80 },
+		});
+
+		const states = store.getState().workflow.states;
+		expect(states).toHaveLength(1);
+		expect(states[0]).toMatchObject({
+			id: "review_timer_1",
+			name: "Review timer 1",
+			kind: "timer",
 		});
 	});
 
@@ -213,6 +247,38 @@ describe("Designer (integration)", () => {
 
 		expect(store.getState().workflow.states[0]?.kind).toBe("parallel_fork");
 		expect(screen.getByTestId("canvas-state-gate_node_1")).toBeInTheDocument();
+	});
+
+	it("renders host-provided node palette items", () => {
+		const store = createDesignerStore();
+		const nodePalette: DesignerNodePaletteItem[] = [
+			{
+				type: "domain-approval",
+				label: "Domain approval node",
+				title: "Domain approval",
+				stateKind: "manual_review",
+				idPrefix: "domain_approval",
+				stateName: "Domain approval",
+			},
+		];
+		render(
+			<Designer
+				store={store}
+				withReactFlow={false}
+				nodePalette={nodePalette}
+				includeDefaultNodePalette={false}
+			/>,
+		);
+
+		expect(screen.queryByTestId("palette-node-state")).not.toBeInTheDocument();
+		fireEvent.click(screen.getByTestId("palette-node-domain-approval"));
+
+		expect(store.getState().workflow.states[0]).toMatchObject({
+			id: "domain_approval_1",
+			name: "Domain approval 1",
+			kind: "manual_review",
+		});
+		expect(screen.getByTestId("canvas-state-domain_approval_1")).toBeInTheDocument();
 	});
 
 	it("adds a conditional rule to a field via the rules editor", () => {
