@@ -56,7 +56,8 @@ async with slack:
 ```
 
 Webhook verifiers implement `verify_webhook(body, headers)` and return a boolean
-signature verdict.
+signature verdict. The base connector fails closed by default; unsigned inbound
+input must be explicit via `allow_unsigned_webhooks=True` or an override.
 
 ## HTTP Policy Hooks
 

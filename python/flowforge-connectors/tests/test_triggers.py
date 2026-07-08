@@ -58,6 +58,7 @@ def test_kafka_trigger_custom_params():
 
 def test_kafka_connector_id():
 	assert KafkaTrigger.connector_id == "kafka_trigger"
+	assert KafkaTrigger.allow_unsigned_webhooks is True
 
 
 async def test_kafka_trigger_execute_no_aiokafka():
@@ -193,6 +194,7 @@ def test_sqs_trigger_defaults():
 
 def test_sqs_connector_id():
 	assert SQSTrigger.connector_id == "sqs_trigger"
+	assert SQSTrigger.allow_unsigned_webhooks is True
 
 
 async def test_sqs_trigger_execute_with_mock_client():

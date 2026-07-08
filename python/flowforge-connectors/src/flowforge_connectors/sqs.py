@@ -43,6 +43,7 @@ class SQSTrigger(ConnectorBase):
 
 	connector_id = "sqs_trigger"
 	payload_models = {"receive": PassthroughPayload}
+	allow_unsigned_webhooks = True
 
 	def __init__(
 		self,

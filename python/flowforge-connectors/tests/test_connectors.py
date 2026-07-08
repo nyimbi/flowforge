@@ -62,6 +62,18 @@ async def test_connector_base_async_context_manager_calls_close():
 	assert connector.closed is True
 
 
+async def test_connector_base_verify_webhook_fails_closed_by_default():
+	class DefaultWebhookConnector(ConnectorBase):
+		connector_id = "default_webhook"
+
+		async def execute(self, payload):
+			_ = payload
+			return ConnectorResult(ok=True)
+
+	connector = DefaultWebhookConnector()
+	assert await connector.verify_webhook(b"{}", {}) is False
+
+
 # ---------------------------------------------------------------------------
 # HTTPWebhookConnector
 # ---------------------------------------------------------------------------

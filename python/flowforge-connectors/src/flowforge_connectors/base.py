@@ -47,6 +47,7 @@ class ConnectorBase(ABC):
 	#: Human-readable name, used in logs and audit events.
 	connector_id: str = "unknown"
 	payload_models: ClassVar[dict[str, type[Any]]] = {}
+	allow_unsigned_webhooks: ClassVar[bool] = False
 
 	@abstractmethod
 	async def execute(self, payload: PayloadInput) -> ConnectorResult:
@@ -78,7 +79,9 @@ class ConnectorBase(ABC):
 	async def verify_webhook(self, body: bytes, headers: dict[str, str]) -> bool:
 		"""Verify an inbound webhook signature.
 
-		Returns ``True`` if the signature is valid.  Default always returns
-		``True`` (no verification).  Override for HMAC-signed webhooks.
+		Returns ``True`` if the signature is valid. The default is
+		fail-closed; connectors that intentionally accept unsigned input
+		must set ``allow_unsigned_webhooks=True`` or override this method.
 		"""
-		return True
+		_ = body, headers
+		return self.allow_unsigned_webhooks

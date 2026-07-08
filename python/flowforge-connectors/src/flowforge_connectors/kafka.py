@@ -45,6 +45,7 @@ class KafkaTrigger(ConnectorBase):
 
 	connector_id = "kafka_trigger"
 	payload_models = {"poll": PassthroughPayload}
+	allow_unsigned_webhooks = True
 
 	def __init__(
 		self,

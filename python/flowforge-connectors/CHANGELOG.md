@@ -8,6 +8,9 @@
   connectors. Defaults preserve single-attempt behavior.
 - Added async context-manager lifecycle support on `ConnectorBase`; stateful
   connectors release held clients from `close()` on context exit.
+- Changed the base `verify_webhook` default to fail closed. Unsigned inbound
+  connectors must opt in explicitly with `allow_unsigned_webhooks=True` or an
+  override.
 
 ## 0.1.0
 
