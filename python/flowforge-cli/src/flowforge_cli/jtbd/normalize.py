@@ -142,9 +142,10 @@ class NormalizedProject:
 	frontend_framework: str
 	languages: tuple[str, ...]
 	currencies: tuple[str, ...]
-	# v0.3.0 W1 (item 13): chooses Step.tsx emission path. Defaults to
-	# "skeleton" so pre-W1 bundles regen byte-identically.
-	form_renderer: str = "skeleton"
+	# Chooses Step.tsx emission path. New bundles default to the real
+	# @flowforge/renderer path; explicit "skeleton" remains available for
+	# compatibility fixtures and migrations.
+	form_renderer: str = "real"
 	# v0.3.0 W2 (item 6): per-bundle idempotency-key TTL in hours. ``None``
 	# (default) means use the framework default of 24 hours; the
 	# ``idempotency`` generator threads this through to the lookup helper
@@ -308,11 +309,11 @@ def normalize(
 	shared_perms = list(shared.get("permissions") or [])
 	shared_roles = list(shared.get("roles") or [])
 
-	# v0.3.0 W1 (item 13): bundle.project.frontend.form_renderer is the
-	# additive knob that picks the Step.tsx emission path. Missing field
-	# → "skeleton" so existing bundles regen byte-identically.
+	# bundle.project.frontend.form_renderer picks the Step.tsx emission path.
+	# Missing field → "real" so new bundles get a working form renderer by
+	# default; explicit "skeleton" remains supported for compatibility.
 	frontend_block = proj.get("frontend") or {}
-	form_renderer = str(frontend_block.get("form_renderer", "skeleton"))
+	form_renderer = str(frontend_block.get("form_renderer", "real"))
 
 	# v0.3.0 W2 (item 6): bundle.project.idempotency.ttl_hours is the
 	# additive knob that overrides the framework default replay window.

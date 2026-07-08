@@ -2,8 +2,9 @@
 
 Covers:
 
-* The ``"skeleton"`` flag value (default) emits byte-identical output
-  vs. the no-flag bundle — pre-W1 examples must regen unchanged.
+* The no-flag bundle defaults to the ``"real"`` path so new bundles get
+  the working renderer without an explicit frontend block.
+* The ``"skeleton"`` flag value remains available for compatibility.
 * The ``"real"`` flag value flips Step.tsx.j2 onto the FormRenderer
   path — the legacy ``<dd>—</dd>`` placeholder is gone, the
   ``@flowforge/renderer`` import shows up.
@@ -91,12 +92,12 @@ def _runtime_client_ts(files: list[Any]) -> str:
 	return client.content
 
 
-def test_default_flag_matches_skeleton_path() -> None:
-	"""No frontend block → "skeleton" → byte-identical to explicit skeleton."""
+def test_default_flag_matches_real_path() -> None:
+	"""No frontend block → "real" → byte-identical to explicit real."""
 
 	default = _step_tsx(generate(_bundle()))
-	skeleton = _step_tsx(generate(_bundle("skeleton")))
-	assert default == skeleton
+	real = _step_tsx(generate(_bundle("real")))
+	assert default == real
 
 
 def test_skeleton_path_emits_dd_placeholder() -> None:
