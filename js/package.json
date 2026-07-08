@@ -4,6 +4,8 @@
   "private": true,
   "description": "flowforge JS workspace root (not published)",
   "scripts": {
+    "types:gen": "pnpm --filter @flowforge/types gen",
+    "types:check": "pnpm --filter @flowforge/types gen:check",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "build": "pnpm -r build"

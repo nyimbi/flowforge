@@ -164,7 +164,7 @@ git tag --sort=creatordate | grep -E "^v0\." \
 
 **flowforge evidence sources:**
 
-1. **Dependency CVE scan** — `pip-audit` runs as step 6/19 in `scripts/check_all.sh`. Extract evidence:
+1. **Dependency CVE scan** — `pip-audit` runs as step 6/20 in `scripts/check_all.sh`. Extract evidence:
 
 ```bash
 # Run pip-audit and save output for the evidence package
@@ -759,7 +759,7 @@ Complete this checklist before the SOC 2 assessment begins. Each item maps to on
 | 2 | `ff_audit_events` table exists with DELETE-blocking trigger installed | PI1.1, CC6 | `\d+ ff_audit_events` + `\dy ff_audit_no_delete_tg` |
 | 3 | `PgAuditSink.verify_chain()` returns `ok=True` | PI1.1, CC6.8 | Chain verification script output |
 | 4 | No `actor_user_id IS NULL` for non-system events | CC1.5, PI1.4 | Anonymous-mutation query (see CC1) |
-| 5 | `pip-audit` passes with zero critical CVEs | CC3.1, CC7.1 | CI step 6/19 log |
+| 5 | `pip-audit` passes with zero critical CVEs | CC3.1, CC7.1 | CI step 6/20 log |
 | 6 | All 5 ratchets pass (`bash scripts/ci/ratchets/check.sh`) | CC5.3, CC7.1 | Ratchet output |
 | 7 | RLS is enabled on all tenant-scoped tables | C1, CC6.6 | `pg_tables.rowsecurity = true` query |
 | 8 | `app.tenant_id` RLS policies exist on workflow tables | C1.2, CC6.6 | `pg_policies` query |

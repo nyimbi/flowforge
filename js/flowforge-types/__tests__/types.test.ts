@@ -22,6 +22,10 @@ import type {
   ValidationMessage,
 } from "../src/workflow_step.js";
 import type { StepRegistryEntry } from "../src/registry.js";
+import type {
+  JtbdBundle as LightweightJtbdBundle,
+  JtbdSummary,
+} from "../src/index.js";
 
 // ---------------------------------------------------------------------------
 // Sample DSL fixtures — must satisfy the generated TS types exactly.
@@ -115,6 +119,22 @@ const sampleBundle: JTBDBundle = {
     frontend_framework: "nextjs",
   },
   jtbds: [sampleJtbd],
+};
+
+const sampleJtbdSummary: JtbdSummary = {
+  id: "file_claim",
+  title: "File a claim",
+  actor: { role: "claimant" },
+  domain: "insurance",
+};
+
+const sampleLightweightBundle: LightweightJtbdBundle = {
+  project: {
+    name: "Claims Demo",
+    package: "claims_demo",
+    domain: "insurance",
+  },
+  jtbds: [sampleJtbdSummary],
 };
 
 // ---------------------------------------------------------------------------
@@ -258,6 +278,13 @@ describe("JTBDBundle schema types", () => {
     expect(["nextjs", "remix", "vite-react"]).toContain(
       sampleBundle.project.frontend_framework
     );
+  });
+});
+
+describe("lightweight JTBD projection types", () => {
+  it("keep listing projections separate from generated schema types", () => {
+    expect(sampleLightweightBundle.jtbds[0].domain).toBe("insurance");
+    expect(sampleLightweightBundle.jtbds[0].actor.role).toBe("claimant");
   });
 });
 

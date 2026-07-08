@@ -11,6 +11,7 @@
   },
   "scripts": {
     "gen": "tsx scripts/gen.ts",
+    "gen:check": "tsx scripts/gen.ts --check",
     "build": "tsc --noEmit",
     "test": "vitest run",
     "lint": "tsc --noEmit"

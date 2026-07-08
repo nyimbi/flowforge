@@ -1,28 +1,6 @@
 // Generated from jtbd-1.0.schema.json — do not edit by hand.
 // Run `pnpm gen` to regenerate.
 
-// ── Hand-authored summary types (v0.4.0 E2) ──────────────────────────────────
-
-/** Lightweight projection of a JTBD used in listing / JobMap views. */
-export interface JtbdSummary {
-	id: string;
-	title: string;
-	actor: { role: string };
-	domain: string;
-}
-
-/** Minimal bundle envelope used when the full JTBDBundle schema is not needed. */
-export interface JtbdBundle {
-	project: {
-		name: string;
-		package: string;
-		domain: string;
-	};
-	jtbds: JtbdSummary[];
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-
 export type Approval = {
   role: string;
   policy: "1_of_1" | "2_of_2" | "n_of_m" | "authority_tier";
@@ -52,6 +30,36 @@ export interface JTBDBundle {
     languages?: string[];
     currencies?: string[];
     frontend_framework?: "nextjs" | "remix" | "vite-react";
+    frontend?: {
+      form_renderer?: "skeleton" | "real";
+    };
+    idempotency?: {
+      ttl_hours?: number;
+    };
+    lineage?: {
+      retention_years?: number;
+    };
+    design?: {
+      primary?: string;
+      accent?: string;
+      font_family?: string;
+      density?: "compact" | "comfortable";
+      radius_scale?: number;
+    };
+    /**
+     * Bundle-level data sensitivity categories applicable to this project.
+     */
+    data_sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
+    /**
+     * Bundle-level compliance regimes this project must satisfy.
+     */
+    compliance?: ("GDPR" | "SOX" | "HIPAA" | "PCI-DSS" | "ISO27001" | "SOC2" | "NIST-800-53" | "CCPA")[];
+    /**
+     * Human and AI-assisted authoring notes for this project.
+     */
+    annotations?: {
+      [k: string]: unknown;
+    };
   };
   shared?: {
     roles?: string[];
@@ -66,6 +74,8 @@ export interface JTBDBundle {
 export interface Jtbd {
   id: string;
   title?: string;
+  version?: string;
+  status?: "draft" | "in_review" | "published" | "deprecated" | "archived";
   actor: Actor;
   situation: string;
   motivation: string;
@@ -84,6 +94,24 @@ export interface Jtbd {
   };
   notifications?: Notification[];
   metrics?: string[];
+  /**
+   * JTBD ids that must be available before this JTBD can run.
+   */
+  requires?: string[];
+  /**
+   * Data sensitivity categories applicable to this JTBD (E-22).
+   */
+  data_sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
+  /**
+   * Compliance regimes this JTBD must satisfy (E-22).
+   */
+  compliance?: ("GDPR" | "SOX" | "HIPAA" | "PCI-DSS" | "ISO27001" | "SOC2" | "NIST-800-53" | "CCPA")[];
+  /**
+   * Human and AI-assisted authoring notes for this JTBD.
+   */
+  annotations?: {
+    [k: string]: unknown;
+  };
 }
 export interface Actor {
   role: string;
@@ -120,6 +148,10 @@ export interface Field {
   validation?: {
     [k: string]: unknown;
   };
+  /**
+   * Granular sensitivity tags for this field (superset of pii bool, E-22).
+   */
+  sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
 }
 export interface DocReq {
   kind: string;

@@ -34,7 +34,7 @@ export type {
   Approval,
   Approval1,
   Notification,
-  // v0.4.0 E2 hand-authored summary types
-  JtbdSummary,
-  JtbdBundle,
 } from "./jtbd.js";
+
+// v0.4.0 E2 hand-authored summary types
+export type { JtbdSummary, JtbdBundle } from "./jtbd_summary.js";

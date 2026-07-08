@@ -765,7 +765,7 @@ Never run `uv sync` without `--frozen` in CI. Use `--frozen` to catch any drift 
 
 ### 6.2 Run `pip-audit` in CI
 
-`pip-audit` is step 6/19 in `scripts/check_all.sh`. It scans for known CVEs in all transitive dependencies. Run it locally before merging:
+`pip-audit` is step 6/20 in `scripts/check_all.sh`. It scans for known CVEs in all transitive dependencies. Run it locally before merging:
 
 ```bash
 uv run --with pip-audit pip-audit \
