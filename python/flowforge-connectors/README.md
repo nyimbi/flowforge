@@ -33,8 +33,12 @@ continue to work.
 
 ```python
 from flowforge_connectors import HTTPWebhookConnector, SlackConnector, SlackMessagePayload
+from flowforge_connectors import HTTPRequestPolicy, HTTPRetryPolicy
 
-connector = HTTPWebhookConnector("https://example.com/hook")
+policy = HTTPRequestPolicy(
+    retry=HTTPRetryPolicy(max_attempts=3, backoff_seconds=0.25),
+)
+connector = HTTPWebhookConnector("https://example.com/hook", policy=policy)
 result = await connector.execute({"event": "workflow.completed"})
 
 if not result.ok:
@@ -48,6 +52,15 @@ result = await slack.execute(payload)
 
 Webhook verifiers implement `verify_webhook(body, headers)` and return a boolean
 signature verdict.
+
+## HTTP Policy Hooks
+
+HTTP-based connectors (`HTTPWebhookConnector`, `SlackConnector`,
+`TwilioSMSConnector`, `HubSpotConnector`, and presigned S3 uploads) accept an
+optional `HTTPRequestPolicy`. Defaults preserve the original single-attempt
+behavior. Hosts can opt into retryable status codes, exponential backoff,
+minimum-interval rate limiting, a custom async sleep function for tests, and an
+`on_retry(connector_id, attempt, delay, reason)` observability hook.
 
 ## Development
 

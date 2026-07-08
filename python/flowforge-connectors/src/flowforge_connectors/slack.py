@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .http_policy import HTTPRequestPolicy, send_with_policy
 from .payloads import PayloadValidationError, SlackMessagePayload
 
 _log = logging.getLogger(__name__)
@@ -19,10 +20,11 @@ class SlackConnector(ConnectorBase):
 	connector_id = "slack"
 	payload_models = {"post_message": SlackMessagePayload}
 
-	def __init__(self, webhook_url: str) -> None:
+	def __init__(self, webhook_url: str, *, policy: HTTPRequestPolicy | None = None) -> None:
 		if not webhook_url:
 			raise ValueError("SlackConnector requires a webhook_url")
 		self._url = webhook_url
+		self._policy = policy
 
 	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		try:
@@ -35,7 +37,11 @@ class SlackConnector(ConnectorBase):
 			body["blocks"] = blocks
 		try:
 			async with httpx.AsyncClient(timeout=10.0) as client:
-				r = await client.post(self._url, json=body)
+				r = await send_with_policy(
+					connector_id=self.connector_id,
+					policy=self._policy,
+					send=lambda: client.post(self._url, json=body),
+				)
 			if r.is_success:
 				return ConnectorResult(ok=True, data={"response": r.text}, status_code=r.status_code)
 			return ConnectorResult(ok=False, error=f"Slack {r.status_code}: {r.text}", status_code=r.status_code)

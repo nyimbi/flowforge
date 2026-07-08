@@ -8,6 +8,7 @@ from typing import Any
 import httpx
 
 from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .http_policy import HTTPRequestPolicy, send_with_policy
 from .payloads import HubSpotObjectPayload, PayloadValidationError
 
 _log = logging.getLogger(__name__)
@@ -24,10 +25,11 @@ class HubSpotConnector(ConnectorBase):
 	connector_id = "hubspot"
 	payload_models = {"object": HubSpotObjectPayload}
 
-	def __init__(self, api_key: str) -> None:
+	def __init__(self, api_key: str, *, policy: HTTPRequestPolicy | None = None) -> None:
 		if not api_key:
 			raise ValueError("HubSpotConnector requires an api_key")
 		self._headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+		self._policy = policy
 
 	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		try:
@@ -41,28 +43,44 @@ class HubSpotConnector(ConnectorBase):
 		try:
 			async with httpx.AsyncClient(timeout=15.0) as client:
 				if op == "create_contact":
-					r = await client.post(
-						f"{_HUBSPOT_API}/crm/v3/objects/contacts",
-						json={"properties": properties},
-						headers=self._headers,
+					r = await send_with_policy(
+						connector_id=self.connector_id,
+						policy=self._policy,
+						send=lambda: client.post(
+							f"{_HUBSPOT_API}/crm/v3/objects/contacts",
+							json={"properties": properties},
+							headers=self._headers,
+						),
 					)
 				elif op == "update_contact":
-					r = await client.patch(
-						f"{_HUBSPOT_API}/crm/v3/objects/contacts/{object_id}",
-						json={"properties": properties},
-						headers=self._headers,
+					r = await send_with_policy(
+						connector_id=self.connector_id,
+						policy=self._policy,
+						send=lambda: client.patch(
+							f"{_HUBSPOT_API}/crm/v3/objects/contacts/{object_id}",
+							json={"properties": properties},
+							headers=self._headers,
+						),
 					)
 				elif op == "create_deal":
-					r = await client.post(
-						f"{_HUBSPOT_API}/crm/v3/objects/deals",
-						json={"properties": properties},
-						headers=self._headers,
+					r = await send_with_policy(
+						connector_id=self.connector_id,
+						policy=self._policy,
+						send=lambda: client.post(
+							f"{_HUBSPOT_API}/crm/v3/objects/deals",
+							json={"properties": properties},
+							headers=self._headers,
+						),
 					)
 				elif op == "update_deal":
-					r = await client.patch(
-						f"{_HUBSPOT_API}/crm/v3/objects/deals/{object_id}",
-						json={"properties": properties},
-						headers=self._headers,
+					r = await send_with_policy(
+						connector_id=self.connector_id,
+						policy=self._policy,
+						send=lambda: client.patch(
+							f"{_HUBSPOT_API}/crm/v3/objects/deals/{object_id}",
+							json={"properties": properties},
+							headers=self._headers,
+						),
 					)
 				else:
 					return ConnectorResult(ok=False, error=f"HubSpotConnector: unknown op {op!r}")

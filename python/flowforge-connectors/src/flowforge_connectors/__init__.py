@@ -9,6 +9,7 @@ Import what you need::
 from .base import ConnectorBase, ConnectorResult
 from .github import GitHubWebhookVerifier
 from .http import HTTPWebhookConnector
+from .http_policy import HTTPRateLimitPolicy, HTTPRequestPolicy, HTTPRetryPolicy
 from .hubspot import HubSpotConnector
 from .kafka import KafkaTrigger
 from .payloads import (
@@ -42,6 +43,9 @@ __all__ = [
 	"GitHubWebhookVerifier",
 	"HTTPWebhookConnector",
 	"HTTPWebhookPayload",
+	"HTTPRateLimitPolicy",
+	"HTTPRequestPolicy",
+	"HTTPRetryPolicy",
 	"HubSpotConnector",
 	"HubSpotObjectPayload",
 	"KafkaTrigger",

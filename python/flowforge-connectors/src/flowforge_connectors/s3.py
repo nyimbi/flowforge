@@ -6,6 +6,7 @@ import logging
 from typing import Any
 
 from .base import ConnectorBase, ConnectorResult, PayloadInput
+from .http_policy import HTTPRequestPolicy, send_with_policy
 from .payloads import (
 	PayloadValidationError,
 	S3PresignedPutPayload,
@@ -36,10 +37,12 @@ class S3Connector(ConnectorBase):
 		aws_access_key_id: str = "",
 		aws_secret_access_key: str = "",
 		region: str = "us-east-1",
+		policy: HTTPRequestPolicy | None = None,
 	) -> None:
 		self._key_id = aws_access_key_id
 		self._secret_key = aws_secret_access_key
 		self._region = region
+		self._policy = policy
 
 	async def execute(self, payload: PayloadInput) -> ConnectorResult:
 		try:
@@ -75,7 +78,15 @@ class S3Connector(ConnectorBase):
 		import httpx
 		try:
 			async with httpx.AsyncClient(timeout=60.0) as client:
-				r = await client.put(url, content=content, headers={"Content-Type": content_type})
+				r = await send_with_policy(
+					connector_id=self.connector_id,
+					policy=self._policy,
+					send=lambda: client.put(
+						url,
+						content=content,
+						headers={"Content-Type": content_type},
+					),
+				)
 			if r.is_success:
 				return ConnectorResult(ok=True, data={"status_code": r.status_code})
 			return ConnectorResult(ok=False, error=f"S3 presigned PUT {r.status_code}", status_code=r.status_code)

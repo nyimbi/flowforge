@@ -4,6 +4,8 @@
 
 - Added typed payload dataclasses per connector operation. Connectors expose
   `payload_models` while preserving legacy dict payload compatibility.
+- Added injectable HTTP retry/backoff/rate-limit policy hooks for HTTP-based
+  connectors. Defaults preserve single-attempt behavior.
 
 ## 0.1.0
 
