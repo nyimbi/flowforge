@@ -642,6 +642,43 @@ async def test_csrf_protect_exempts_idempotent_methods() -> None:
 	await csrf_protect(Request(scope=scope))
 
 
+async def test_openapi_documents_runtime_wiring_and_write_headers(
+	claim_workflow_def: WorkflowDef,
+) -> None:
+	reset_state()
+	from flowforge import config as ff_config
+
+	ff_config.reset_to_fakes()
+	get_registry().register(claim_workflow_def)
+
+	app = FastAPI()
+	mount_routers(
+		app,
+		prefix=PREFIX,
+		principal_extractor=StaticPrincipalExtractor(
+			Principal(user_id="alice", roles=("staff",))
+		),
+		tenant_resolver=StaticTenantResolver("t-1"),
+		require_csrf=True,
+	)
+
+	schema = app.openapi()
+	create = schema["paths"][f"{PREFIX}/instances"]["post"]
+	params = {param["name"]: param for param in create["parameters"]}
+	assert params["Idempotency-Key"]["in"] == "header"
+	assert "per-write idempotency key" in params["Idempotency-Key"]["description"]
+	assert params[csrf_header_name]["in"] == "header"
+	assert "Double-submit CSRF token" in params[csrf_header_name]["description"]
+	assert "PrincipalExtractor" in create["description"]
+	assert "TenantResolver" in create["description"]
+
+	components = schema["components"]["schemas"]
+	create_schema = components["CreateInstanceRequest"]
+	fire_schema = components["FireEventRequest"]
+	assert create_schema["examples"][0]["def_key"] == "demo_claim"
+	assert fire_schema["examples"][0]["event"] == "submit"
+
+
 async def test_state_change_publishes_to_hub(client: httpx.AsyncClient, app: FastAPI) -> None:
 	"""A successful event publishes a state-change envelope to the hub.
 

@@ -47,6 +47,23 @@ from .registry import (
 from .ws import WorkflowEventsHub, get_events_hub
 
 
+_RUNTIME_MUTATION_DESCRIPTION = (
+	"Runtime mutation endpoint. Hosts must mount this router with a "
+	"PrincipalExtractor for authentication and a TenantResolver that resolves "
+	"tenant_id from trusted host context; tenant_id in JSON bodies is ignored. "
+	"Clients must send Idempotency-Key on each write. When require_csrf=True, "
+	"clients must also mirror the flowforge_csrf cookie in X-CSRF-Token."
+)
+
+_IDEMPOTENCY_HEADER = Header(
+	alias="Idempotency-Key",
+	description=(
+		"Required per-write idempotency key. Generate one key per user action "
+		"and reuse it only for retries of the same request."
+	),
+)
+
+
 async def _fire_with_unit_of_work(
 	*,
 	wd: WorkflowDef,
@@ -110,7 +127,19 @@ async def _fire_with_unit_of_work(
 
 
 class CreateInstanceRequest(BaseModel):
-	model_config = ConfigDict(extra="forbid")
+	model_config = ConfigDict(
+		extra="forbid",
+		json_schema_extra={
+			"examples": [
+				{
+					"def_key": "demo_claim",
+					"def_version": "1.0.0",
+					"initial_context": {"source": "portal"},
+					"instance_id": "claim-123",
+				}
+			]
+		},
+	)
 
 	def_key: str
 	def_version: str | None = None
@@ -120,7 +149,17 @@ class CreateInstanceRequest(BaseModel):
 
 
 class FireEventRequest(BaseModel):
-	model_config = ConfigDict(extra="forbid")
+	model_config = ConfigDict(
+		extra="forbid",
+		json_schema_extra={
+			"examples": [
+				{
+					"event": "submit",
+					"payload": {"comment": "ready for review"},
+				}
+			]
+		},
+	)
 
 	event: str
 	payload: dict[str, Any] | None = None
@@ -238,12 +277,13 @@ def build_runtime_router(
 		response_model=InstanceView,
 		status_code=status.HTTP_201_CREATED,
 		dependencies=mutation_deps,
+		description=_RUNTIME_MUTATION_DESCRIPTION,
 	)
 	async def create_instance(
 		body: CreateInstanceRequest,
 		request: Request,
 		response: Response,
-		idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+		idempotency_key: Annotated[str | None, _IDEMPOTENCY_HEADER] = None,
 		registry: WorkflowDefRegistry = Depends(get_registry),
 		store: InstanceStore = Depends(get_instance_store),
 		idempotency: IdempotencyStore = Depends(get_idempotency_store),
@@ -309,13 +349,14 @@ def build_runtime_router(
 		"/instances/{instance_id}/events",
 		response_model=FireResultView,
 		dependencies=mutation_deps,
+		description=_RUNTIME_MUTATION_DESCRIPTION,
 	)
 	async def fire_event(
 		instance_id: str,
 		body: FireEventRequest,
 		request: Request,
 		response: Response,
-		idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+		idempotency_key: Annotated[str | None, _IDEMPOTENCY_HEADER] = None,
 		registry: WorkflowDefRegistry = Depends(get_registry),
 		store: InstanceStore = Depends(get_instance_store),
 		idempotency: IdempotencyStore = Depends(get_idempotency_store),

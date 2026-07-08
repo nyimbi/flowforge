@@ -37,9 +37,9 @@ import secrets
 import time
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from hashlib import sha256
-from typing import Awaitable, Callable, Protocol, runtime_checkable
+from typing import Annotated, Awaitable, Callable, Protocol, runtime_checkable
 
-from fastapi import HTTPException, Request, Response, WebSocket, status
+from fastapi import Header, HTTPException, Request, Response, WebSocket, status
 
 from flowforge.ports.types import Principal
 
@@ -321,7 +321,19 @@ def issue_csrf_token(
 	return token
 
 
-async def csrf_protect(request: Request) -> None:
+async def csrf_protect(
+	request: Request,
+	csrf_header: Annotated[
+		str | None,
+		Header(
+			alias=csrf_header_name,
+			description=(
+				"Double-submit CSRF token. Mirrors the flowforge_csrf cookie on "
+				"mutating runtime requests when require_csrf=True."
+			),
+		),
+	] = None,
+) -> None:
 	"""FastAPI dependency: reject if cookie token != header token.
 
 	Idempotent verbs (GET/HEAD/OPTIONS) are exempt.
@@ -330,8 +342,7 @@ async def csrf_protect(request: Request) -> None:
 	if request.method.upper() in {"GET", "HEAD", "OPTIONS"}:
 		return
 	cookie = request.cookies.get(csrf_cookie_name)
-	header = request.headers.get(csrf_header_name)
-	if not cookie or not header or not hmac.compare_digest(cookie, header):
+	if not cookie or not csrf_header or not hmac.compare_digest(cookie, csrf_header):
 		raise HTTPException(
 			status_code=status.HTTP_403_FORBIDDEN,
 			detail="CSRF token missing or mismatched",
