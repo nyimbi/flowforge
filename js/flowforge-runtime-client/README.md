@@ -5,7 +5,7 @@ Typed REST and WebSocket client for the `flowforge-fastapi` backend.
 ## Features
 
 - `FlowforgeClient` — typed REST client covering all runtime and designer endpoints
-- `FlowforgeWsClient` — WebSocket subscription client with exponential-backoff reconnect
+- `FlowforgeWsClient` — WebSocket subscription client with typed known event envelopes and exponential-backoff reconnect
 - `useFlowforgeWorkflow` — React hook (React-injected, no direct peer dep at build time)
 - `useTenantQueryKey` — host-pluggable React Query key builder
 - Cookie auth with double-submit-cookie CSRF (`X-CSRF-Token`)
@@ -26,6 +26,19 @@ pnpm --filter @flowforge/runtime-client gen:schemas:check
 The main `scripts/check_all.sh` gate runs `pnpm runtime-schemas:check`, so
 Python API model changes must include regenerated client schemas in the same
 change.
+
+## WebSocket Events
+
+`FlowforgeWsClient` dispatches `WsEnvelope` values. Reserved runtime events are
+validated before dispatch and exported as typed envelopes:
+
+- `WsInstanceCreatedEnvelope` for `instance.created`
+- `WsInstanceStateChangedEnvelope` for `instance.state_changed`
+
+Use `isInstanceCreatedEnvelope` and `isInstanceStateChangedEnvelope` to narrow
+events before reading event-specific fields. Unknown event names are passed
+through as `WsCustomEnvelope` so hosts can add extension events without forking
+the client.
 
 ## Quick start
 

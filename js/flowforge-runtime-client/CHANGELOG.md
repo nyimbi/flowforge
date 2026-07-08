@@ -1,5 +1,11 @@
 # @flowforge/runtime-client changelog
 
+## Unreleased
+
+- Added typed WebSocket event envelopes for `instance.created` and
+  `instance.state_changed`, including exported type guards and runtime
+  validation for reserved event names before dispatch.
+
 ## 0.1.0 (2026-05-06)
 
 Initial release (U16).

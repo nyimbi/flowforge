@@ -21,7 +21,12 @@
  */
 
 import type { FlowforgeClient, InstanceView, FireEventBody, FireResultView } from "../client.js";
-import type { FlowforgeWsClient, WsEnvelope } from "../ws.js";
+import {
+  isInstanceCreatedEnvelope,
+  isInstanceStateChangedEnvelope,
+  type FlowforgeWsClient,
+  type WsEnvelope,
+} from "../ws.js";
 
 // ---------------------------------------------------------------------------
 // Minimal React type declarations so this file compiles without importing
@@ -121,9 +126,9 @@ export function useFlowforgeWorkflow({
 
     const handler = (envelope: WsEnvelope) => {
       if (
-        envelope["instance_id"] === instanceId &&
-        (envelope["type"] === "instance.state_changed" ||
-          envelope["type"] === "instance.created")
+        (isInstanceStateChangedEnvelope(envelope) ||
+          isInstanceCreatedEnvelope(envelope)) &&
+        envelope.instance_id === instanceId
       ) {
         refresh();
       }

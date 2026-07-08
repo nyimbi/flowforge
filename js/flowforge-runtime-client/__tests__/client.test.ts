@@ -19,6 +19,8 @@ import {
   useFlowforgeWorkflow,
   type InstanceView,
   type FireResultView,
+  type WsEnvelope,
+  type WsInstanceStateChangedEnvelope,
 } from "../src/index.js";
 
 // ---------------------------------------------------------------------------
@@ -46,6 +48,21 @@ const FIRE_RESULT: FireResultView = {
   audit_event_kinds: ["workflow.transition"],
   outbox_kinds: [],
 };
+
+const stateChangedFrame = (
+  instanceId = "inst-001",
+): WsInstanceStateChangedEnvelope => ({
+  type: "instance.state_changed",
+  instance_id: instanceId,
+  def_key: "claim-intake",
+  from_state: "draft",
+  to_state: "triage",
+  event: "submit",
+  transition_id: "t1",
+  terminal: false,
+  actor_user_id: "u1",
+  tenant_id: "tenant-1",
+});
 
 // ---------------------------------------------------------------------------
 // MSW server
@@ -355,12 +372,7 @@ describe("FlowforgeWsClient", () => {
         socket.send(JSON.stringify({ type: "hello", user_id: "u1" }));
         setTimeout(() => {
           socket.send(
-            JSON.stringify({
-              type: "instance.state_changed",
-              instance_id: "inst-001",
-              from_state: "draft",
-              to_state: "triage",
-            }),
+            JSON.stringify(stateChangedFrame()),
           );
           resolve();
         }, 10);
@@ -396,7 +408,7 @@ describe("FlowforgeWsClient", () => {
 
     (
       wsClient as unknown as {
-        _hookHandlers: Set<(event: Record<string, unknown>) => void>;
+        _hookHandlers: Set<(event: WsEnvelope) => void>;
       }
     )._hookHandlers.add((event) => hookEvents.push(event));
 
@@ -407,12 +419,7 @@ describe("FlowforgeWsClient", () => {
         socket.send(JSON.stringify({ type: "hello", user_id: "u1" }));
         setTimeout(() => {
           socket.send(
-            JSON.stringify({
-              type: "instance.state_changed",
-              instance_id: "inst-001",
-              from_state: "draft",
-              to_state: "triage",
-            }),
+            JSON.stringify(stateChangedFrame()),
           );
           resolve();
         }, 10);
@@ -427,6 +434,45 @@ describe("FlowforgeWsClient", () => {
       type: "instance.state_changed",
       instance_id: "inst-001",
     });
+
+    wsClient.close();
+    mockServer.stop();
+  });
+
+  it("ignores malformed known event envelopes", async () => {
+    const WS_URL = "ws://localhost:9993";
+    const mockServer = new MockWsServer(WS_URL);
+
+    const receivedEvents: unknown[] = [];
+
+    const wsClient = new FlowforgeWsClient({
+      wsBaseUrl: WS_URL,
+      path: "",
+      WebSocketImpl: MockWebSocket as unknown as typeof WebSocket,
+      onEvent: (evt) => receivedEvents.push(evt),
+      maxReconnectAttempts: 1,
+    });
+
+    wsClient.open();
+
+    await new Promise<void>((resolve) => {
+      mockServer.on("connection", (socket) => {
+        socket.send(JSON.stringify({ type: "hello", user_id: "u1" }));
+        setTimeout(() => {
+          socket.send(
+            JSON.stringify({
+              type: "instance.state_changed",
+              instance_id: "inst-001",
+            }),
+          );
+          resolve();
+        }, 10);
+      });
+    });
+
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(receivedEvents).toHaveLength(0);
 
     wsClient.close();
     mockServer.stop();
@@ -620,12 +666,7 @@ describe("subscribeStream integration (WS event routing)", () => {
         socket.send(JSON.stringify({ type: "hello", user_id: "u1" }));
         setTimeout(() => {
           socket.send(
-            JSON.stringify({
-              type: "instance.state_changed",
-              instance_id: "inst-001",
-              from_state: "draft",
-              to_state: "triage",
-            }),
+            JSON.stringify(stateChangedFrame()),
           );
           resolve();
         }, 10);

@@ -33,10 +33,18 @@ export type {
   FlowforgeClientOptions,
 } from "./client.js";
 
-export { FlowforgeWsClient } from "./ws.js";
+export {
+  FlowforgeWsClient,
+  isInstanceCreatedEnvelope,
+  isInstanceStateChangedEnvelope,
+} from "./ws.js";
 export type {
+  WsCustomEnvelope,
   WsEnvelope,
   WsHelloFrame,
+  WsInstanceCreatedEnvelope,
+  WsInstanceStateChangedEnvelope,
+  WsKnownEnvelope,
   WsEventHandler,
   WsConnectHandler,
   WsErrorHandler,

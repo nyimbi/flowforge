@@ -4,18 +4,51 @@
  * Behaviour:
  * - Connects to `<wsBaseUrl>/ws` with credentials (cookie auth).
  * - Parses the `hello` frame on connect.
- * - Re-emits every subsequent JSON envelope to subscribers.
+ * - Re-emits every subsequent JSON envelope to subscribers with typed known
+ *   event envelopes and a typed extension fallback.
  * - Reconnects automatically on close/error using exponential backoff with
  *   jitter, up to `maxReconnectAttempts` times (default: unlimited).
  * - Callers can stop the subscription by calling `.close()`.
  */
 
-export type WsEnvelope = Record<string, unknown>;
-
 export interface WsHelloFrame {
   type: "hello";
   user_id: string;
 }
+
+export interface WsInstanceCreatedEnvelope {
+  type: "instance.created";
+  instance_id: string;
+  def_key: string;
+  def_version: string;
+  state: string;
+  actor_user_id: string;
+  tenant_id: string;
+}
+
+export interface WsInstanceStateChangedEnvelope {
+  type: "instance.state_changed";
+  instance_id: string;
+  def_key: string;
+  from_state: string;
+  to_state: string;
+  event: string;
+  transition_id: string;
+  terminal: boolean;
+  actor_user_id: string;
+  tenant_id: string;
+}
+
+export type WsKnownEnvelope =
+  | WsInstanceCreatedEnvelope
+  | WsInstanceStateChangedEnvelope;
+
+export interface WsCustomEnvelope {
+  type: string;
+  [key: string]: unknown;
+}
+
+export type WsEnvelope = WsKnownEnvelope | WsCustomEnvelope;
 
 export type WsEventHandler = (envelope: WsEnvelope) => void;
 export type WsConnectHandler = (hello: WsHelloFrame) => void;
@@ -113,17 +146,21 @@ export class FlowforgeWsClient {
     };
 
     ws.onmessage = (event: MessageEvent) => {
-      let envelope: WsEnvelope;
+      let envelope: unknown;
       try {
-        envelope = JSON.parse(String(event.data)) as WsEnvelope;
+        envelope = JSON.parse(String(event.data));
       } catch {
         return;
       }
 
-      if (envelope["type"] === "hello") {
-        this.onConnect?.(envelope as unknown as WsHelloFrame);
+      const hello = parseHelloFrame(envelope);
+      if (hello) {
+        this.onConnect?.(hello);
       } else {
-        this._dispatchEvent(envelope);
+        const parsed = parseWsEnvelope(envelope);
+        if (parsed) {
+          this._dispatchEvent(parsed);
+        }
       }
     };
 
@@ -177,4 +214,70 @@ function deriveWsBase(): string {
   if (typeof window === "undefined") return "ws://localhost:8000";
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
   return `${proto}//${window.location.host}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function hasString(record: Record<string, unknown>, key: string): boolean {
+  return typeof record[key] === "string";
+}
+
+export function isInstanceCreatedEnvelope(
+  envelope: WsEnvelope,
+): envelope is WsInstanceCreatedEnvelope {
+  const record = envelope as unknown as Record<string, unknown>;
+  return (
+    envelope.type === "instance.created" &&
+    hasString(record, "instance_id") &&
+    hasString(record, "def_key") &&
+    hasString(record, "def_version") &&
+    hasString(record, "state") &&
+    hasString(record, "actor_user_id") &&
+    hasString(record, "tenant_id")
+  );
+}
+
+export function isInstanceStateChangedEnvelope(
+  envelope: WsEnvelope,
+): envelope is WsInstanceStateChangedEnvelope {
+  const record = envelope as unknown as Record<string, unknown>;
+  return (
+    envelope.type === "instance.state_changed" &&
+    hasString(record, "instance_id") &&
+    hasString(record, "def_key") &&
+    hasString(record, "from_state") &&
+    hasString(record, "to_state") &&
+    hasString(record, "event") &&
+    hasString(record, "transition_id") &&
+    typeof record["terminal"] === "boolean" &&
+    hasString(record, "actor_user_id") &&
+    hasString(record, "tenant_id")
+  );
+}
+
+function parseHelloFrame(value: unknown): WsHelloFrame | null {
+  if (!isRecord(value) || value["type"] !== "hello") {
+    return null;
+  }
+  const userId = value["user_id"];
+  if (typeof userId !== "string") {
+    return null;
+  }
+  return { type: "hello", user_id: userId };
+}
+
+function parseWsEnvelope(value: unknown): WsEnvelope | null {
+  if (!isRecord(value) || typeof value["type"] !== "string") {
+    return null;
+  }
+  const custom = value as WsCustomEnvelope;
+  if (custom.type === "instance.created") {
+    return isInstanceCreatedEnvelope(custom) ? custom : null;
+  }
+  if (custom.type === "instance.state_changed") {
+    return isInstanceStateChangedEnvelope(custom) ? custom : null;
+  }
+  return custom;
 }

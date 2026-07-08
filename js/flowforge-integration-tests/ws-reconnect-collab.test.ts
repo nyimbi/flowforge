@@ -22,7 +22,11 @@ import {
 	afterEach,
 } from "vitest";
 
-import { FlowforgeWsClient, type WsEnvelope } from "@flowforge/runtime-client";
+import {
+	FlowforgeWsClient,
+	type WsEnvelope,
+	type WsInstanceStateChangedEnvelope,
+} from "@flowforge/runtime-client";
 import {
 	applyRemotePatch,
 	createDesignerStore,
@@ -89,6 +93,21 @@ class MockWebSocket implements MockSocketLike {
 	}
 }
 
+const stateChangedFrame = (
+	instanceId: string,
+): WsInstanceStateChangedEnvelope => ({
+	type: "instance.state_changed",
+	instance_id: instanceId,
+	def_key: "claim-intake",
+	from_state: "draft",
+	to_state: "triage",
+	event: "submit",
+	transition_id: "t1",
+	terminal: false,
+	actor_user_id: "u1",
+	tenant_id: "tenant-1",
+});
+
 // ---------------------------------------------------------------------------
 // IT-03 — WS reconnect
 // ---------------------------------------------------------------------------
@@ -120,7 +139,7 @@ describe("test_IT_03_ws_reconnect", () => {
 		const first = MockWebSocket.instances[0];
 		expect(first).toBeDefined();
 		first!.deliver({ type: "hello", user_id: "u1" });
-		first!.deliver({ type: "instance.state_changed", instance_id: "i1" });
+		first!.deliver(stateChangedFrame("i1"));
 		expect(helloes).toEqual([{ type: "hello", user_id: "u1" }]);
 		expect(events).toHaveLength(1);
 
@@ -135,7 +154,7 @@ describe("test_IT_03_ws_reconnect", () => {
 
 		// New socket emits its own hello + an event; both reach the same handlers.
 		second!.deliver({ type: "hello", user_id: "u1" });
-		second!.deliver({ type: "instance.state_changed", instance_id: "i2" });
+		second!.deliver(stateChangedFrame("i2"));
 		expect(helloes).toHaveLength(2);
 		expect(events).toHaveLength(2);
 		expect(events[1]).toMatchObject({ instance_id: "i2" });
