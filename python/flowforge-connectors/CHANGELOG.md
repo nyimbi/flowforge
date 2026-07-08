@@ -11,6 +11,8 @@
 - Changed the base `verify_webhook` default to fail closed. Unsigned inbound
   connectors must opt in explicitly with `allow_unsigned_webhooks=True` or an
   override.
+- Added connector conformance tests for structured validation errors, timeout
+  handling, and close semantics.
 
 ## 0.1.0
 
