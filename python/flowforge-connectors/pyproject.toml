@@ -1,12 +1,50 @@
 [project]
 name = "flowforge-connectors"
-version = "0.1.0"
+version = "0.5.0"
 description = "Connector SDK and starter connectors for flowforge workflows"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Nyimbi Odero, Datacraft", email = "nyimbi@gmail.com" }]
+maintainers = [{ name = "Nyimbi Odero, Datacraft", email = "nyimbi@gmail.com" }]
+keywords = ["workflow", "connectors", "webhook", "integration", "sdk"]
+classifiers = [
+	"Development Status :: 4 - Beta",
+	"Intended Audience :: Developers",
+	"Intended Audience :: Information Technology",
+	"License :: OSI Approved :: Apache Software License",
+	"Operating System :: OS Independent",
+	"Programming Language :: Python",
+	"Programming Language :: Python :: 3",
+	"Programming Language :: Python :: 3.11",
+	"Programming Language :: Python :: 3.12",
+	"Programming Language :: Python :: 3.13",
+	"Topic :: Software Development :: Libraries",
+	"Topic :: Software Development :: Libraries :: Python Modules",
+	"Topic :: System :: Distributed Computing",
+	"Framework :: AsyncIO",
+	"Typing :: Typed",
+]
+# pypi-metadata-stamped
+
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["flowforge>=0.5.0,<0.6.0"]
 
+[project.optional-dependencies]
+test = [
+	"pytest>=7",
+	"pytest-asyncio>=0.23",
+]
+
+[project.urls]
+Homepage = "https://github.com/nyimbi/flowforge"
+Documentation = "https://github.com/nyimbi/flowforge/tree/main/docs"
+Repository = "https://github.com/nyimbi/flowforge"
+Issues = "https://github.com/nyimbi/flowforge/issues"
+Changelog = "https://github.com/nyimbi/flowforge/blob/main/CHANGELOG.md"
+
 [tool.uv]
-package = false
+package = true
 
 [build-system]
 requires = ["hatchling"]

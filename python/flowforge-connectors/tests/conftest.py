@@ -1,4 +1,4 @@
-"""Test import path for the incubating connector SDK package."""
+"""Test import path for the connector SDK package."""
 
 from __future__ import annotations
 

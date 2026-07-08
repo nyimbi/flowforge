@@ -2,9 +2,9 @@
 
 Connector SDK and starter connector implementations for Flowforge workflow hosts.
 
-This package is currently incubating in the workspace at `0.1.0`. It is included
-in workspace checks, but it is not part of the 16-package PyPI release gate
-described in the root project documentation.
+This package is part of the Flowforge shipping package set at `0.5.0`. Connector
+conformance tests cover payload validation, timeout handling, lifecycle cleanup,
+and fail-closed webhook verification inside the PyPI release gate.
 
 ## Included Connectors
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Moved `flowforge-connectors` onto the gated PyPI publish path at the shared
+  `0.5.0` release line with publication metadata, license files, and PEP 561
+  typing markers.
 - Added typed payload dataclasses per connector operation. Connectors expose
   `payload_models` while preserving legacy dict payload compatibility.
 - Added injectable HTTP retry/backoff/rate-limit policy hooks for HTTP-based
@@ -16,7 +19,7 @@
 
 ## 0.1.0
 
-- Added the incubating connector SDK with `ConnectorBase` and `ConnectorResult`.
+- Added the initial connector SDK with `ConnectorBase` and `ConnectorResult`.
 - Added starter outbound connectors for HTTP webhooks, Slack, SMTP, Twilio,
   HubSpot, Postgres, Redis, and S3.
 - Added inbound/trigger helpers for Stripe webhooks, GitHub webhooks, Kafka, and

@@ -45,7 +45,7 @@ uv run --with pyyaml \
 # 4. Conformance suite.
 uv run pytest tests/conformance/ -v
 
-# 5. PyPI artifact gate — builds all 16 shipping packages, verifies
+# 5. PyPI artifact gate — builds all 17 shipping packages, verifies
 #    exactly one wheel and one sdist per package, checks that typed
 #    packages include `py.typed` in their wheels, verifies declared
 #    license files are present in wheel/sdist payloads, verifies built

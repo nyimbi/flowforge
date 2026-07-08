@@ -93,7 +93,7 @@ def test_DOC_01_unreviewed_pkgs_marked_package_false() -> None:
 
 
 def test_DOC_01_strategic_pkgs_remain_package_true() -> None:
-	"""The 16 strategic/shipping pkgs keep their default (package=true).
+	"""The 17 strategic/shipping pkgs keep their default (package=true).
 
 	If any of these flips to ``package=false`` it means a regression in the
 	build pipeline — they ship today and must continue to do so.
@@ -115,6 +115,7 @@ def test_DOC_01_strategic_pkgs_remain_package_true() -> None:
 		"flowforge-cli",
 		"flowforge-jtbd",
 		"flowforge-jtbd-hub",
+		"flowforge-connectors",
 	}
 	for pkg in strategic:
 		pyproj = _PYTHON_DIR / pkg / "pyproject.toml"
@@ -146,6 +147,7 @@ def test_DOC_01_strategic_pkg_urls_are_standalone_flowforge() -> None:
 		"flowforge-cli",
 		"flowforge-jtbd",
 		"flowforge-jtbd-hub",
+		"flowforge-connectors",
 	}
 	for pkg in strategic:
 		pyproj = _PYTHON_DIR / pkg / "pyproject.toml"
@@ -181,6 +183,7 @@ def test_DOC_01_strategic_pkg_readmes_are_standalone_flowforge() -> None:
 		"flowforge-cli",
 		"flowforge-jtbd",
 		"flowforge-jtbd-hub",
+		"flowforge-connectors",
 	}
 	for pkg in strategic:
 		readme = _PYTHON_DIR / pkg / "README.md"

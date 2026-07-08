@@ -597,10 +597,11 @@ def test_publishing_docs_require_cli_wheel_smoke() -> None:
         in makefile
     )
     shipping_packages = _shipping_workspace_dirs()
-    assert len(shipping_packages) == 16
+    assert len(shipping_packages) == 17
     assert "flowforge-core" in shipping_packages
     assert "flowforge-cli" in shipping_packages
     assert "flowforge-jtbd-hub" in shipping_packages
+    assert "flowforge-connectors" in shipping_packages
     assert "from package_sets import shipping_packages" in script
     assert "STRATEGIC_PACKAGES" not in script
     assert '"uv", "build"' in script

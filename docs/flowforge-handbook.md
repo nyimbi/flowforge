@@ -113,7 +113,7 @@ flowchart TB
 │   ├── flowforge-cli/         # `flowforge` Typer CLI
 │   ├── flowforge-jtbd/        # JTBD models, lint, registries, AI helpers
 │   ├── flowforge-jtbd-hub/    # JTBD hub auth/RBAC surface
-│   ├── flowforge-connectors/  # incubating connector SDK
+│   ├── flowforge-connectors/  # gated connector SDK
 │   └── flowforge-jtbd-*/      # 30 workspace-only domain packages
 ├── js/
 │   ├── flowforge-types/
@@ -142,8 +142,8 @@ flowchart TB
 ### 1.4 Package Inventory
 
 The source tree currently has 47 Python package directories under `python/`.
-Sixteen are the lockstep PyPI release set, one is an incubating connector SDK,
-and 30 are workspace-only domain JTBD libraries. The PyPI distribution name for
+Seventeen are the lockstep PyPI release set, including the connector SDK, and
+30 are workspace-only domain JTBD libraries. The PyPI distribution name for
 the core is `flowforge` (singular); `flowforge-core` is only the repository
 directory/package-family nickname.
 
@@ -167,7 +167,7 @@ directory/package-family nickname.
 | `flowforge-cli` | `python/flowforge-cli/` | PyPI release set, metadata 0.5.0; v0.6.0 hardening state | Rich Typer CLI, status/lint/scaffold commands, deterministic JTBD generator |
 | `flowforge-jtbd` | `python/flowforge-jtbd/` | PyPI release set, metadata 0.5.0; v0.6.0 hardening state | Canonical JTBD models, lint, registries, compliance, AI helpers, pgvector store |
 | `flowforge-jtbd-hub` | `python/flowforge-jtbd-hub/` | PyPI release set, metadata 0.5.0; v0.6.0 hardening state | JTBD hub JWT/RBAC and publication support |
-| `flowforge-connectors` | `python/flowforge-connectors/` | Workspace enabled, metadata 0.1.0; v0.6.0 hardening state | Connector SDK and starter connectors; root workspace includes its 40 connector tests |
+| `flowforge-connectors` | `python/flowforge-connectors/` | PyPI release set, metadata 0.5.0; v0.6.0 hardening state | Connector SDK and starter connectors; conformance tests gate payload validation, timeout handling, lifecycle cleanup, and webhook verification |
 
 #### Frontend (TypeScript, npm)
 
@@ -370,7 +370,7 @@ implementations:
 | `flowforge-documents-s3` | S3 document port plus in-memory/noop variants for tests and local development. |
 | `flowforge-outbox-pg` | Durable Postgres outbox registry, drain helpers, retry state, and worker integration. |
 | `flowforge-audit-pg` | Postgres hash-chain audit sink with chain verification and redaction-aware behavior. |
-| `flowforge-connectors` | Root-workspace connector SDK and starter connectors, with 40 connector tests included in the current suite. |
+| `flowforge-connectors` | Shipping connector SDK and starter connectors, with conformance tests included in the current suite. |
 
 ### 1.12 Current Test Suite Layout
 
@@ -2262,12 +2262,11 @@ at `config.outbox`; the framework never assumes a dict shape.
 ### 10.2 Current package-set reconciliation
 
 The `python/` directory currently has 47 package directories. The release gate
-publishes 16 lockstep packages (`flowforge`, FastAPI/SQLAlchemy/adapters,
-`flowforge-cli`, `flowforge-jtbd`, and `flowforge-jtbd-hub`). It also contains
-`flowforge-connectors` as an incubating workspace package and 30
-workspace-only domain JTBD packages. The domain packages are registered for
-local development and build discovery, but their `pyproject.toml` files carry
-`[tool.uv] package = false`.
+publishes 17 lockstep packages (`flowforge`, FastAPI/SQLAlchemy/adapters,
+`flowforge-cli`, `flowforge-jtbd`, `flowforge-jtbd-hub`, and
+`flowforge-connectors`). It also contains 30 workspace-only domain JTBD
+packages. The domain packages are registered for local development and build
+discovery, but their `pyproject.toml` files carry `[tool.uv] package = false`.
 
 Older plan text in this handbook used to describe 13 shipping packages plus
 future E1 package splits. That is superseded by §1.4 and the live workspace
@@ -2382,8 +2381,8 @@ sister docs (`docs/jtbd-editor-arch.md`, `docs/flowforge-evolution.md`,
 
 This historical appendix originally added a phase column to a roadmap table.
 The current source-of-truth package table is now §1.4, which lists the
-16-package PyPI release set, the incubating `flowforge-connectors` package, and
-the 30 workspace-only domain packages. The PyPI distribution name is
+17-package PyPI release set, including `flowforge-connectors`, and the 30
+workspace-only domain packages. The PyPI distribution name is
 `flowforge` (singular); `flowforge-core` remains the repository nickname.
 
 ### 10.10 Iteration 2 — canonical-JSON glossary expansion (P1-31)
