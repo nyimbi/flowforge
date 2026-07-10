@@ -90,7 +90,7 @@
       ],
       "sla": {"warn_pct": 70, "breach_seconds": 3600},
       "metrics": ["containment_time_minutes", "regulatory_notification_on_time", "recurrence_rate"],
-      "compliance": ["FDA_FSMA_Sec_103", "CDC_foodborne_illness_reporting", "local_health_dept_notification"],
+      "compliance": ["FDA_FSMA_Sec_103", "CDC_foodborne_illness_reporting", "local_health_dept_notification", "NIST-800-53"],
       "data_sensitivity": ["confidential", "regulated"]
     },
     {
@@ -290,7 +290,7 @@
       ],
       "sla": {"warn_pct": 80, "breach_seconds": 259200},
       "metrics": ["self_audit_to_inspection_gap_days", "critical_violation_rate", "inspection_pass_rate"],
-      "compliance": ["FDA_Food_Code", "local_health_dept_regulations", "ServSafe_certification"],
+      "compliance": ["FDA_Food_Code", "local_health_dept_regulations", "ServSafe_certification", "NIST-800-53"],
       "data_sensitivity": ["internal", "regulated"]
     },
     {
@@ -333,8 +333,169 @@
       ],
       "sla": {"warn_pct": 70, "breach_seconds": 3600},
       "metrics": ["incident_documentation_time_minutes", "regulatory_notification_on_time", "recurrence_rate"],
-      "compliance": ["EU_FIC_1169_2011_allergen_labelling", "FDA_FASTER_Act", "local_health_notification"],
+      "compliance": ["EU_FIC_1169_2011_allergen_labelling", "FDA_FASTER_Act", "local_health_notification", "NIST-800-53"],
       "data_sensitivity": ["pii", "health", "confidential", "regulated"]
+    },
+    {
+      "id": "access_control",
+      "title": "Review food safety access controls",
+      "actor": {"role": "operations_manager"},
+      "situation": "regulated food safety, allergen, inspection, and incident records require periodic access review to confirm only authorized restaurant personnel can view or change controlled records",
+      "motivation": "protect sensitive guest and food safety records while preventing unauthorized changes that could compromise inspection readiness or incident traceability",
+      "outcome": "access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded within 2 business days",
+      "success_criteria": [
+        "all food safety and allergen record roles reviewed at least every 90 days",
+        "terminated or transferred users removed from controlled record access within 2 business days",
+        "100% of access exceptions assigned to an owner before review closure",
+        "review evidence retained with approver identity and timestamp"
+      ],
+      "data_capture": [
+        {"id": "review_period", "kind": "text", "label": "Review period", "required": true, "pii": false},
+        {"id": "record_scope", "kind": "textarea", "label": "Controlled record scope", "required": true, "pii": false},
+        {"id": "roles_reviewed", "kind": "textarea", "label": "Roles reviewed", "required": true, "pii": false},
+        {"id": "exceptions_found", "kind": "number", "label": "Exceptions found", "required": true, "pii": false},
+        {"id": "revocations_completed", "kind": "number", "label": "Revocations completed", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "former_employee_access", "condition": "former employee still has controlled record access", "handle": "escalate"},
+        {"id": "shared_account", "condition": "access cannot be tied to a named employee", "handle": "reject"},
+        {"id": "critical_exception_open", "condition": "critical access exception remains open after 2 business days", "handle": "branch", "branch_to": "incident_response"}
+      ],
+      "approvals": [
+        {"role": "operations_manager", "policy": "1_of_1"},
+        {"role": "general_manager", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "operations_manager"},
+        {"trigger": "approved", "channel": "email", "audience": "general_manager"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "operations_manager"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "general_manager"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 172800},
+      "metrics": ["access_review_completion_rate", "access_revocation_latency_hours", "open_access_exceptions"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
+    },
+    {
+      "id": "audit_accountability",
+      "title": "Review food safety audit accountability",
+      "actor": {"role": "food_safety_officer"},
+      "situation": "food safety incidents, allergen investigations, and health inspection preparations generate controlled records that must be reviewed for missing evidence or unauthorized changes",
+      "motivation": "maintain accountability for regulated restaurant decisions and preserve evidence for health departments, franchise auditors, and corrective actions",
+      "outcome": "audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package is retained within 5 business days",
+      "success_criteria": [
+        "controlled food safety records reviewed at least every 30 days",
+        "100% of high-severity record changes triaged within 1 business day",
+        "missing evidence assigned to an owner before review closure",
+        "audit evidence package retained with reviewer identity and timestamp"
+      ],
+      "data_capture": [
+        {"id": "audit_period", "kind": "text", "label": "Audit period", "required": true, "pii": false},
+        {"id": "records_reviewed", "kind": "number", "label": "Records reviewed", "required": true, "pii": false},
+        {"id": "high_severity_changes", "kind": "number", "label": "High severity changes", "required": true, "pii": false},
+        {"id": "missing_evidence_count", "kind": "number", "label": "Missing evidence count", "required": true, "pii": false},
+        {"id": "evidence_package", "kind": "file", "label": "Audit evidence package", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "inspection_evidence_missing", "condition": "health inspection evidence is missing or incomplete", "handle": "escalate"},
+        {"id": "unauthorized_record_change", "condition": "controlled food safety record changed without approval", "handle": "branch", "branch_to": "incident_response"},
+        {"id": "guest_health_record_gap", "condition": "guest health incident record lacks required evidence", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "food_safety_officer", "policy": "1_of_1"},
+        {"role": "general_manager", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "food_safety_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "general_manager"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "food_safety_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "operations_manager"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 432000},
+      "metrics": ["audit_review_cycle_time_days", "high_severity_triage_rate", "missing_evidence_count"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
+    },
+    {
+      "id": "configuration_management",
+      "title": "Control regulated restaurant configuration changes",
+      "actor": {"role": "food_safety_officer"},
+      "situation": "a regulated recipe, allergen matrix, sanitation checklist, supplier specification, or inspection preparation standard needs a controlled change before restaurant use",
+      "motivation": "ensure safety-critical restaurant operating standards are reviewed, approved, versioned, and communicated before they affect guests or inspection outcomes",
+      "outcome": "configuration baseline record exists, approval evidence is recorded, affected teams are notified, and superseded instructions are withdrawn before release",
+      "success_criteria": [
+        "impact assessment completed before approval for every regulated change",
+        "food safety approval recorded for 100% of safety-critical changes",
+        "released baseline version stored before restaurant use",
+        "affected teams notified within 1 business day of release"
+      ],
+      "data_capture": [
+        {"id": "configuration_id", "kind": "text", "label": "Configuration identifier", "required": true, "pii": false},
+        {"id": "change_reason", "kind": "textarea", "label": "Change reason", "required": true, "pii": false},
+        {"id": "impact_assessment", "kind": "file", "label": "Impact assessment", "required": true, "pii": false},
+        {"id": "baseline_version", "kind": "text", "label": "Baseline version", "required": true, "pii": false},
+        {"id": "release_date", "kind": "date", "label": "Release date", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "unapproved_allergen_change", "condition": "allergen or recipe change was used before approval", "handle": "escalate"},
+        {"id": "obsolete_instruction_active", "condition": "superseded checklist or recipe remains in use", "handle": "reject"},
+        {"id": "inspection_standard_change", "condition": "change affects inspection readiness or critical control points", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "food_safety_officer", "policy": "1_of_1"},
+        {"role": "general_manager", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "food_safety_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "head_chef"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "food_safety_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "operations_manager"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 432000},
+      "metrics": ["configuration_change_cycle_time_days", "unapproved_change_count", "team_notification_on_time_rate"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
+    },
+    {
+      "id": "incident_response",
+      "title": "Respond to a restaurant control incident",
+      "actor": {"role": "food_safety_officer"},
+      "situation": "an access, audit, configuration, allergen, inspection, or food safety anomaly could affect regulated restaurant records, guest safety, or health department reporting",
+      "motivation": "contain the incident, preserve evidence, determine guest and regulatory impact, and complete required notifications before deadlines",
+      "outcome": "incident response record exists, containment actions are completed, impact decision is recorded, and required notifications are sent within deadline",
+      "success_criteria": [
+        "incident severity assigned within 2 hours of detection",
+        "containment owner assigned before affected food, menu, or record is reused",
+        "guest or regulatory impact decision recorded within 1 business day",
+        "required health department or guest notification sent within statutory deadline"
+      ],
+      "data_capture": [
+        {"id": "incident_id", "kind": "text", "label": "Incident identifier", "required": true, "pii": false},
+        {"id": "incident_type", "kind": "enum", "label": "Incident type", "required": true, "pii": false},
+        {"id": "severity", "kind": "enum", "label": "Severity", "required": true, "pii": false},
+        {"id": "affected_locations", "kind": "textarea", "label": "Affected locations or records", "required": false, "pii": false},
+        {"id": "containment_actions", "kind": "textarea", "label": "Containment actions", "required": true, "pii": false},
+        {"id": "notification_required", "kind": "boolean", "label": "Notification required", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "guest_health_impact", "condition": "incident may have affected guest health", "handle": "branch", "branch_to": "manage_food_safety_incident"},
+        {"id": "allergen_exposure", "condition": "incident involves allergen exposure or labelling error", "handle": "branch", "branch_to": "handle_allergen_incident"},
+        {"id": "health_department_notice", "condition": "notification_required = true", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "food_safety_officer", "policy": "1_of_1"},
+        {"role": "general_manager", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "slack", "audience": "general_manager"},
+        {"trigger": "approved", "channel": "email", "audience": "operations_manager"},
+        {"trigger": "sla_warn", "channel": "slack", "audience": "food_safety_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "general_manager"}
+      ],
+      "sla": {"warn_pct": 70, "breach_seconds": 86400},
+      "metrics": ["incident_containment_time_hours", "impact_decision_time_hours", "notification_deadline_compliance"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
     },
     {
       "id": "reduce_food_waste",
