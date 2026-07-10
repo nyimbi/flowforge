@@ -1544,12 +1544,12 @@
       },
       "situation": "entrepreneur files articles of incorporation or LLC formation; clerk must verify name availability, collect statutory information, assign entity number, and issue certificate of formation within statutory timeframe",
       "motivation": "activate legal entity quickly so owner can open bank accounts and obtain licenses",
-      "outcome": "entity registered; certificate issued; state database updated",
+      "outcome": "registration record exists with assigned entity number, certificate issued, state database updated, and applicant notice sent within 2 business days",
       "success_criteria": [
-        "name availability confirmed",
-        "statutory information collected",
-        "entity number assigned",
-        "certificate of formation issued within statutory timeframe"
+        "name availability decision recorded within 1 business day of submission",
+        "organizer, registered agent, entity type, and filing fee fields validated before entity number assignment",
+        "entity number assigned and registration record exists before certificate generation",
+        "certificate of formation issued and applicant notice sent within statutory timeframe, not exceeding 2 business days after acceptance"
       ],
       "data_capture": [
         {
