@@ -335,7 +335,7 @@
       ],
       "sla": {"warn_pct": 75, "breach_seconds": 864000},
       "metrics": ["audit_coverage_pct", "anomaly_false_positive_rate", "exploit_detection_latency_hours"],
-      "compliance": ["FATF_virtual_asset_guidance", "EU_AMLD5", "MAS_PS_Act"],
+      "compliance": ["FATF_virtual_asset_guidance", "EU_AMLD5", "MAS_PS_Act", "NIST-800-53"],
       "data_sensitivity": ["financial", "confidential", "regulated"]
     },
     {
@@ -376,8 +376,169 @@
       ],
       "sla": {"warn_pct": 75, "breach_seconds": 2592000},
       "metrics": ["deadline_compliance_rate", "jurisdictions_covered", "odds_disclosure_accuracy"],
-      "compliance": ["Belgium_Gaming_Act", "Netherlands_KSA_loot_box", "UK_GC_technical_standards", "Belgian_GC"],
+      "compliance": ["Belgium_Gaming_Act", "Netherlands_KSA_loot_box", "UK_GC_technical_standards", "Belgian_GC", "NIST-800-53"],
       "data_sensitivity": ["regulated", "confidential"]
+    },
+    {
+      "id": "access_control",
+      "title": "Review regulated game economy access controls",
+      "actor": {"role": "compliance_officer"},
+      "situation": "virtual currency, loot-box, account recovery, and moderation records require periodic access review to confirm only authorized staff can view or change regulated game records",
+      "motivation": "protect player trust, regulated economy evidence, and compliance records while preventing unauthorized grants, disclosures, or enforcement changes",
+      "outcome": "access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded within 2 business days",
+      "success_criteria": [
+        "all economy, billing, trust-safety, and compliance roles reviewed at least every 90 days",
+        "terminated or transferred staff removed from regulated record access within 2 business days",
+        "100% of access exceptions assigned to accountable owners before review closure",
+        "review evidence retained with approver identity and timestamp"
+      ],
+      "data_capture": [
+        {"id": "review_period", "kind": "text", "label": "Review period", "required": true, "pii": false},
+        {"id": "record_scope", "kind": "textarea", "label": "Regulated record scope", "required": true, "pii": false},
+        {"id": "roles_reviewed", "kind": "textarea", "label": "Roles reviewed", "required": true, "pii": false},
+        {"id": "exceptions_found", "kind": "number", "label": "Exceptions found", "required": true, "pii": false},
+        {"id": "revocations_completed", "kind": "number", "label": "Revocations completed", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "former_staff_access", "condition": "former staff member retains regulated game record access", "handle": "escalate"},
+        {"id": "shared_admin_access", "condition": "access cannot be tied to a named staff member", "handle": "reject"},
+        {"id": "critical_exception_open", "condition": "critical access exception remains open after 2 business days", "handle": "branch", "branch_to": "incident_response"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "senior_moderator", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "senior_moderator"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "senior_moderator"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 172800},
+      "metrics": ["access_review_completion_rate", "access_revocation_latency_hours", "open_access_exceptions"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["financial", "regulated", "confidential"]
+    },
+    {
+      "id": "audit_accountability",
+      "title": "Review regulated game audit accountability",
+      "actor": {"role": "compliance_officer"},
+      "situation": "virtual currency grants, loot-box odds changes, refunds, account recoveries, and moderation decisions generate audit evidence that must be reviewed for missing support or unauthorized changes",
+      "motivation": "maintain accountability for regulated game economy and player-safety decisions while preserving evidence for regulators, platforms, and appeals",
+      "outcome": "audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package is retained within 5 business days",
+      "success_criteria": [
+        "regulated game records reviewed at least every 30 days",
+        "100% of high-severity economy or enforcement changes triaged within 1 business day",
+        "missing evidence assigned to an owner before review closure",
+        "audit evidence package retained with reviewer identity and timestamp"
+      ],
+      "data_capture": [
+        {"id": "audit_period", "kind": "text", "label": "Audit period", "required": true, "pii": false},
+        {"id": "records_reviewed", "kind": "number", "label": "Records reviewed", "required": true, "pii": false},
+        {"id": "high_severity_changes", "kind": "number", "label": "High severity changes", "required": true, "pii": false},
+        {"id": "missing_evidence_count", "kind": "number", "label": "Missing evidence count", "required": true, "pii": false},
+        {"id": "evidence_package", "kind": "file", "label": "Audit evidence package", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "currency_grant_gap", "condition": "virtual currency grant lacks approval evidence", "handle": "escalate"},
+        {"id": "loot_box_odds_change", "condition": "odds disclosure changed without approval", "handle": "branch", "branch_to": "incident_response"},
+        {"id": "moderation_evidence_gap", "condition": "player enforcement record lacks required evidence", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "senior_moderator", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "senior_moderator"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "senior_moderator"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 432000},
+      "metrics": ["audit_review_cycle_time_days", "high_severity_triage_rate", "missing_evidence_count"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["financial", "regulated", "confidential"]
+    },
+    {
+      "id": "configuration_management",
+      "title": "Control regulated game configuration changes",
+      "actor": {"role": "compliance_officer"},
+      "situation": "a virtual currency rule, loot-box odds table, refund policy, tournament eligibility standard, or enforcement rule needs a controlled change before player impact",
+      "motivation": "ensure regulated game rules are reviewed, approved, versioned, and communicated before they affect player spend, rewards, or enforcement outcomes",
+      "outcome": "configuration baseline record exists, approval evidence is recorded, affected teams are notified, and superseded rules are withdrawn before release",
+      "success_criteria": [
+        "impact assessment completed before approval for every regulated change",
+        "compliance approval recorded for 100% of economy and loot-box rule changes",
+        "released baseline version stored before player impact",
+        "affected teams notified within 1 business day of release"
+      ],
+      "data_capture": [
+        {"id": "configuration_id", "kind": "text", "label": "Configuration identifier", "required": true, "pii": false},
+        {"id": "change_reason", "kind": "textarea", "label": "Change reason", "required": true, "pii": false},
+        {"id": "impact_assessment", "kind": "file", "label": "Impact assessment", "required": true, "pii": false},
+        {"id": "baseline_version", "kind": "text", "label": "Baseline version", "required": true, "pii": false},
+        {"id": "release_date", "kind": "date", "label": "Release date", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "unapproved_currency_rule", "condition": "currency rule changed before approval", "handle": "escalate"},
+        {"id": "loot_box_odds_mismatch", "condition": "published odds do not match approved baseline", "handle": "branch", "branch_to": "comply_loot_box_regulation"},
+        {"id": "superseded_rule_active", "condition": "superseded regulated rule remains in use", "handle": "reject"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "senior_moderator", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "community_manager"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "senior_moderator"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 432000},
+      "metrics": ["configuration_change_cycle_time_days", "unapproved_rule_count", "team_notification_on_time_rate"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["financial", "regulated", "confidential"]
+    },
+    {
+      "id": "incident_response",
+      "title": "Respond to a regulated game control incident",
+      "actor": {"role": "compliance_officer"},
+      "situation": "an access, audit, configuration, economy, loot-box, account, or enforcement anomaly could affect regulated player records or reporting obligations",
+      "motivation": "contain the incident, preserve evidence, determine player and regulator impact, and complete required notifications before deadlines",
+      "outcome": "incident response record exists, containment actions are completed, impact decision is recorded, and required notifications are sent within deadline",
+      "success_criteria": [
+        "incident severity assigned within 2 hours of detection",
+        "containment owner assigned before affected economy, account, or enforcement decision proceeds",
+        "player, platform, or regulatory impact decision recorded within 1 business day",
+        "required player, platform, or regulator notification sent within statutory deadline"
+      ],
+      "data_capture": [
+        {"id": "incident_id", "kind": "text", "label": "Incident identifier", "required": true, "pii": false},
+        {"id": "incident_type", "kind": "enum", "label": "Incident type", "required": true, "pii": false},
+        {"id": "severity", "kind": "enum", "label": "Severity", "required": true, "pii": false},
+        {"id": "affected_records", "kind": "textarea", "label": "Affected records", "required": false, "pii": false},
+        {"id": "containment_actions", "kind": "textarea", "label": "Containment actions", "required": true, "pii": false},
+        {"id": "notification_required", "kind": "boolean", "label": "Notification required", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "economy_integrity_impact", "condition": "incident may affect currency integrity or player balances", "handle": "branch", "branch_to": "audit_virtual_currency"},
+        {"id": "loot_box_regulatory_impact", "condition": "incident may affect odds disclosure or age-gate compliance", "handle": "branch", "branch_to": "comply_loot_box_regulation"},
+        {"id": "notification_deadline", "condition": "notification_required = true", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "senior_moderator", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "slack", "audience": "senior_moderator"},
+        {"trigger": "approved", "channel": "email", "audience": "community_manager"},
+        {"trigger": "sla_warn", "channel": "slack", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "senior_moderator"}
+      ],
+      "sla": {"warn_pct": 70, "breach_seconds": 86400},
+      "metrics": ["incident_containment_time_hours", "impact_decision_time_hours", "notification_deadline_compliance"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["financial", "regulated", "confidential"]
     },
     {
       "id": "investigate_cheating",
