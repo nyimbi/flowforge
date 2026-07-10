@@ -57,6 +57,8 @@ help:
 	@echo "  audit-2026-pypi-build  build/check/smoke the 16 PyPI-publishable packages"
 	@echo "  audit-2026-pypi-build-dist  build/check/smoke uploadable dist/ artifacts"
 	@echo "  audit-2026-pypi-artifact-manifest  verify dist/ artifacts, checksums, and release metadata"
+	@echo "  audit-2026-pypi-publish-plan  dry-run verified Twine upload command after external evidence"
+	@echo "  audit-2026-domain-graduation  report reviewed domain JTBD package graduation readiness"
 	@echo "  audit-2026-signoff        signoff-checklist gate (P0/P1 rows)"
 
 .PHONY: setup
@@ -166,6 +168,25 @@ audit-2026-pypi-build-dist:
 .PHONY: audit-2026-pypi-artifact-manifest
 audit-2026-pypi-artifact-manifest:
 	uv run python scripts/audit_2026/verify_pypi_artifact_manifest.py --dist-dir dist --manifest docs/audit-2026/external-release-pypi-artifacts-current.json
+
+PUBLISH_EVIDENCE ?= docs/audit-2026/external-release-evidence-current.md
+PUBLISH_REPOSITORY ?= testpypi
+
+.PHONY: audit-2026-pypi-publish-plan
+audit-2026-pypi-publish-plan:
+	uv run python scripts/audit_2026/publish_verified_pypi.py --repository $(PUBLISH_REPOSITORY) --evidence $(PUBLISH_EVIDENCE)
+
+.PHONY: audit-2026-pypi-publish-test
+audit-2026-pypi-publish-test:
+	uv run python scripts/audit_2026/publish_verified_pypi.py --repository testpypi --evidence $(PUBLISH_EVIDENCE) --execute
+
+.PHONY: audit-2026-pypi-publish
+audit-2026-pypi-publish:
+	uv run python scripts/audit_2026/publish_verified_pypi.py --repository pypi --evidence $(PUBLISH_EVIDENCE) --execute
+
+.PHONY: audit-2026-domain-graduation
+audit-2026-domain-graduation:
+	uv run python scripts/audit_2026/domain_package_graduation.py --json
 
 .PHONY: audit-2026-closed-package-coverage
 audit-2026-closed-package-coverage:

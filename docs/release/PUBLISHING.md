@@ -167,19 +167,26 @@ Common failure modes:
 ## Publish
 
 ```bash
-# Test PyPI first.
-make audit-2026-pypi-artifact-manifest
-uv run --with twine \
-	python -m twine upload --repository testpypi dist/*
+# Dry-run the verified upload command after external evidence is retained.
+PUBLISH_EVIDENCE=docs/audit-2026/external-release-evidence-current.md \
+	make audit-2026-pypi-publish-plan
 
-# Real PyPI after smoke-testing the testpypi install.
-uv run --with twine \
-	python -m twine upload dist/*
+# Test PyPI first.
+PUBLISH_EVIDENCE=docs/audit-2026/external-release-evidence-current.md \
+	make audit-2026-pypi-publish-test
+
+# Real PyPI after smoke-testing the TestPyPI install.
+PUBLISH_EVIDENCE=docs/audit-2026/external-release-evidence-current.md \
+	make audit-2026-pypi-publish
 ```
 
 Authentication is via `~/.pypirc` or the `TWINE_USERNAME` /
 `TWINE_PASSWORD` env vars. Use a project-scoped API token, never a
-personal account password.
+personal account password. The publish helper refuses to upload until
+`scripts/audit_2026/publish_verified_pypi.py` has verified the retained
+external release evidence, re-run the schema-2 artifact manifest verifier
+against the current `dist/*` files, and selected the exact artifact paths from
+the manifest.
 
 ## Version bumps
 
@@ -229,5 +236,19 @@ package metadata map if the ratchet reports missing PyPI metadata.
   their original names rather than `-starter`, but remain not publishable
   until named SME signoff, publishable packaging, and release review are
   complete.
+- `make audit-2026-domain-graduation` reports which domain packages are
+  blocked or ready for graduation. To graduate one package, run:
+
+  ```bash
+  uv run python scripts/audit_2026/domain_package_graduation.py \
+    --domain <slug> \
+    --sme "<reviewer>" \
+    --evidence <url-or-path> \
+    --apply
+  ```
+
+  The helper verifies the domain bundle, records the SME evidence under
+  `docs/audit-2026/domain-graduation/`, moves the package onto the active
+  release version, and flips `[tool.uv] package = true`.
 - The repository root `pyproject.toml` itself — it's the
   workspace orchestrator, not a publishable package.
