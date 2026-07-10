@@ -313,8 +313,169 @@
       ],
       "sla": {"warn_pct": 70, "breach_seconds": 14400},
       "metrics": ["recall_notification_time_hours", "field_recovery_rate_pct", "regulatory_deadline_compliance"],
-      "compliance": ["21_CFR_Part_7", "EU_2017_745_MDR", "ISO_13485_recall"],
+      "compliance": ["21_CFR_Part_7", "EU_2017_745_MDR", "ISO_13485_recall", "NIST-800-53"],
       "data_sensitivity": ["confidential", "regulated"]
+    },
+    {
+      "id": "access_control",
+      "title": "Review manufacturing access controls",
+      "actor": {"role": "compliance_officer"},
+      "situation": "regulated production, quality, or recall records require periodic access review to confirm only authorized personnel can view or change controlled manufacturing data",
+      "motivation": "protect regulated manufacturing records and prevent unauthorized changes that could compromise product quality or recall traceability",
+      "outcome": "access review record exists, exceptions are assigned to owners, and revoked access is recorded within 2 business days",
+      "success_criteria": [
+        "all privileged production and quality roles reviewed at least every 90 days",
+        "terminated or transferred users removed from controlled record access within 2 business days",
+        "access exceptions assigned to accountable owners before review closure",
+        "review evidence retained with approver identity and timestamp"
+      ],
+      "data_capture": [
+        {"id": "review_period", "kind": "text", "label": "Review period", "required": true, "pii": false},
+        {"id": "controlled_record_scope", "kind": "textarea", "label": "Controlled record scope", "required": true, "pii": false},
+        {"id": "privileged_roles", "kind": "textarea", "label": "Privileged roles reviewed", "required": true, "pii": false},
+        {"id": "exceptions_found", "kind": "number", "label": "Exceptions found", "required": true, "pii": false},
+        {"id": "revocations_completed", "kind": "number", "label": "Revocations completed", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "orphaned_account", "condition": "account owner cannot be identified", "handle": "escalate"},
+        {"id": "emergency_access", "condition": "break-glass access was used during recall or quality hold", "handle": "escalate"},
+        {"id": "access_exception_open", "condition": "exception remains unresolved after 2 business days", "handle": "branch", "branch_to": "incident_response"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "plant_manager", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "plant_manager"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 172800},
+      "metrics": ["access_review_completion_rate", "access_revocation_latency_hours", "open_access_exceptions"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
+    },
+    {
+      "id": "audit_accountability",
+      "title": "Review regulated manufacturing audit logs",
+      "actor": {"role": "compliance_officer"},
+      "situation": "controlled production, quality, and recall records generate audit events that must be reviewed for unauthorized changes or missing traceability",
+      "motivation": "maintain accountability for regulated manufacturing decisions and preserve evidence for audits, recalls, and corrective actions",
+      "outcome": "audit review record exists, suspicious events are triaged, and required accountability evidence is retained within 5 business days",
+      "success_criteria": [
+        "audit logs for controlled records reviewed at least every 30 days",
+        "100% of high-severity audit events triaged within 1 business day",
+        "unexplained record changes linked to an investigation owner before review closure",
+        "audit review package retained with reviewer identity and timestamp"
+      ],
+      "data_capture": [
+        {"id": "audit_period", "kind": "text", "label": "Audit period", "required": true, "pii": false},
+        {"id": "records_reviewed", "kind": "number", "label": "Records reviewed", "required": true, "pii": false},
+        {"id": "high_severity_events", "kind": "number", "label": "High severity events", "required": true, "pii": false},
+        {"id": "unexplained_changes", "kind": "number", "label": "Unexplained changes", "required": true, "pii": false},
+        {"id": "evidence_package", "kind": "file", "label": "Audit evidence package", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "missing_audit_events", "condition": "expected audit events are absent for a controlled record", "handle": "escalate"},
+        {"id": "unauthorized_change", "condition": "change lacks approved quality or production authorization", "handle": "branch", "branch_to": "incident_response"},
+        {"id": "retention_gap", "condition": "audit evidence cannot be retained for required period", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "quality_engineer", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
+        {"trigger": "approved", "channel": "email", "audience": "quality_engineer"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 432000},
+      "metrics": ["audit_log_review_cycle_time", "high_severity_triage_rate", "unexplained_change_count"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
+    },
+    {
+      "id": "configuration_management",
+      "title": "Control regulated manufacturing configuration changes",
+      "actor": {"role": "production_engineer"},
+      "situation": "a regulated manufacturing recipe, equipment setting, inspection plan, or controlled production parameter needs a configuration change before release to production",
+      "motivation": "ensure controlled configurations are reviewed, approved, versioned, and traceable before they affect product quality or recall scope",
+      "outcome": "configuration baseline record exists, approval evidence is recorded, and affected production areas are notified before release",
+      "success_criteria": [
+        "configuration impact assessment completed before approval",
+        "quality approval recorded for 100% of regulated configuration changes",
+        "released baseline version stored before production use",
+        "affected production and quality owners notified within 1 business day of release"
+      ],
+      "data_capture": [
+        {"id": "configuration_id", "kind": "text", "label": "Configuration identifier", "required": true, "pii": false},
+        {"id": "change_reason", "kind": "textarea", "label": "Change reason", "required": true, "pii": false},
+        {"id": "impact_assessment", "kind": "file", "label": "Impact assessment", "required": true, "pii": false},
+        {"id": "baseline_version", "kind": "text", "label": "Baseline version", "required": true, "pii": false},
+        {"id": "release_date", "kind": "date", "label": "Release date", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "unapproved_change", "condition": "change was applied before approval", "handle": "escalate"},
+        {"id": "safety_critical_parameter", "condition": "configuration affects a safety-critical process parameter", "handle": "escalate"},
+        {"id": "baseline_mismatch", "condition": "production setting does not match approved baseline", "handle": "branch", "branch_to": "handle_quality_deviation"}
+      ],
+      "approvals": [
+        {"role": "quality_engineer", "policy": "1_of_1"},
+        {"role": "plant_manager", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "production_engineer"},
+        {"trigger": "approved", "channel": "email", "audience": "quality_engineer"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "production_engineer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 432000},
+      "metrics": ["configuration_change_cycle_time", "baseline_mismatch_count", "pre_release_approval_rate"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
+    },
+    {
+      "id": "incident_response",
+      "title": "Respond to a regulated manufacturing control incident",
+      "actor": {"role": "compliance_officer"},
+      "situation": "an access, audit, configuration, or quality-control anomaly could affect regulated manufacturing records, product release, or recall traceability",
+      "motivation": "contain the incident, preserve evidence, determine product impact, and complete required regulatory or customer notifications",
+      "outcome": "incident record exists, containment actions are completed, product impact decision is recorded, and required notifications are sent within deadline",
+      "success_criteria": [
+        "incident severity assigned within 2 hours of detection",
+        "containment owner assigned before potentially affected product is released",
+        "product impact decision recorded within 1 business day",
+        "regulatory or customer notification sent within contractual or statutory deadline"
+      ],
+      "data_capture": [
+        {"id": "incident_id", "kind": "text", "label": "Incident identifier", "required": true, "pii": false},
+        {"id": "incident_type", "kind": "enum", "label": "Incident type", "required": true, "pii": false},
+        {"id": "severity", "kind": "enum", "label": "Severity", "required": true, "pii": false},
+        {"id": "affected_lots", "kind": "textarea", "label": "Affected lots or records", "required": false, "pii": false},
+        {"id": "containment_actions", "kind": "textarea", "label": "Containment actions", "required": true, "pii": false},
+        {"id": "notification_required", "kind": "boolean", "label": "Notification required", "required": true, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "released_product_impact", "condition": "affected product has already shipped", "handle": "branch", "branch_to": "execute_recall"},
+        {"id": "evidence_loss", "condition": "required audit or configuration evidence is unavailable", "handle": "escalate"},
+        {"id": "regulator_notification", "condition": "notification_required = true", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "compliance_officer", "policy": "1_of_1"},
+        {"role": "plant_manager", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "slack", "audience": "plant_manager"},
+        {"trigger": "approved", "channel": "email", "audience": "quality_engineer"},
+        {"trigger": "sla_warn", "channel": "slack", "audience": "compliance_officer"},
+        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
+      ],
+      "sla": {"warn_pct": 70, "breach_seconds": 86400},
+      "metrics": ["incident_containment_time_hours", "product_impact_decision_time_hours", "notification_deadline_compliance"],
+      "compliance": ["NIST-800-53"],
+      "data_sensitivity": ["internal", "regulated"]
     },
     {
       "id": "plan_capacity",
