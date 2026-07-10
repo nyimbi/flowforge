@@ -1703,12 +1703,12 @@
       },
       "situation": "new broker or MGA must be appointed: licensing verified in all target states, E&O certificate collected, appointment filed with DOI, contracting executed",
       "motivation": "onboard new distribution partner compliantly before they can bind business",
-      "outcome": "broker active in distribution system; state appointments filed",
+      "outcome": "broker appointment record exists with active status, state filing confirmations recorded, contract executed, and first-bind authorization sent within 5 business days",
       "success_criteria": [
-        "license verified in all target states",
-        "E&O certificate on file",
-        "DOI appointment filed",
-        "contracting executed before first bind"
+        "licenses verified in 100% of target states within 2 business days",
+        "E&O certificate current through appointment effective date before activation",
+        "DOI appointment filings submitted in all target states before first bind",
+        "contracting packet executed and first-bind authorization sent within 5 business days of approval"
       ],
       "data_capture": [
         {
@@ -1951,12 +1951,13 @@
         "role": "risk_manager"
       },
       "situation": "corporate risk manager administers a captive insurer: fronting arrangements, reinsurance panel, collateral posting, annual audit, and domicile-state filings all require coordinated workflow",
-      "motivation": "optimize total cost of risk while maintaining captive compliance",
-      "outcome": "captive program renewed; fronting and reinsurance contracts executed; audit filed",
+      "motivation": "optimize total cost of risk while maintaining captive compliance, collateral discipline, and domicile regulator confidence",
+      "outcome": "captive renewal record exists, fronting and reinsurance contracts are executed, audit is filed, and domicile confirmation is recorded within deadline",
       "success_criteria": [
-        "fronting agreement renewed before expiry",
-        "reinsurance panel confirmed",
-        "domicile annual report filed on time"
+        "fronting agreement renewed at least 30 days before expiry",
+        "100% of reinsurance panel participants confirmed before renewal bind",
+        "domicile annual report filed by statutory deadline with confirmation recorded",
+        "annual audit package filed within 10 business days of board approval"
       ],
       "data_capture": [
         {
