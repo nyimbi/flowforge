@@ -531,6 +531,477 @@
       ]
     },
     {
+      "id": "data_export",
+      "title": "Export business customer personal data",
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "situation": "a business customer beneficial owner or authorized representative requests a portable copy of personal data held for onboarding, KYC, and account servicing",
+      "motivation": "satisfy data portability rights while protecting banking secrecy, AML investigation integrity, and other customers' confidential information",
+      "outcome": "data export record exists, identity is verified, approved data is delivered securely, and excluded records are documented within 30 days",
+      "success_criteria": [
+        "request acknowledged within 5 business days",
+        "requestor identity and authority verified before data extraction",
+        "approved export delivered within 30 calendar days unless lawful extension is recorded",
+        "all withheld fields logged with legal basis before closure"
+      ],
+      "data_capture": [
+        {
+          "id": "request_id",
+          "kind": "text",
+          "label": "Request ID",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "customer_id",
+          "kind": "text",
+          "label": "Customer ID",
+          "required": true,
+          "pii": true
+        },
+        {
+          "id": "requestor_role",
+          "kind": "enum",
+          "label": "Requestor role",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "identity_verified",
+          "kind": "boolean",
+          "label": "Identity verified",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "withheld_fields",
+          "kind": "textarea",
+          "label": "Withheld fields and legal basis",
+          "required": false,
+          "pii": false
+        }
+      ],
+      "edge_cases": [
+        {
+          "id": "aml_hold",
+          "condition": "data includes active AML investigation material",
+          "handle": "escalate"
+        },
+        {
+          "id": "authority_unclear",
+          "condition": "requestor authority for beneficial owner data is unclear",
+          "handle": "reject"
+        },
+        {
+          "id": "third_party_data",
+          "condition": "export would disclose third-party personal data",
+          "handle": "escalate"
+        }
+      ],
+      "approvals": [
+        {
+          "role": "compliance_officer",
+          "policy": "1_of_1"
+        }
+      ],
+      "notifications": [
+        {
+          "trigger": "state_enter",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "approved",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "sla_warn",
+          "channel": "in_app",
+          "audience": "compliance_officer"
+        },
+        {
+          "trigger": "sla_breach",
+          "channel": "slack",
+          "audience": "bsa_officer"
+        }
+      ],
+      "sla": {
+        "warn_pct": 75,
+        "breach_seconds": 2592000
+      },
+      "metrics": [
+        "data_export_completion_days",
+        "identity_verification_pass_rate",
+        "withheld_field_rate"
+      ],
+      "compliance": [
+        "GDPR"
+      ],
+      "data_sensitivity": [
+        "pii",
+        "financial",
+        "regulatory",
+        "sensitive"
+      ]
+    },
+    {
+      "id": "data_erasure",
+      "title": "Evaluate business customer data erasure request",
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "situation": "a business customer beneficial owner or representative requests deletion of personal data that may overlap with statutory banking retention, AML, tax, or litigation obligations",
+      "motivation": "honor erasure rights where permitted while preserving records that banking law requires the institution to retain",
+      "outcome": "erasure decision record exists, eligible data is deleted, retained data is justified, and requester notice is sent within 30 days",
+      "success_criteria": [
+        "request acknowledged within 5 business days",
+        "retention conflicts reviewed against AML, tax, and litigation holds before deletion",
+        "eligible records deleted or anonymized within 30 calendar days",
+        "retained records documented with legal basis and next review date"
+      ],
+      "data_capture": [
+        {
+          "id": "request_id",
+          "kind": "text",
+          "label": "Request ID",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "customer_id",
+          "kind": "text",
+          "label": "Customer ID",
+          "required": true,
+          "pii": true
+        },
+        {
+          "id": "records_requested",
+          "kind": "textarea",
+          "label": "Records requested for erasure",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "retention_hold",
+          "kind": "boolean",
+          "label": "Retention hold applies",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "legal_basis",
+          "kind": "textarea",
+          "label": "Legal basis for retention",
+          "required": false,
+          "pii": false
+        }
+      ],
+      "edge_cases": [
+        {
+          "id": "aml_retention_required",
+          "condition": "BSA/AML retention period remains active",
+          "handle": "escalate"
+        },
+        {
+          "id": "open_dispute",
+          "condition": "customer has open dispute, investigation, or litigation hold",
+          "handle": "escalate"
+        },
+        {
+          "id": "shared_beneficial_owner",
+          "condition": "beneficial owner data belongs to multiple active customers",
+          "handle": "branch",
+          "branch_to": "retention_review"
+        }
+      ],
+      "approvals": [
+        {
+          "role": "compliance_officer",
+          "policy": "1_of_1"
+        },
+        {
+          "role": "bsa_officer",
+          "policy": "authority_tier",
+          "tier": 2
+        }
+      ],
+      "notifications": [
+        {
+          "trigger": "state_enter",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "approved",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "rejected",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "sla_breach",
+          "channel": "slack",
+          "audience": "bsa_officer"
+        }
+      ],
+      "sla": {
+        "warn_pct": 75,
+        "breach_seconds": 2592000
+      },
+      "metrics": [
+        "erasure_completion_days",
+        "retention_exception_rate",
+        "records_deleted_count"
+      ],
+      "compliance": [
+        "GDPR"
+      ],
+      "data_sensitivity": [
+        "pii",
+        "financial",
+        "regulatory",
+        "sensitive"
+      ]
+    },
+    {
+      "id": "consent_capture",
+      "title": "Capture business customer privacy consent",
+      "actor": {
+        "role": "kyc_analyst"
+      },
+      "situation": "business customer onboarding or relationship update requires privacy notices, processing purposes, marketing choices, and beneficial-owner data-use acknowledgements to be captured before account activation",
+      "motivation": "establish lawful processing evidence while giving customers clear choices about optional communications and data uses",
+      "outcome": "consent record exists, required notices are delivered, optional choices are recorded, and account activation is blocked until mandatory acknowledgements are complete",
+      "success_criteria": [
+        "privacy notice delivered before personal data processing beyond initial intake",
+        "mandatory processing acknowledgement captured for 100% of beneficial owners before account activation",
+        "optional marketing consent recorded separately from required banking processing",
+        "consent withdrawal applied within 2 business days for optional processing"
+      ],
+      "data_capture": [
+        {
+          "id": "customer_id",
+          "kind": "text",
+          "label": "Customer ID",
+          "required": true,
+          "pii": true
+        },
+        {
+          "id": "notice_version",
+          "kind": "text",
+          "label": "Privacy notice version",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "mandatory_acknowledged",
+          "kind": "boolean",
+          "label": "Mandatory acknowledgement captured",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "marketing_consent",
+          "kind": "boolean",
+          "label": "Marketing consent",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "withdrawal_date",
+          "kind": "date",
+          "label": "Withdrawal date",
+          "required": false,
+          "pii": false
+        }
+      ],
+      "edge_cases": [
+        {
+          "id": "notice_version_outdated",
+          "condition": "privacy notice version is superseded before account activation",
+          "handle": "branch",
+          "branch_to": "notice_refresh"
+        },
+        {
+          "id": "mandatory_ack_missing",
+          "condition": "mandatory_acknowledged = false",
+          "handle": "reject"
+        },
+        {
+          "id": "withdrawal_received",
+          "condition": "customer withdraws optional consent",
+          "handle": "branch",
+          "branch_to": "preference_update"
+        }
+      ],
+      "approvals": [
+        {
+          "role": "kyc_analyst",
+          "policy": "1_of_1"
+        }
+      ],
+      "notifications": [
+        {
+          "trigger": "state_enter",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "approved",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "sla_warn",
+          "channel": "in_app",
+          "audience": "kyc_analyst"
+        }
+      ],
+      "sla": {
+        "warn_pct": 75,
+        "breach_seconds": 172800
+      },
+      "metrics": [
+        "consent_completion_rate",
+        "notice_refresh_rate",
+        "optional_consent_withdrawal_time_hours"
+      ],
+      "compliance": [
+        "GDPR"
+      ],
+      "data_sensitivity": [
+        "pii",
+        "financial",
+        "regulatory"
+      ]
+    },
+    {
+      "id": "breach_notification",
+      "title": "Notify business customer data breach",
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "situation": "a confirmed or suspected breach affects business customer personal data, beneficial ownership records, account documents, or onboarding evidence",
+      "motivation": "contain harm, meet supervisory authority deadlines, notify impacted customers where required, and preserve a defensible breach record",
+      "outcome": "breach notification record exists, severity decision is recorded, authority notice is submitted within 72 hours when required, and customer notices are sent within deadline",
+      "success_criteria": [
+        "breach severity assessed within 24 hours of confirmation",
+        "supervisory authority notice submitted within 72 hours when reportable",
+        "affected customer notices sent within statutory deadline",
+        "containment and remediation evidence retained before closure"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident ID",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "affected_customers",
+          "kind": "number",
+          "label": "Affected customers",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "data_categories",
+          "kind": "textarea",
+          "label": "Data categories affected",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "reportable",
+          "kind": "boolean",
+          "label": "Reportable breach",
+          "required": true,
+          "pii": false
+        },
+        {
+          "id": "authority_notice_ref",
+          "kind": "text",
+          "label": "Authority notice reference",
+          "required": false,
+          "pii": false
+        }
+      ],
+      "edge_cases": [
+        {
+          "id": "cross_border_breach",
+          "condition": "affected customers span multiple EU supervisory authorities",
+          "handle": "escalate"
+        },
+        {
+          "id": "aml_investigation_overlap",
+          "condition": "breach evidence overlaps active AML investigation",
+          "handle": "escalate"
+        },
+        {
+          "id": "deadline_under_12h",
+          "condition": "hours_to_authority_deadline < 12",
+          "handle": "escalate"
+        }
+      ],
+      "approvals": [
+        {
+          "role": "compliance_officer",
+          "policy": "1_of_1"
+        },
+        {
+          "role": "bsa_officer",
+          "policy": "authority_tier",
+          "tier": 2
+        }
+      ],
+      "notifications": [
+        {
+          "trigger": "state_enter",
+          "channel": "slack",
+          "audience": "bsa_officer"
+        },
+        {
+          "trigger": "approved",
+          "channel": "email",
+          "audience": "applicant"
+        },
+        {
+          "trigger": "sla_warn",
+          "channel": "slack",
+          "audience": "compliance_officer"
+        },
+        {
+          "trigger": "sla_breach",
+          "channel": "slack",
+          "audience": "bsa_officer"
+        }
+      ],
+      "sla": {
+        "warn_pct": 70,
+        "breach_seconds": 259200
+      },
+      "metrics": [
+        "breach_assessment_time_hours",
+        "authority_notification_on_time_rate",
+        "customer_notice_completion_rate"
+      ],
+      "compliance": [
+        "GDPR"
+      ],
+      "data_sensitivity": [
+        "pii",
+        "financial",
+        "regulatory",
+        "sensitive"
+      ]
+    },
+    {
       "id": "handle_dispute",
       "title": "Handle customer payment dispute",
       "actor": {
