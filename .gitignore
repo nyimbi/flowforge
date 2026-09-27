@@ -26,3 +26,6 @@ test-results/
 docs/audit-2026/external-release-pypi-artifacts-current.json
 
 .claude/
+
+# zvec-grep local workspace index
+.zvec-grep/
