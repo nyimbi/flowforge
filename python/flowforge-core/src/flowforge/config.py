@@ -52,6 +52,7 @@ PORT_NAMES: tuple[str, ...] = (
 	"grants",
 	"entity_registry",
 	"tracing",
+	"analytics",
 )
 
 DEFAULT_PRODUCTION_REQUIRED_PORTS: tuple[str, ...] = (
@@ -90,6 +91,7 @@ class RuntimeConfig:
 	grants: Any = None
 	entity_registry: Any = None
 	tracing: Any = None
+	analytics: Any = None
 	snapshot_interval: int = 100
 	max_nesting_depth: int = 5
 	lookup_rate_limit_per_minute: int = 600
@@ -120,6 +122,8 @@ entity_registry: Any = None
 # this attribute through ``flowforge.config.tracing`` and falls back to
 # a NoopTracing if the host hasn't wired an OTel-backed adapter.
 tracing: Any = None
+# v0.3.0 W2 / item 14 — analytics port (P2-11: was missing from wiring).
+analytics: Any = None
 
 # Tunables (see portability §7 customisation table)
 snapshot_interval: int = 100
@@ -146,6 +150,7 @@ def snapshot_runtime_config() -> RuntimeConfig:
 		grants=grants,
 		entity_registry=entity_registry,
 		tracing=tracing,
+		analytics=analytics,
 		snapshot_interval=snapshot_interval,
 		max_nesting_depth=max_nesting_depth,
 		lookup_rate_limit_per_minute=lookup_rate_limit_per_minute,
@@ -244,7 +249,7 @@ def reset_to_fakes() -> None:
 	from .compiler.catalog import EntityRegistry as _Reg
 
 	global tenancy, rbac, audit, outbox, documents, money, settings, signing
-	global notification, rls, metrics, tasks, grants, entity_registry, tracing
+	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics
 
 	tenancy = _f.InMemoryTenancy()
 	rbac = _f.InMemoryRbac()
@@ -261,3 +266,4 @@ def reset_to_fakes() -> None:
 	grants = _f.InMemoryAccessGrant()
 	entity_registry = _Reg()
 	tracing = _f.NoopTracing()
+	analytics = _f.InMemoryAnalytics()
