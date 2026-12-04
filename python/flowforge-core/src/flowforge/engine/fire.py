@@ -293,8 +293,32 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 				payload={"values": effect.values or {}},
 			)
 		)
-	# `start_subworkflow`, `http_call` are framework-stable but not exercised
-	# by unit-level fire; subworkflow.py wraps it.
+	elif effect.kind == "start_subworkflow":
+		# Unit-level fire path: subworkflow dispatch is owned by
+		# subworkflow.py / host adapter. Explicit no-op (not silent fallthrough).
+		pass
+	elif effect.kind == "http_call":
+		# Core is I/O-free: record intent for a host outbox worker/adapter.
+		outboxes.append(
+			OutboxEnvelope(
+				kind="wf.http_call",
+				tenant_id=ctx.get("__tenant_id__", ""),
+				body={
+					"url": effect.url,
+					"method": "POST",
+					"instance_id": instance.id,
+					"template": effect.template,
+				},
+				correlation_id=instance.id,
+			)
+		)
+	elif effect.kind in {"fork_items", "hibernate"}:
+		raise ValueError(
+			f"effect kind {effect.kind!r} is declared but not implemented by the engine; "
+			"reject at validation or wire an engine handler"
+		)
+	else:
+		raise ValueError(f"unsupported effect kind {effect.kind!r}")
 	return audits, outboxes
 
 

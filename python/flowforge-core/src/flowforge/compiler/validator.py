@@ -114,6 +114,19 @@ def _check_subworkflow_cycle(wd: WorkflowDef, report: ValidationReport) -> None:
 			report.errors.append(f"subworkflow cycle: {s.name!r} -> {wd.key!r}")
 
 
+_UNIMPLEMENTED_EFFECT_KINDS = {"fork_items", "hibernate"}
+
+
+def _check_effects(wd: WorkflowDef, report: ValidationReport) -> None:
+	"""Reject effect kinds that parse but are not implemented by the engine."""
+	for t in wd.transitions:
+		for i, e in enumerate(t.effects):
+			if e.kind in _UNIMPLEMENTED_EFFECT_KINDS:
+				report.errors.append(
+					f"transition {t.id!r} effect[{i}] kind {e.kind!r} is declared but not implemented by the engine"
+				)
+
+
 def _check_expr_arity(wd: WorkflowDef, report: ValidationReport) -> None:
 	"""Compile-time operator check for guard / effect expressions.
 
@@ -258,6 +271,7 @@ def validate(data: dict[str, Any] | WorkflowDef, *, strict: bool = False) -> Val
 	_check_priorities(wd, report)
 	_check_subworkflow_cycle(wd, report)
 	_check_expr_arity(wd, report)
+	_check_effects(wd, report)
 	_check_gates_enforceable(wd, report)
 	_check_lookup_permission(wd, report)
 
