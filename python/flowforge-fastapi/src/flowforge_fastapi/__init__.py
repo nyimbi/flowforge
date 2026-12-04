@@ -22,6 +22,7 @@ The adapter does not own state — every port goes through
 
 from __future__ import annotations
 
+import os
 from typing import Any, Sequence
 
 from .auth import (
@@ -74,6 +75,7 @@ def mount_routers(
 	require_csrf: bool = False,
 	ws_allowed_origins: "Sequence[str] | None" = None,
 	allow_test_defaults: bool = False,
+	allow_inmemory_idempotency: bool = False,
 	instance_store: "Any | None" = None,
 	registry: "WorkflowDefRegistry | None" = None,
 	idempotency_store: "Any | None" = None,
@@ -156,6 +158,18 @@ def mount_routers(
 	app_idempotency = (
 		idempotency_store if idempotency_store is not None else IdempotencyStore()
 	)
+	# P1-6/P2-12: fail closed in production/multi-worker when idempotency is
+	# process-local. Set FLOWFORGE_REQUIRE_DURABLE_STORES=1 to enforce.
+	if (
+		os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1"
+		and not getattr(app_idempotency, "durable", False)
+		and not allow_inmemory_idempotency
+	):
+		raise ConfigError(
+			"idempotency_store is process-local (durable=False); "
+			"provide a shared durable store or set allow_inmemory_idempotency=True "
+			"only for single-process dev/test use"
+		)
 	app.state.flowforge_idempotency_store = app_idempotency
 	app.dependency_overrides[get_idempotency_store] = lambda: app_idempotency
 

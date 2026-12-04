@@ -1,7 +1,9 @@
 """EntityAdapter Protocol + decorator-based registry.
 
 Hosts declare per-entity adapters via ``@register_entity("claim")``. The
-engine calls these for create / update / lookup / saga compensation.
+engine records entity-effect intent (e.g. create/update audit/outbox) but
+does not call host persistence adapters directly; hosts/adapters own
+storage and may use these adapters for create/update/lookup/compensation.
 """
 
 from __future__ import annotations

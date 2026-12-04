@@ -42,6 +42,10 @@ class RevocationList:
 	Thread-safety: not assumed.  Async callers serialise access through
 	the engine's per-instance lock or a single-threaded event loop.
 
+	P2-12: process-local only. A multi-worker deployment MUST use a shared
+	durable implementation (Redis/DB). Set FLOWFORGE_REQUIRE_DURABLE_STORES=1
+	to fail closed when a non-durable store is used.
+
 	Construction:
 
 	.. code-block:: python
@@ -50,6 +54,8 @@ class RevocationList:
 	    revocation.revoke(user_id="alice", jti="tok-1", ttl_seconds=30)
 	    assert revocation.is_revoked("alice", "tok-1")
 	"""
+
+	durable: bool = False
 
 	def __init__(self) -> None:
 		# Keyed by (user_id, jti).

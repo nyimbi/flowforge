@@ -195,6 +195,8 @@ class IdempotencyStore:
 	default for production idempotency guarantees.
 	"""
 
+	durable: bool = False
+
 	def __init__(self) -> None:
 		self._rows: dict[tuple[str, str], dict[str, Any]] = {}
 

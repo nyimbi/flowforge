@@ -1,6 +1,6 @@
 # CLAUDE.md — FlowForge
 
-Portable hexagonal workflow framework — JSON DSL + two-phase fire engine + 14 host-wired ports, Python + TypeScript monorepo.
+Portable hexagonal workflow framework — JSON DSL + two-phase fire engine + host-wired ports, Python + TypeScript monorepo. (Package metadata: 0.5.x; see CHANGELOG for released changes.)
 
 *Inherits `~/.claude/CLAUDE.md` and `~/src/pjs/CLAUDE.md`. Additions below only.*
 
@@ -20,9 +20,9 @@ uv run flowforge --help            # Typer CLI: validate, simulate, replay, jtbd
 ```
 
 ## Gotchas
-- `flowforge-core` is **I/O-free** — 14 port ABCs: `TenancyResolver`, `RbacResolver`, `AuditSink`, `OutboxRegistry`, `DocumentPort`, `MoneyPort`, `SettingsPort`, `SigningPort`, `NotificationPort`, `RlsBinder`, `EntityAdapter`, `MetricsPort`, `TaskTrackerPort`, `AccessGrantPort`. Conformance tests enforce zero I/O deps — don't add any.
+- `flowforge-core` is **I/O-free** — port ABCs are wired via `flowforge.config.PORT_NAMES` (tenancy, rbac, audit, outbox, documents, money, settings, signing, notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics). Conformance tests enforce zero I/O deps — don't add any.
 - Two-phase fire: Phase 1 evaluates guards → picks one transition (no `eval`, operator registry frozen at init per E-35). Phase 2 commits effects + audit. Concurrent fires raise `ConcurrentFireRejected` (E-32/C-04). Phase-2 failure restores pre-fire snapshot.
-- Expression evaluator runs in **both** Python and TS; 200-tuple cross-runtime fixture must stay in parity. Adding an operator requires updating both runtimes + the fixture.
+- Expression evaluator runs in **both** Python and TS; the cross-runtime fixture (`tests/cross_runtime/fixtures/expr_parity_v2.json`) must stay in parity. Adding an operator requires updating both runtimes + the fixture + invariant count.
 - JTBD generation output must be **byte-identical** on regen; `scripts/check_all.sh` step 8 diffs `examples/*/generated/` against a fresh regen and fails on any drift.
 - Three non-negotiable CI gates on every PR: **ratchets** (no `FLOWFORGE_SIGNING_SECRET` defaults, no f-string/format/% SQL, no `==` HMAC — use `hmac.compare_digest`, no `except Exception: pass`); **conformance** (8 P0/P1 architectural invariants); **signoff** (every audit finding has a test in `tests/audit_2026/` and a row in `docs/audit-2026/signoff-checklist.md`).
 - Test location enforced by E-68: cross-package tests go in `tests/<layer>/`; per-package in `python/<pkg>/tests/`.
