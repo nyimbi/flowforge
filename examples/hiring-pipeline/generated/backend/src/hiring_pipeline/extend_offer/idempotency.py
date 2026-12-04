@@ -9,7 +9,7 @@ Used by the FastAPI router and domain service to enforce
 * Duplicate within the TTL → cached ``HTTP 200`` with ``X-Idempotent-Replay: 1``.
 * In-flight (concurrent duplicate) → ``HTTP 409``.
 
-The helper writes the per-JTBD ``extend_offer_idempotency_keys``
+The helper writes the per-JTBD ``hiring_pipeline_extend_offer_idempotency_keys``
 table emitted by the chained ``db_migration`` generator. The
 ``UNIQUE(tenant_id, idempotency_key)`` constraint pins architectural
 invariant 11 (idempotency-key uniqueness) at the DB level.
@@ -29,7 +29,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 
-IDEMPOTENCY_TABLE: str = "extend_offer_idempotency_keys"
+IDEMPOTENCY_TABLE: str = "hiring_pipeline_extend_offer_idempotency_keys"
 IDEMPOTENCY_TTL_HOURS: int = 24
 _SESSION_FACTORY: Callable[[], Any] | None = None
 _MEMORY_ROWS: dict[tuple[str, str], dict[str, Any]] = {}

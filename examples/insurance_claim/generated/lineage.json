@@ -69,7 +69,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",
@@ -183,7 +183,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(320)",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",
@@ -297,7 +297,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(40)",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",
@@ -374,7 +374,7 @@
               "location": "backend/src/insurance_claim_demo/claim_intake/models.py",
               "sa_type": "Numeric(18, 2)",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",
@@ -449,7 +449,7 @@
               "location": "backend/src/insurance_claim_demo/claim_intake/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",
@@ -524,7 +524,7 @@
               "location": "backend/src/insurance_claim_demo/claim_intake/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",
@@ -599,7 +599,7 @@
               "location": "backend/src/insurance_claim_demo/claim_intake/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "claim_intake"
+              "table": "insurance_claim_demo_claim_intake"
             },
             {
               "location": "audit_sink",

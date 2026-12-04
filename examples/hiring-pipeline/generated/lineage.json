@@ -32,7 +32,7 @@
               "location": "backend/src/hiring_pipeline/complete_hire/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -153,7 +153,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -276,7 +276,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -399,7 +399,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -522,7 +522,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -645,7 +645,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -768,7 +768,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(128)",
               "stage": "orm_column",
-              "table": "complete_hire"
+              "table": "hiring_pipeline_complete_hire"
             },
             {
               "location": "audit_sink",
@@ -856,7 +856,7 @@
               "location": "backend/src/hiring_pipeline/conduct_interview/models.py",
               "sa_type": "Numeric()",
               "stage": "orm_column",
-              "table": "conduct_interview"
+              "table": "hiring_pipeline_conduct_interview"
             },
             {
               "location": "audit_sink",
@@ -922,7 +922,7 @@
               "location": "backend/src/hiring_pipeline/conduct_interview/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "conduct_interview"
+              "table": "hiring_pipeline_conduct_interview"
             },
             {
               "location": "audit_sink",
@@ -988,7 +988,7 @@
               "location": "backend/src/hiring_pipeline/conduct_interview/models.py",
               "sa_type": "DateTime(timezone=True)",
               "stage": "orm_column",
-              "table": "conduct_interview"
+              "table": "hiring_pipeline_conduct_interview"
             },
             {
               "location": "audit_sink",
@@ -1054,7 +1054,7 @@
               "location": "backend/src/hiring_pipeline/conduct_interview/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "conduct_interview"
+              "table": "hiring_pipeline_conduct_interview"
             },
             {
               "location": "audit_sink",
@@ -1120,7 +1120,7 @@
               "location": "backend/src/hiring_pipeline/conduct_interview/models.py",
               "sa_type": "Numeric()",
               "stage": "orm_column",
-              "table": "conduct_interview"
+              "table": "hiring_pipeline_conduct_interview"
             },
             {
               "location": "audit_sink",
@@ -1196,7 +1196,7 @@
               "location": "backend/src/hiring_pipeline/extend_offer/models.py",
               "sa_type": "Numeric(18, 2)",
               "stage": "orm_column",
-              "table": "extend_offer"
+              "table": "hiring_pipeline_extend_offer"
             },
             {
               "location": "audit_sink",
@@ -1276,7 +1276,7 @@
               "location": "backend/src/hiring_pipeline/extend_offer/models.py",
               "sa_type": "Numeric(18, 2)",
               "stage": "orm_column",
-              "table": "extend_offer"
+              "table": "hiring_pipeline_extend_offer"
             },
             {
               "location": "audit_sink",
@@ -1356,7 +1356,7 @@
               "location": "backend/src/hiring_pipeline/extend_offer/models.py",
               "sa_type": "Numeric()",
               "stage": "orm_column",
-              "table": "extend_offer"
+              "table": "hiring_pipeline_extend_offer"
             },
             {
               "location": "audit_sink",
@@ -1436,7 +1436,7 @@
               "location": "backend/src/hiring_pipeline/extend_offer/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "extend_offer"
+              "table": "hiring_pipeline_extend_offer"
             },
             {
               "location": "audit_sink",
@@ -1561,7 +1561,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(256)",
               "stage": "orm_column",
-              "table": "extend_offer"
+              "table": "hiring_pipeline_extend_offer"
             },
             {
               "location": "audit_sink",
@@ -1643,7 +1643,7 @@
               "location": "backend/src/hiring_pipeline/extend_offer/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "extend_offer"
+              "table": "hiring_pipeline_extend_offer"
             },
             {
               "location": "audit_sink",
@@ -1733,7 +1733,7 @@
               "location": "backend/src/hiring_pipeline/screen_candidate/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "screen_candidate"
+              "table": "hiring_pipeline_screen_candidate"
             },
             {
               "location": "audit_sink",
@@ -1794,7 +1794,7 @@
               "location": "backend/src/hiring_pipeline/screen_candidate/models.py",
               "sa_type": "Numeric(18, 2)",
               "stage": "orm_column",
-              "table": "screen_candidate"
+              "table": "hiring_pipeline_screen_candidate"
             },
             {
               "location": "audit_sink",
@@ -1855,7 +1855,7 @@
               "location": "backend/src/hiring_pipeline/screen_candidate/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "screen_candidate"
+              "table": "hiring_pipeline_screen_candidate"
             },
             {
               "location": "audit_sink",
@@ -1916,7 +1916,7 @@
               "location": "backend/src/hiring_pipeline/screen_candidate/models.py",
               "sa_type": "Numeric()",
               "stage": "orm_column",
-              "table": "screen_candidate"
+              "table": "hiring_pipeline_screen_candidate"
             },
             {
               "location": "audit_sink",
@@ -1977,7 +1977,7 @@
               "location": "backend/src/hiring_pipeline/screen_candidate/models.py",
               "sa_type": "Numeric()",
               "stage": "orm_column",
-              "table": "screen_candidate"
+              "table": "hiring_pipeline_screen_candidate"
             },
             {
               "location": "audit_sink",
@@ -2093,7 +2093,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(320)",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",
@@ -2196,7 +2196,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",
@@ -2299,7 +2299,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(40)",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",
@@ -2357,7 +2357,7 @@
               "location": "backend/src/hiring_pipeline/source_candidate/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",
@@ -2458,7 +2458,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(256)",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",
@@ -2516,7 +2516,7 @@
               "location": "backend/src/hiring_pipeline/source_candidate/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",
@@ -2572,7 +2572,7 @@
               "location": "backend/src/hiring_pipeline/source_candidate/models.py",
               "sa_type": "String(64)",
               "stage": "orm_column",
-              "table": "source_candidate"
+              "table": "hiring_pipeline_source_candidate"
             },
             {
               "location": "audit_sink",

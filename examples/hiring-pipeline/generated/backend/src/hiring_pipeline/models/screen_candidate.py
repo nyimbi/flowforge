@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class ScreenCandidate(Base):
-	__tablename__ = "screen_candidate"
+	__tablename__ = "hiring_pipeline_screen_candidate"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

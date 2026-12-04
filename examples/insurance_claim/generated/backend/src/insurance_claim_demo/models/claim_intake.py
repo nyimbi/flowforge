@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class ClaimIntake(Base):
-	__tablename__ = "claim_intake"
+	__tablename__ = "insurance_claim_demo_claim_intake"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

@@ -37,8 +37,8 @@ documents the dependency but does not sequence the host table.
 
 | # | Table | Kind | JTBD | Title |
 |---|---|---|---|---|
-| 1 | `claim_intake` | entity | `claim_intake` | File an insurance claim (FNOL) |
-| 2 | `claim_intake_idempotency_keys` | idempotency | `claim_intake` | File an insurance claim (FNOL) |
+| 1 | `insurance_claim_demo_claim_intake` | entity | `claim_intake` | File an insurance claim (FNOL) |
+| 2 | `insurance_claim_demo_claim_intake_idempotency_keys` | idempotency | `claim_intake` | File an insurance claim (FNOL) |
 
 **Entity tables**: 1.
 **Idempotency tables**: included (item 6 enabled).
@@ -80,8 +80,8 @@ pg_dump \
 	--disable-triggers \
 	--format=plain \
 	--file=insurance_claim_demo.data.sql \
-	--table=claim_intake \
-	--table=claim_intake_idempotency_keys \
+	--table=insurance_claim_demo_claim_intake \
+	--table=insurance_claim_demo_claim_intake_idempotency_keys \
 	"$DATABASE_URL"
 ```
 

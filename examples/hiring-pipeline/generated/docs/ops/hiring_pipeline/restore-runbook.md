@@ -37,16 +37,16 @@ documents the dependency but does not sequence the host table.
 
 | # | Table | Kind | JTBD | Title |
 |---|---|---|---|---|
-| 1 | `complete_hire` | entity | `complete_hire` | Complete hire and onboard |
-| 2 | `complete_hire_idempotency_keys` | idempotency | `complete_hire` | Complete hire and onboard |
-| 3 | `conduct_interview` | entity | `conduct_interview` | Conduct interview loop |
-| 4 | `conduct_interview_idempotency_keys` | idempotency | `conduct_interview` | Conduct interview loop |
-| 5 | `extend_offer` | entity | `extend_offer` | Extend an offer |
-| 6 | `extend_offer_idempotency_keys` | idempotency | `extend_offer` | Extend an offer |
-| 7 | `screen_candidate` | entity | `screen_candidate` | Screen a candidate |
-| 8 | `screen_candidate_idempotency_keys` | idempotency | `screen_candidate` | Screen a candidate |
-| 9 | `source_candidate` | entity | `source_candidate` | Source a candidate |
-| 10 | `source_candidate_idempotency_keys` | idempotency | `source_candidate` | Source a candidate |
+| 1 | `hiring_pipeline_complete_hire` | entity | `complete_hire` | Complete hire and onboard |
+| 2 | `hiring_pipeline_complete_hire_idempotency_keys` | idempotency | `complete_hire` | Complete hire and onboard |
+| 3 | `hiring_pipeline_conduct_interview` | entity | `conduct_interview` | Conduct interview loop |
+| 4 | `hiring_pipeline_conduct_interview_idempotency_keys` | idempotency | `conduct_interview` | Conduct interview loop |
+| 5 | `hiring_pipeline_extend_offer` | entity | `extend_offer` | Extend an offer |
+| 6 | `hiring_pipeline_extend_offer_idempotency_keys` | idempotency | `extend_offer` | Extend an offer |
+| 7 | `hiring_pipeline_screen_candidate` | entity | `screen_candidate` | Screen a candidate |
+| 8 | `hiring_pipeline_screen_candidate_idempotency_keys` | idempotency | `screen_candidate` | Screen a candidate |
+| 9 | `hiring_pipeline_source_candidate` | entity | `source_candidate` | Source a candidate |
+| 10 | `hiring_pipeline_source_candidate_idempotency_keys` | idempotency | `source_candidate` | Source a candidate |
 
 **Entity tables**: 5.
 **Idempotency tables**: included (item 6 enabled).
@@ -88,16 +88,16 @@ pg_dump \
 	--disable-triggers \
 	--format=plain \
 	--file=hiring_pipeline.data.sql \
-	--table=complete_hire \
-	--table=complete_hire_idempotency_keys \
-	--table=conduct_interview \
-	--table=conduct_interview_idempotency_keys \
-	--table=extend_offer \
-	--table=extend_offer_idempotency_keys \
-	--table=screen_candidate \
-	--table=screen_candidate_idempotency_keys \
-	--table=source_candidate \
-	--table=source_candidate_idempotency_keys \
+	--table=hiring_pipeline_complete_hire \
+	--table=hiring_pipeline_complete_hire_idempotency_keys \
+	--table=hiring_pipeline_conduct_interview \
+	--table=hiring_pipeline_conduct_interview_idempotency_keys \
+	--table=hiring_pipeline_extend_offer \
+	--table=hiring_pipeline_extend_offer_idempotency_keys \
+	--table=hiring_pipeline_screen_candidate \
+	--table=hiring_pipeline_screen_candidate_idempotency_keys \
+	--table=hiring_pipeline_source_candidate \
+	--table=hiring_pipeline_source_candidate_idempotency_keys \
 	"$DATABASE_URL"
 ```
 

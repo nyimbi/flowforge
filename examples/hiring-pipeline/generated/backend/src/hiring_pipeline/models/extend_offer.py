@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class ExtendOffer(Base):
-	__tablename__ = "extend_offer"
+	__tablename__ = "hiring_pipeline_extend_offer"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

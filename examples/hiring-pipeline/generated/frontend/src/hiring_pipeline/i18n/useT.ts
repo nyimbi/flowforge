@@ -5,7 +5,9 @@
 
 import * as React from "react";
 
-import fallbackCatalog from "./en.json";
+import defaultCatalog from "./en.json";
+
+const fallbackCatalog = defaultCatalog;
 
 export type TranslationKey =
 	| "audit.complete_hire.approved"
@@ -100,14 +102,14 @@ interface I18nContextValue {
 }
 
 const defaultContext: I18nContextValue = {
-	lang: FALLBACK_LANGUAGE,
-	catalog: fallbackCatalog as TranslationCatalog,
+	lang: DEFAULT_LANGUAGE,
+	catalog: defaultCatalog as TranslationCatalog,
 };
 
 export const I18nContext: React.Context<I18nContextValue> = React.createContext<I18nContextValue>(defaultContext);
 
 /**
- * Translation hook. Falls back to the English catalog when a key is
+ * Translation hook. Falls back to the generated source catalog when a key is
  * missing from the active locale — keeps a partially-translated app
  * usable while the host fills the gaps. The return type is `string`
  * so call-sites can render directly inside JSX without narrowing.

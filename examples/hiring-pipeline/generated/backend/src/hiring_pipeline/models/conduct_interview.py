@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class ConductInterview(Base):
-	__tablename__ = "conduct_interview"
+	__tablename__ = "hiring_pipeline_conduct_interview"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

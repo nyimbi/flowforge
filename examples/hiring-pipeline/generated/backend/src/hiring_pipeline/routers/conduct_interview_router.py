@@ -22,6 +22,7 @@ from ..conduct_interview.idempotency import (
 	fingerprint_request,
 	record_idempotency_response,
 )
+from ..permissions import has as _role_has_permission
 from ..services.conduct_interview_service import ConductInterviewService
 
 
@@ -46,6 +47,15 @@ def _otel_span(name: str, attributes: dict[str, Any]) -> Iterator[Any]:
 router = APIRouter(prefix="/conduct-interview", tags=["conduct_interview"])
 _service = ConductInterviewService()
 
+EVENT_PERMISSIONS: dict[str, tuple[str, ...]] = {
+	"approve": (
+		"conduct_interview.approve",
+	),
+	"submit": (
+		"conduct_interview.submit",
+	),
+}
+
 
 class EventBody(BaseModel):
 	model_config = ConfigDict(extra="forbid")
@@ -69,6 +79,26 @@ async def require_principal() -> Principal:
 	)
 
 
+def _principal_has_any_permission(principal: Principal, permissions: tuple[str, ...]) -> bool:
+	if principal.is_system:
+		return True
+	return any(
+		_role_has_permission(role, permission)
+		for role in principal.roles
+		for permission in permissions
+	)
+
+
+def _require_event_permission(event: str, principal: Principal) -> None:
+	permissions = EVENT_PERMISSIONS.get(event, ())
+	if permissions and _principal_has_any_permission(principal, permissions):
+		return
+	raise HTTPException(
+		status_code=status.HTTP_403_FORBIDDEN,
+		detail=f"missing permission for event {event!r}: one of {', '.join(permissions) or '<none>'}",
+	)
+
+
 @router.post("/events")
 async def post_event(
 	body: EventBody = Body(...),
@@ -88,6 +118,7 @@ async def post_event(
 			status_code=status.HTTP_400_BAD_REQUEST,
 			detail="Idempotency-Key header is required on POST /events",
 		)
+	_require_event_permission(body.event, principal)
 
 	span_attrs: dict[str, Any] = {
 		"flowforge.tenant_id": tenant_id,
