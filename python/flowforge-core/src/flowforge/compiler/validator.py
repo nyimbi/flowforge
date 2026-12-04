@@ -63,6 +63,25 @@ def _check_schema(data: dict[str, Any], report: ValidationReport) -> None:
 		report.errors.append(f"schema at {path}: {err.message}")
 
 
+# State kinds that imply engine-owned behavior not yet implemented.
+# P2-9: reject to avoid silent acceptance of workflows that can never progress.
+_UNIMPLEMENTED_STATE_KINDS = {
+	"hibernate",
+	"parallel_map",
+	"timer",
+	"signal_wait",
+	"subworkflow",
+}
+
+
+def _check_state_kinds(wd: WorkflowDef, report: ValidationReport) -> None:
+	for st in wd.states:
+		if st.kind in _UNIMPLEMENTED_STATE_KINDS:
+			report.errors.append(
+				f"state {st.name!r} has kind {st.kind!r} which is declared but not implemented by the engine"
+			)
+
+
 def _check_state_topology(wd: WorkflowDef, report: ValidationReport) -> None:
 	state_names = {s.name for s in wd.states}
 	if wd.initial_state not in state_names:
@@ -267,6 +286,7 @@ def validate(data: dict[str, Any] | WorkflowDef, *, strict: bool = False) -> Val
 				raise ValidationError(report.errors[-1]) from exc
 			return report
 
+	_check_state_kinds(wd, report)
 	_check_state_topology(wd, report)
 	_check_priorities(wd, report)
 	_check_subworkflow_cycle(wd, report)
