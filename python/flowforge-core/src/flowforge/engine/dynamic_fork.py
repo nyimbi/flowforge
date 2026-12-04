@@ -5,11 +5,10 @@ over a list of items stored in the instance context.  Each item is
 processed as an independent ``ForkBranch``; when all branches report
 completion the parent instance advances through the join transition.
 
-This module provides the data structures and helper functions.  The
-actual engine wiring happens in ``fire.py`` which calls
-:func:`begin_fork` on entry to a ``parallel_map`` state and
-:func:`collect_branch_result` / :func:`is_fork_complete` when a
-branch fires its completion event back.
+This module provides data structures and helper functions for a
+``parallel_map`` fan-out pattern. Engine wiring for ``parallel_map`` state
+kind is not implemented in ``fire.py``; hosts must drive these helpers
+explicitly until wired.
 
 Design
 ------
