@@ -190,7 +190,7 @@ async def test_run_stops_on_event():
 
 	pool = ActivityWorkerPool(n_workers=2, conn_factory=conn_factory, registry=_registry())
 
-	async def fast_run_loop(*, stop_event=None, poll_interval=1.0):
+	async def fast_run_loop(*, stop_event=None, poll_interval_seconds=1.0):
 		# Simulates a worker that checks stop immediately
 		return
 

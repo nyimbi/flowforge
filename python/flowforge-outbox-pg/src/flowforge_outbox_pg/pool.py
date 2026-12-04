@@ -164,7 +164,7 @@ class ActivityWorkerPool:
 			_log.debug("ActivityWorkerPool: worker %d starting", worker_id)
 			await worker.run_loop(
 				stop_event=stop_event,
-				poll_interval=self._poll_interval,
+				poll_interval_seconds=self._poll_interval,
 			)
 			_log.debug("ActivityWorkerPool: worker %d stopped", worker_id)
 
@@ -189,8 +189,13 @@ class ActivityWorkerPool:
 		for r in results:
 			if isinstance(r, Exception):
 				_log.error("ActivityWorkerPool: worker error in run_once: %s", r)
-			elif hasattr(r, "processed"):
-				total += r.processed
+			else:
+				processed = getattr(r, "processed", None)
+				if isinstance(processed, (int, float)) and not isinstance(processed, bool):
+					total += int(processed)
+				else:
+					val = getattr(r, "total", 0)
+					total += int(val) if isinstance(val, (int, float)) and not isinstance(val, bool) else 0
 		return total
 
 	def health(self) -> PoolHealth:
