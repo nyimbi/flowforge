@@ -116,9 +116,9 @@ class JwtPrincipalExtractor:
 				engine = create_async_engine(db_url)
 				sf = async_sessionmaker(engine, expire_on_commit=False)
 				return SqlAlchemyRevocationList(sf)
-			except Exception:
+			except Exception as exc:
 				# Fall through to guarded in-memory constructor (will fail closed).
-				pass
+				_log.debug("durable revocation auto-wire failed: %s", exc)
 		return RevocationList()
 
 	# ------------------------------------------------------------------
