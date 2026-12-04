@@ -56,8 +56,8 @@ function loadFixture(): FixtureFile {
 describe("expr parity fixture (audit-2026 E-43)", () => {
 	const fixture = loadFixture();
 
-	it("loads exactly 250 cases", () => {
-		expect(fixture.cases).toHaveLength(250);
+	it("loads exactly 263 cases", () => {
+		expect(fixture.cases).toHaveLength(263);
 	});
 
 	it("has unique case ids", () => {
