@@ -139,7 +139,7 @@ def test_audit_verdict_constructors_are_stable() -> None:
 async def test_assert_parity_returns_no_diffs_when_python_runner_matches() -> None:
 	scenarios = [
 		{
-			"initial_context": {"amount": 25},
+			"initial_context": {"amount": 25, "__approvals__": {"1": True}},
 			"events": [("submit", {}), ("decide", {"decision": "approve"})],
 		}
 	]
@@ -162,7 +162,7 @@ async def test_assert_parity_reports_scenario_diff_when_runner_disagrees() -> No
 
 	diffs = await assert_parity(
 		_approval_def(),
-		scenarios=[{"events": [("submit", {}), ("decide", {"decision": "approve"})]}],
+		scenarios=[{"initial_context": {"__approvals__": {"1": True}}, "events": [("submit", {}), ("decide", {"decision": "approve"})]}],
 		python_runner=python_runner,
 	)
 
@@ -174,7 +174,7 @@ async def test_assert_parity_reports_scenario_diff_when_runner_disagrees() -> No
 async def test_assert_parity_without_python_runner_smoke_runs_dsl_only() -> None:
 	assert await assert_parity(
 		_approval_def(),
-		scenarios=[{"events": [("submit", {}), ("decide", {"decision": "reject"})]}],
+		scenarios=[{"initial_context": {"__approvals__": {"1": True}}, "events": [("submit", {}), ("decide", {"decision": "reject"})]}],
 	) == []
 
 
@@ -187,14 +187,14 @@ async def test_reconstruct_replays_until_terminal_and_preserves_instance_inputs(
 			("decide", {"decision": "approve"}),
 			("decide", {"decision": "reject"}),
 		],
-		initial_context={"amount": 50},
+		initial_context={"amount": 50, "__approvals__": {"1": True}},
 		instance_id="expense-1",
 		tenant_id="tenant-a",
 	)
 
 	assert instance.id == "expense-1"
 	assert instance.state == "approved"
-	assert instance.context == {"amount": 50, "approved_by": "replay"}
+	assert instance.context == {"amount": 50, "__approvals__": {"1": True}, "approved_by": "replay"}
 	assert [entry.split(":", 1)[0] for entry in instance.history] == [
 		"draft-(submit",
 		"review-(approve",

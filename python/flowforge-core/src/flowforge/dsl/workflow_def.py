@@ -104,6 +104,12 @@ class Gate(BaseModel):
 	permission: str | None = None
 	policy: str | None = None
 	tier: int | None = None
+	# P0-1: expr gates need an expression; documents_complete needs a subject.
+	expr: Annotated[Any, AfterValidator(_validate_expr_shape)] | None = None
+	subject_kind: str | None = None
+	subject_id: str | None = None
+	task_kind: str | None = None
+	ref: str | None = None
 
 
 class RetryPolicy(BaseModel):

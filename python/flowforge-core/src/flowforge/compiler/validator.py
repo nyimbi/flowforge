@@ -169,6 +169,40 @@ def _expr_invokes_lookup(expr: Any) -> bool:
 	return False
 
 
+# Gates the engine evaluates (fail-closed at runtime). policy/custom_webhook
+# have no implementation and are rejected until wired.
+_ENGINE_SUPPORTED_GATES = {
+	"permission",
+	"expr",
+	"documents_complete",
+	"approval",
+	"checklist_complete",
+}
+
+
+def _check_gates_enforceable(wd: WorkflowDef, report: ValidationReport) -> None:
+	"""P0-1: reject gate kinds the engine cannot enforce.
+
+	A gate that parses but is never evaluated is a silent authorization
+	bypass. Keep this in lockstep with engine/gates.py.
+	"""
+	for t in wd.transitions:
+		for i, g in enumerate(t.gates):
+			if g.kind not in _ENGINE_SUPPORTED_GATES:
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] kind {g.kind!r} is not enforced by the engine; "
+					f"supported kinds: {sorted(_ENGINE_SUPPORTED_GATES)}"
+				)
+			if g.kind == "permission" and not g.permission:
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] permission gate requires 'permission'"
+				)
+			if g.kind == "expr" and g.expr is None:
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] expr gate requires 'expr'"
+				)
+
+
 def _check_lookup_permission(wd: WorkflowDef, report: ValidationReport) -> None:
 	"""A transition that calls a ``lookup`` op (or ``http_call`` to a
 	``/lookup`` URL) must be paired with a permission gate.
@@ -224,6 +258,7 @@ def validate(data: dict[str, Any] | WorkflowDef, *, strict: bool = False) -> Val
 	_check_priorities(wd, report)
 	_check_subworkflow_cycle(wd, report)
 	_check_expr_arity(wd, report)
+	_check_gates_enforceable(wd, report)
 	_check_lookup_permission(wd, report)
 
 	if strict and report.errors:

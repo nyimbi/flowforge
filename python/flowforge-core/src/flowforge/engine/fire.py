@@ -514,9 +514,25 @@ async def _fire_locked(
 			"event": {"name": event, "payload": payload or {}},
 		}
 		for t in candidates_tok:
-			if _guards_pass(t, eval_ctx_tok):
-				chosen_t = t
-				break
+			if not _guards_pass(t, eval_ctx_tok):
+				continue
+			if t.gates:
+				from .gates import GateNotSatisfiedError, PermissionDeniedError as GatePermissionDenied, evaluate_transition_gates
+				try:
+					await evaluate_transition_gates(
+						t.gates,
+						defn=wd,
+						eval_ctx=eval_ctx_tok,
+						config=config.current(),
+						principal=principal,
+						tenant_id=tenant_id,
+					)
+				except GatePermissionDenied:
+					raise
+				except GateNotSatisfiedError:
+					continue
+			chosen_t = t
+			break
 
 		if chosen_t is None:
 			return FireResult(instance, None, [], instance.state, terminal=False)
@@ -708,9 +724,25 @@ async def _fire_locked(
 		"event": {"name": event, "payload": payload or {}},
 	}
 	for t in candidates:
-		if _guards_pass(t, eval_ctx):
-			chosen = t
-			break
+		if not _guards_pass(t, eval_ctx):
+			continue
+		if t.gates:
+			from .gates import GateNotSatisfiedError, PermissionDeniedError as GatePermissionDenied, evaluate_transition_gates
+			try:
+				await evaluate_transition_gates(
+					t.gates,
+					defn=wd,
+					eval_ctx=eval_ctx,
+					config=config.current(),
+					principal=principal,
+					tenant_id=tenant_id,
+				)
+			except GatePermissionDenied:
+				raise
+			except GateNotSatisfiedError:
+				continue
+		chosen = t
+		break
 
 	if chosen is None:
 		return FireResult(instance, None, [], instance.state, terminal=False)
