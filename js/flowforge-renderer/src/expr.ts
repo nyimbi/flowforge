@@ -14,9 +14,8 @@
  *   - "$.field.path"     -> read from values
  *   - { op: [arg1, arg2, ...] }
  *
- * Unknown operator semantics (audit-2026 JS-01, post-fix):
- *   - return false. Fail-safe — guards using `evaluateBoolean` collapse
- *     to false rather than throwing into a UI render path.
+ * Unknown operator semantics (P1-7, parity with Python):
+ *   - throw Error. Unknown operators are authoring bugs, not guard misses.
  *
  * Equality semantics (audit-2026 JS-02, post-fix):
  *   - strict equality only (`===` / `!==`). Loose null-equality removed
@@ -53,6 +52,10 @@ const OPS = new Set([
 	"var",
 	"concat",
 	"coalesce",
+	"between",
+	"starts_with",
+	"ends_with",
+	"is_empty",
 ]);
 
 function readPath(values: FormValues, path: string): unknown {
@@ -118,12 +121,8 @@ export function evaluate(expr: unknown, values: FormValues): unknown {
 	}
 	const op = keys[0]!;
 	if (!OPS.has(op)) {
-		// audit-2026 JS-01: unknown ops fall through to false instead of
-		// throwing. Guards (`evaluateBoolean`) collapse to false rather than
-		// crashing the render path; this also avoids a parity divergence
-		// with the Python evaluator's "literal dict" surface (truthy in JS,
-		// truthy in Python).
-		return false;
+		// P1-7 parity: Python raises on unknown ops; return-false masked authoring bugs.
+		throw new Error(`flowforge.expr: unknown operator "${op}"`);
 	}
 	const raw = obj[op];
 	const args = Array.isArray(raw) ? raw.map((a) => evaluate(a, values)) : [evaluate(raw, values)];
@@ -158,9 +157,9 @@ export function evaluate(expr: unknown, values: FormValues): unknown {
 			if (typeof args[0] === "string" && typeof args[1] === "string") return args[0].includes(args[1]);
 			return false;
 		case "not_null":
-			return args[0] !== null && args[0] !== undefined && args[0] !== "";
+			return args[0] !== null && args[0] !== undefined;
 		case "is_null":
-			return args[0] === null || args[0] === undefined || args[0] === "";
+			return args[0] === null || args[0] === undefined;
 		case "if":
 			return args[0] ? args[1] : args[2];
 		case "length": {
@@ -188,7 +187,24 @@ export function evaluate(expr: unknown, values: FormValues): unknown {
 		case "concat":
 			return args.map((a) => (a == null ? "" : String(a))).join("");
 		case "coalesce":
-			return args.find((a) => a !== null && a !== undefined && a !== "") ?? null;
+			return args.find((a) => a !== null && a !== undefined) ?? null;
+		case "between": {
+			const v = toNumber(args[0]);
+			const lo = toNumber(args[1]);
+			const hi = toNumber(args[2]);
+			return v >= lo && v <= hi;
+		}
+		case "starts_with":
+			return typeof args[0] === "string" && typeof args[1] === "string" && args[0].startsWith(args[1]);
+		case "ends_with":
+			return typeof args[0] === "string" && typeof args[1] === "string" && args[0].endsWith(args[1]);
+		case "is_empty": {
+			const v = args[0];
+			if (v === null || v === undefined || v === "") return true;
+			if (Array.isArray(v) || typeof v === "string") return v.length === 0;
+			if (typeof v === "object") return Object.keys(v as Record<string, unknown>).length === 0;
+			return false;
+		}
 		default:
 			throw new Error(`flowforge.expr: unhandled operator "${op}"`);
 	}

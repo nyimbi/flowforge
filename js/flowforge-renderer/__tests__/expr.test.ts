@@ -48,17 +48,14 @@ describe("expr.evaluate", () => {
 		expect(evaluate({ "/": [10, 2] }, v)).toBe(5);
 		expect(evaluate({ "%": [10, 3] }, v)).toBe(1);
 		expect(evaluate({ concat: ["a", "$.name"] }, v)).toBe("aAda");
-		expect(evaluate({ coalesce: [null, "", "$.name"] }, v)).toBe("Ada");
+		// P1-7 parity with Python: coalesce skips only null/undefined (not "").
+		expect(evaluate({ coalesce: [null, undefined, "$.name"] }, v)).toBe("Ada");
 	});
 
-	it("test_JS_01_unknown_op_returns_false: unknown ops fall through to false", () => {
-		// audit-2026 JS-01: unknown ops no longer throw; they return false so
-		// guards (`evaluateBoolean`) collapse safely instead of crashing the
-		// render path. Verified across symbols, dotted names, and unicode.
-		expect(evaluate({ "$$danger": [1] }, v)).toBe(false);
-		expect(evaluate({ unknown_op: [1, 2] }, v)).toBe(false);
-		expect(evaluate({ "x.y.z": "anything" }, v)).toBe(false);
-		expect(evaluateBoolean({ unknown_op: [] }, v)).toBe(false);
+	it("test_JS_01_unknown_op_throws: unknown ops fail closed (parity with Python)", () => {
+		// P1-7 parity: Python raises on unknown ops; TS must match.
+		expect(() => evaluate({ "$$danger": [1] }, v)).toThrow(/unknown operator/);
+		expect(() => evaluate({ unknown_op: [1, 2] }, v)).toThrow(/unknown operator/);
 	});
 
 	it("test_JS_02_strict_equality_only: == / != use === / !==", () => {

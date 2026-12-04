@@ -186,7 +186,14 @@ class IdempotencyClaim:
 
 
 class IdempotencyStore:
-	"""Process-local idempotency table used by the FastAPI runtime router."""
+	"""Process-local idempotency table used by the FastAPI runtime router.
+
+	P1-6/P2-12: this store is in-memory and per-process. It provides replay
+	semantics only within a single worker process and loses state on restart.
+	Multi-worker deployments MUST supply a durable shared IdempotencyStore
+	(e.g. DB/Redis-backed) wired into mount_routers(); do not rely on this
+	default for production idempotency guarantees.
+	"""
 
 	def __init__(self) -> None:
 		self._rows: dict[tuple[str, str], dict[str, Any]] = {}

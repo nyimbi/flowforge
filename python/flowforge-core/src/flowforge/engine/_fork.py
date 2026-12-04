@@ -1,10 +1,7 @@
-"""parallel_fork / parallel_join engine helpers (E-74 scaffold).
+"""parallel_fork / parallel_join engine helpers (E-74).
 
-These functions are NOT YET WIRED through ``engine.fire()`` — they exist
-so callers and tests can build against a stable API while the wiring
-lands. See ``framework/docs/design/E-74-parallel-fork-engine-wiring.md``.
-
-Importing this module is safe; it has no side effects on the engine.
+These helpers are wired through ``engine.fire()`` for fork dispatch and
+join collapse. Keep API/behavior in sync with engine/fire.py.
 """
 
 from __future__ import annotations

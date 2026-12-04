@@ -426,7 +426,7 @@ def test_invariant_5_cross_runtime_parity() -> None:
 	assert fixture_path.exists(), f"missing fixture: {fixture_path}"
 	data = json.loads(fixture_path.read_text())
 	cases = data["cases"]
-	assert len(cases) == 250, f"fixture must hold exactly 250 cases, got {len(cases)}"
+	assert len(cases) == 263, f"fixture must hold exactly 263 cases, got {len(cases)}"
 
 	failures: list[str] = []
 	for case in cases:

@@ -4400,6 +4400,137 @@
 				"null_field": null
 			},
 			"expected": true
+		},
+		{
+			"expr": {
+				"between": [
+					5,
+					1,
+					10
+				]
+			},
+			"ctx": {},
+			"expected": true
+		},
+		{
+			"expr": {
+				"between": [
+					0,
+					1,
+					10
+				]
+			},
+			"ctx": {},
+			"expected": false
+		},
+		{
+			"expr": {
+				"starts_with": [
+					"hello",
+					"he"
+				]
+			},
+			"ctx": {},
+			"expected": true
+		},
+		{
+			"expr": {
+				"starts_with": [
+					"hello",
+					"lo"
+				]
+			},
+			"ctx": {},
+			"expected": false
+		},
+		{
+			"expr": {
+				"ends_with": [
+					"hello",
+					"lo"
+				]
+			},
+			"ctx": {},
+			"expected": true
+		},
+		{
+			"expr": {
+				"ends_with": [
+					"hello",
+					"he"
+				]
+			},
+			"ctx": {},
+			"expected": false
+		},
+		{
+			"expr": {
+				"is_empty": [
+					""
+				]
+			},
+			"ctx": {},
+			"expected": true
+		},
+		{
+			"expr": {
+				"is_empty": [
+					[]
+				]
+			},
+			"ctx": {},
+			"expected": true
+		},
+		{
+			"expr": {
+				"is_empty": [
+					[
+						1
+					]
+				]
+			},
+			"ctx": {},
+			"expected": false
+		},
+		{
+			"expr": {
+				"is_null": [
+					null
+				]
+			},
+			"ctx": {},
+			"expected": true
+		},
+		{
+			"expr": {
+				"is_null": [
+					0
+				]
+			},
+			"ctx": {},
+			"expected": false
+		},
+		{
+			"expr": {
+				"concat": [
+					"a",
+					"b",
+					"c"
+				]
+			},
+			"ctx": {},
+			"expected": "abc"
+		},
+		{
+			"expr": {
+				"concat": [
+					"a",
+					null,
+					"c"
+				]
+			},
+			"ctx": {},
+			"expected": "ac"
 		}
 	]
 }

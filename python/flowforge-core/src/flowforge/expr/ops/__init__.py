@@ -98,6 +98,10 @@ def _not_null(x: Any) -> bool:
 	return x is not None
 
 
+def _is_null(x: Any) -> bool:
+	return x is None
+
+
 def _length(x: Any) -> int:
 	if x is None:
 		return 0
@@ -117,6 +121,10 @@ def _coalesce(*xs: Any) -> Any:
 		if x is not None:
 			return x
 	return None
+
+
+def _concat(*xs: Any) -> str:
+	return "".join("" if x is None else str(x) for x in xs)
 
 
 def _is_empty(x: Any) -> bool:
@@ -167,10 +175,12 @@ def register_builtins(register: RegisterFn) -> None:
 	register("in", _in, arity=2)
 	register("contains", _contains, arity=2)
 	register("not_null", _not_null, arity=1)
+	register("is_null", _is_null, arity=1)
 	register("length", _length, arity=1)
 	register("lower", _lower, arity=1)
 	register("upper", _upper, arity=1)
 	register("coalesce", _coalesce, arity=(0, None))
+	register("concat", _concat, arity=(0, None))
 	register("is_empty", _is_empty, arity=1)
 	register("between", _between, arity=3)
 	register("starts_with", _starts_with, arity=2)
