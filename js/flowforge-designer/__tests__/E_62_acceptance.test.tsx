@@ -184,8 +184,8 @@ describe("test_JS_06_json_parse_safety", () => {
 		// Read the renderer source from disk and assert the safety
 		// pattern is present. We avoid pulling the renderer into
 		// designer's test graph (their bundles diverge).
-		const fs = await import("node:fs");
-		const path = await import("node:path");
+		const fs = await import("node:fs" as string) as any;
+		const path = await import("node:path" as string) as any;
 		const here = path.dirname(new URL(import.meta.url).pathname);
 		const src = fs.readFileSync(
 			path.resolve(here, "..", "..", "flowforge-renderer", "src", "fields", "JsonField.tsx"),

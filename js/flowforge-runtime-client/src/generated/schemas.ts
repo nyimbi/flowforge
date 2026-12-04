@@ -16,13 +16,13 @@ export const listDefsResponseSchema = z.object({
 }).strict();
 
 export const instanceViewSchema = z.object({
-  "context": z.record(z.unknown()),
-  "created_entities": z.array(z.tuple([z.string(), z.record(z.unknown())])),
+  "context": z.record(z.string(), z.unknown()),
+  "created_entities": z.array(z.tuple([z.string(), z.record(z.string(), z.unknown())])),
   "def_key": z.string(),
   "def_version": z.string(),
   "history": z.array(z.string()),
   "id": z.string(),
-  "saga": z.array(z.record(z.unknown())),
+  "saga": z.array(z.record(z.string(), z.unknown())),
   "state": z.string(),
 }).strict();
 

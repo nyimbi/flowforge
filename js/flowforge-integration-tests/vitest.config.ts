@@ -45,10 +45,6 @@ export default defineConfig({
 		setupFiles: ["./vitest.setup.ts"],
 		include: ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"],
 		testTimeout: 10_000,
-		// Treat the runtime-client spec in node environment (AbortSignal compat).
-		environmentMatchGlobs: [
-			["**/designer-runtime-integration.spec.ts", "node"],
-		],
 	},
 	resolve: {
 		alias: {

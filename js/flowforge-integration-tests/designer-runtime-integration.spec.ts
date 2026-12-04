@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Integration test #12: designer authoring → runtime-client round-trip.
  *

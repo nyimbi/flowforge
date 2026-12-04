@@ -64,6 +64,7 @@ def _openapi_components() -> dict[str, Any]:
 		app,
 		principal_extractor=StaticPrincipalExtractor(Principal(user_id="schema-gen")),
 		tenant_resolver=StaticTenantResolver("schema-gen"),
+		allow_inmemory_idempotency=True,
 	)
 	return app.openapi()["components"]["schemas"]
 
@@ -136,8 +137,8 @@ def _object_expr(schema: dict[str, Any]) -> str:
 	additional = schema.get("additionalProperties")
 	if not properties:
 		if isinstance(additional, dict):
-			return f"z.record({_zod_expr(additional)})"
-		return "z.record(z.unknown())"
+			return f"z.record(z.string(), {_zod_expr(additional)})"
+		return "z.record(z.string(), z.unknown())"
 
 	lines: list[str] = ["z.object({"]
 	for name in sorted(properties):
