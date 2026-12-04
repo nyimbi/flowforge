@@ -379,6 +379,164 @@
       "data_sensitivity": ["pii_contact", "special_category_data", "regulatory"]
     },
     {
+      "id": "consumer_data_disclosure",
+      "title": "Disclose consumer personal data categories",
+      "actor": {"role": "data_protection_officer"},
+      "situation": "a California consumer requests disclosure of personal information categories, sources, business purposes, and third parties receiving the data",
+      "motivation": "satisfy right-to-know obligations while protecting privileged legal work product and third-party confidential information",
+      "outcome": "disclosure response record exists, identity is verified, approved categories are delivered, and withheld material is documented within statutory deadline",
+      "success_criteria": [
+        "request acknowledged within 10 business days",
+        "identity and authorized-agent authority verified before disclosure",
+        "consumer disclosure delivered within 45 calendar days unless lawful extension is recorded",
+        "withheld privileged or third-party material logged with legal basis before closure"
+      ],
+      "data_capture": [
+        {"id": "request_ref", "kind": "text", "label": "Request reference", "required": true, "pii": false},
+        {"id": "consumer_name", "kind": "text", "label": "Consumer name", "required": true, "pii": true},
+        {"id": "agent_authorized", "kind": "boolean", "label": "Authorized agent verified", "required": true, "pii": false},
+        {"id": "categories_disclosed", "kind": "textarea", "label": "Categories disclosed", "required": true, "pii": false},
+        {"id": "withheld_basis", "kind": "textarea", "label": "Withheld material basis", "required": false, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "privileged_material", "condition": "response would disclose privileged legal advice or work product", "handle": "escalate"},
+        {"id": "agent_authority_missing", "condition": "authorized agent cannot prove authority", "handle": "reject"},
+        {"id": "third_party_confidentiality", "condition": "response contains third-party confidential information", "handle": "escalate"}
+      ],
+      "approvals": [
+        {"role": "data_protection_officer", "policy": "1_of_1"},
+        {"role": "general_counsel", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "subject_email"},
+        {"trigger": "approved", "channel": "email", "audience": "subject_email"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "data_protection_officer"},
+        {"trigger": "sla_breach", "channel": "pagerduty", "audience": "general_counsel"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 3888000},
+      "metrics": ["consumer_disclosure_completion_days", "identity_verification_pass_rate", "withheld_material_rate"],
+      "compliance": ["CCPA"],
+      "data_sensitivity": ["pii_contact", "special_category_data", "regulatory"]
+    },
+    {
+      "id": "data_deletion",
+      "title": "Evaluate consumer data deletion request",
+      "actor": {"role": "data_protection_officer"},
+      "situation": "a California consumer requests deletion of personal information that may overlap with legal holds, litigation records, statutory retention, or contract performance obligations",
+      "motivation": "honor deletion rights where permitted while preserving records that law, privilege, or active matters require the company to retain",
+      "outcome": "deletion decision record exists, eligible data is deleted, retained data is justified, and consumer notice is sent within statutory deadline",
+      "success_criteria": [
+        "request acknowledged within 10 business days",
+        "legal hold and statutory retention conflicts reviewed before deletion",
+        "eligible data deleted or deidentified within 45 calendar days unless extension is recorded",
+        "retained records documented with legal basis and next review date"
+      ],
+      "data_capture": [
+        {"id": "request_ref", "kind": "text", "label": "Request reference", "required": true, "pii": false},
+        {"id": "consumer_name", "kind": "text", "label": "Consumer name", "required": true, "pii": true},
+        {"id": "records_requested", "kind": "textarea", "label": "Records requested for deletion", "required": true, "pii": false},
+        {"id": "retention_hold", "kind": "boolean", "label": "Retention hold applies", "required": true, "pii": false},
+        {"id": "legal_basis", "kind": "textarea", "label": "Legal basis for retention", "required": false, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "legal_hold_active", "condition": "records are subject to active legal hold", "handle": "escalate"},
+        {"id": "contract_needed", "condition": "records are required to complete active contract performance", "handle": "escalate"},
+        {"id": "shared_record", "condition": "record contains multiple consumers or third-party rights", "handle": "branch", "branch_to": "retention_review"}
+      ],
+      "approvals": [
+        {"role": "data_protection_officer", "policy": "1_of_1"},
+        {"role": "general_counsel", "policy": "authority_tier", "tier": 2}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "subject_email"},
+        {"trigger": "approved", "channel": "email", "audience": "subject_email"},
+        {"trigger": "rejected", "channel": "email", "audience": "subject_email"},
+        {"trigger": "sla_breach", "channel": "pagerduty", "audience": "general_counsel"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 3888000},
+      "metrics": ["deletion_completion_days", "retention_exception_rate", "records_deleted_count"],
+      "compliance": ["CCPA"],
+      "data_sensitivity": ["pii_contact", "special_category_data", "regulatory"]
+    },
+    {
+      "id": "data_portability",
+      "title": "Provide portable consumer data",
+      "actor": {"role": "data_protection_officer"},
+      "situation": "a California consumer requests a portable copy of personal information collected by the company for contract, litigation, regulatory, or customer-service matters",
+      "motivation": "provide usable personal data in a secure format while excluding privileged, confidential, or legally restricted material",
+      "outcome": "portable export record exists, identity is verified, approved data is delivered securely, and excluded records are documented within statutory deadline",
+      "success_criteria": [
+        "request acknowledged within 10 business days",
+        "identity and scope verified before export preparation",
+        "portable export delivered within 45 calendar days unless lawful extension is recorded",
+        "excluded privileged or restricted fields logged with legal basis before closure"
+      ],
+      "data_capture": [
+        {"id": "request_ref", "kind": "text", "label": "Request reference", "required": true, "pii": false},
+        {"id": "consumer_name", "kind": "text", "label": "Consumer name", "required": true, "pii": true},
+        {"id": "export_scope", "kind": "textarea", "label": "Export scope", "required": true, "pii": false},
+        {"id": "identity_verified", "kind": "boolean", "label": "Identity verified", "required": true, "pii": false},
+        {"id": "excluded_fields", "kind": "textarea", "label": "Excluded fields", "required": false, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "privileged_export_material", "condition": "export includes attorney-client privileged material", "handle": "escalate"},
+        {"id": "format_unavailable", "condition": "requested export format cannot preserve security controls", "handle": "branch", "branch_to": "secure_format_review"},
+        {"id": "identity_unverified", "condition": "identity_verified = false", "handle": "reject"}
+      ],
+      "approvals": [
+        {"role": "data_protection_officer", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "subject_email"},
+        {"trigger": "approved", "channel": "email", "audience": "subject_email"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "data_protection_officer"},
+        {"trigger": "sla_breach", "channel": "pagerduty", "audience": "general_counsel"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 3888000},
+      "metrics": ["portable_export_completion_days", "excluded_field_rate", "secure_delivery_success_rate"],
+      "compliance": ["CCPA"],
+      "data_sensitivity": ["pii_contact", "special_category_data", "regulatory"]
+    },
+    {
+      "id": "opt_out_processing",
+      "title": "Process consumer opt-out request",
+      "actor": {"role": "data_protection_officer"},
+      "situation": "a California consumer opts out of sale, sharing, or optional processing of personal information related to legal, marketing, or customer-service records",
+      "motivation": "apply opt-out preferences promptly while preserving processing that remains necessary for legal obligations or active matters",
+      "outcome": "opt-out record exists, optional processing is stopped, required legal processing is documented, and consumer confirmation is sent within 15 business days",
+      "success_criteria": [
+        "opt-out request acknowledged within 5 business days",
+        "sale or sharing preference applied within 15 business days",
+        "service providers notified within 15 business days when downstream restriction applies",
+        "required legal processing documented with legal basis before closure"
+      ],
+      "data_capture": [
+        {"id": "request_ref", "kind": "text", "label": "Request reference", "required": true, "pii": false},
+        {"id": "consumer_name", "kind": "text", "label": "Consumer name", "required": true, "pii": true},
+        {"id": "opt_out_scope", "kind": "textarea", "label": "Opt-out scope", "required": true, "pii": false},
+        {"id": "downstream_notice_required", "kind": "boolean", "label": "Downstream notice required", "required": true, "pii": false},
+        {"id": "legal_processing_basis", "kind": "textarea", "label": "Legal processing basis", "required": false, "pii": false}
+      ],
+      "edge_cases": [
+        {"id": "active_legal_matter", "condition": "processing is required for active legal matter", "handle": "escalate"},
+        {"id": "service_provider_scope", "condition": "downstream service provider receives restricted data", "handle": "branch", "branch_to": "provider_notice"},
+        {"id": "conflicting_consent", "condition": "existing consent record conflicts with opt-out scope", "handle": "branch", "branch_to": "consent_reconciliation"}
+      ],
+      "approvals": [
+        {"role": "data_protection_officer", "policy": "1_of_1"}
+      ],
+      "notifications": [
+        {"trigger": "state_enter", "channel": "email", "audience": "subject_email"},
+        {"trigger": "approved", "channel": "email", "audience": "subject_email"},
+        {"trigger": "sla_warn", "channel": "in_app", "audience": "data_protection_officer"},
+        {"trigger": "sla_breach", "channel": "pagerduty", "audience": "general_counsel"}
+      ],
+      "sla": {"warn_pct": 75, "breach_seconds": 1296000},
+      "metrics": ["opt_out_completion_days", "downstream_notice_on_time_rate", "legal_processing_exception_rate"],
+      "compliance": ["CCPA"],
+      "data_sensitivity": ["pii_contact", "special_category_data", "regulatory"]
+    },
+    {
       "id": "manage_corporate_governance",
       "title": "Manage a board resolution or corporate governance action",
       "actor": {"role": "general_counsel"},
