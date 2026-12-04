@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class PermitDecision(Base):
-	__tablename__ = "permit_decision"
+	__tablename__ = "building_permit_permit_decision"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

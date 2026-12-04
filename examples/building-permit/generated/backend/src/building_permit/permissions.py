@@ -46,4 +46,4 @@ ROLE_PERMISSIONS: dict[str, tuple[str, ...]] = {
 def has(role: str, permission: str) -> bool:
 	"""Static lookup — host RBAC adapters override this."""
 
-	return permission in ROLE_PERMISSIONS.get(role, PERMISSIONS)
+	return permission in ROLE_PERMISSIONS.get(role, ())

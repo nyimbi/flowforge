@@ -37,16 +37,16 @@ documents the dependency but does not sequence the host table.
 
 | # | Table | Kind | JTBD | Title |
 |---|---|---|---|---|
-| 1 | `field_inspection` | entity | `field_inspection` | Conduct Field Inspection |
-| 2 | `field_inspection_idempotency_keys` | idempotency | `field_inspection` | Conduct Field Inspection |
-| 3 | `permit_decision` | entity | `permit_decision` | Approve or Deny Building Permit |
-| 4 | `permit_decision_idempotency_keys` | idempotency | `permit_decision` | Approve or Deny Building Permit |
-| 5 | `permit_intake` | entity | `permit_intake` | Submit a Building Permit Application |
-| 6 | `permit_intake_idempotency_keys` | idempotency | `permit_intake` | Submit a Building Permit Application |
-| 7 | `permit_issuance` | entity | `permit_issuance` | Issue the Building Permit Certificate |
-| 8 | `permit_issuance_idempotency_keys` | idempotency | `permit_issuance` | Issue the Building Permit Certificate |
-| 9 | `plan_review` | entity | `plan_review` | Review Building Plans for Code Compliance |
-| 10 | `plan_review_idempotency_keys` | idempotency | `plan_review` | Review Building Plans for Code Compliance |
+| 1 | `building_permit_field_inspection` | entity | `field_inspection` | Conduct Field Inspection |
+| 2 | `building_permit_field_inspection_idempotency_keys` | idempotency | `field_inspection` | Conduct Field Inspection |
+| 3 | `building_permit_permit_decision` | entity | `permit_decision` | Approve or Deny Building Permit |
+| 4 | `building_permit_permit_decision_idempotency_keys` | idempotency | `permit_decision` | Approve or Deny Building Permit |
+| 5 | `building_permit_permit_intake` | entity | `permit_intake` | Submit a Building Permit Application |
+| 6 | `building_permit_permit_intake_idempotency_keys` | idempotency | `permit_intake` | Submit a Building Permit Application |
+| 7 | `building_permit_permit_issuance` | entity | `permit_issuance` | Issue the Building Permit Certificate |
+| 8 | `building_permit_permit_issuance_idempotency_keys` | idempotency | `permit_issuance` | Issue the Building Permit Certificate |
+| 9 | `building_permit_plan_review` | entity | `plan_review` | Review Building Plans for Code Compliance |
+| 10 | `building_permit_plan_review_idempotency_keys` | idempotency | `plan_review` | Review Building Plans for Code Compliance |
 
 **Entity tables**: 5.
 **Idempotency tables**: included (item 6 enabled).
@@ -88,16 +88,16 @@ pg_dump \
 	--disable-triggers \
 	--format=plain \
 	--file=building_permit.data.sql \
-	--table=field_inspection \
-	--table=field_inspection_idempotency_keys \
-	--table=permit_decision \
-	--table=permit_decision_idempotency_keys \
-	--table=permit_intake \
-	--table=permit_intake_idempotency_keys \
-	--table=permit_issuance \
-	--table=permit_issuance_idempotency_keys \
-	--table=plan_review \
-	--table=plan_review_idempotency_keys \
+	--table=building_permit_field_inspection \
+	--table=building_permit_field_inspection_idempotency_keys \
+	--table=building_permit_permit_decision \
+	--table=building_permit_permit_decision_idempotency_keys \
+	--table=building_permit_permit_intake \
+	--table=building_permit_permit_intake_idempotency_keys \
+	--table=building_permit_permit_issuance \
+	--table=building_permit_permit_issuance_idempotency_keys \
+	--table=building_permit_plan_review \
+	--table=building_permit_plan_review_idempotency_keys \
 	"$DATABASE_URL"
 ```
 

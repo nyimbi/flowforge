@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class PlanReview(Base):
-	__tablename__ = "plan_review"
+	__tablename__ = "building_permit_plan_review"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

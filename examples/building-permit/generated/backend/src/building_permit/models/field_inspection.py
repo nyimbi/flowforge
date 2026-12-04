@@ -26,7 +26,7 @@ class Base(DeclarativeBase):
 
 
 class FieldInspection(Base):
-	__tablename__ = "field_inspection"
+	__tablename__ = "building_permit_field_inspection"
 
 	id: Mapped[str] = mapped_column(String(36), primary_key=True)
 	tenant_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)

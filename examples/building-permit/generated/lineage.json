@@ -32,7 +32,7 @@
               "location": "backend/src/building_permit/field_inspection/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "field_inspection"
+              "table": "building_permit_field_inspection"
             },
             {
               "location": "audit_sink",
@@ -100,7 +100,7 @@
               "location": "backend/src/building_permit/field_inspection/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "field_inspection"
+              "table": "building_permit_field_inspection"
             },
             {
               "location": "audit_sink",
@@ -168,7 +168,7 @@
               "location": "backend/src/building_permit/field_inspection/models.py",
               "sa_type": "String(64)",
               "stage": "orm_column",
-              "table": "field_inspection"
+              "table": "building_permit_field_inspection"
             },
             {
               "location": "audit_sink",
@@ -236,7 +236,7 @@
               "location": "backend/src/building_permit/field_inspection/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "field_inspection"
+              "table": "building_permit_field_inspection"
             },
             {
               "location": "audit_sink",
@@ -304,7 +304,7 @@
               "location": "backend/src/building_permit/field_inspection/models.py",
               "sa_type": "String(64)",
               "stage": "orm_column",
-              "table": "field_inspection"
+              "table": "building_permit_field_inspection"
             },
             {
               "location": "audit_sink",
@@ -382,7 +382,7 @@
               "location": "backend/src/building_permit/permit_decision/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "permit_decision"
+              "table": "building_permit_permit_decision"
             },
             {
               "location": "audit_sink",
@@ -443,7 +443,7 @@
               "location": "backend/src/building_permit/permit_decision/models.py",
               "sa_type": "String(64)",
               "stage": "orm_column",
-              "table": "permit_decision"
+              "table": "building_permit_permit_decision"
             },
             {
               "location": "audit_sink",
@@ -504,7 +504,7 @@
               "location": "backend/src/building_permit/permit_decision/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "permit_decision"
+              "table": "building_permit_permit_decision"
             },
             {
               "location": "audit_sink",
@@ -565,7 +565,7 @@
               "location": "backend/src/building_permit/permit_decision/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "permit_decision"
+              "table": "building_permit_permit_decision"
             },
             {
               "location": "audit_sink",
@@ -636,7 +636,7 @@
               "location": "backend/src/building_permit/permit_intake/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -690,7 +690,7 @@
               "location": "backend/src/building_permit/permit_intake/models.py",
               "sa_type": "Numeric(18, 2)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -797,7 +797,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(320)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -906,7 +906,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -1015,7 +1015,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(40)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -1071,7 +1071,7 @@
               "location": "backend/src/building_permit/permit_intake/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -1125,7 +1125,7 @@
               "location": "backend/src/building_permit/permit_intake/models.py",
               "sa_type": "String(64)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -1179,7 +1179,7 @@
               "location": "backend/src/building_permit/permit_intake/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -1286,7 +1286,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "permit_intake"
+              "table": "building_permit_permit_intake"
             },
             {
               "location": "audit_sink",
@@ -1405,7 +1405,7 @@
               "redaction": "stored_as_is",
               "sa_type": "String(128)",
               "stage": "orm_column",
-              "table": "permit_issuance"
+              "table": "building_permit_permit_issuance"
             },
             {
               "location": "audit_sink",
@@ -1461,7 +1461,7 @@
               "location": "backend/src/building_permit/permit_issuance/models.py",
               "sa_type": "Numeric(18, 2)",
               "stage": "orm_column",
-              "table": "permit_issuance"
+              "table": "building_permit_permit_issuance"
             },
             {
               "location": "audit_sink",
@@ -1515,7 +1515,7 @@
               "location": "backend/src/building_permit/permit_issuance/models.py",
               "sa_type": "Date()",
               "stage": "orm_column",
-              "table": "permit_issuance"
+              "table": "building_permit_permit_issuance"
             },
             {
               "location": "audit_sink",
@@ -1569,7 +1569,7 @@
               "location": "backend/src/building_permit/permit_issuance/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "permit_issuance"
+              "table": "building_permit_permit_issuance"
             },
             {
               "location": "audit_sink",
@@ -1623,7 +1623,7 @@
               "location": "backend/src/building_permit/permit_issuance/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "permit_issuance"
+              "table": "building_permit_permit_issuance"
             },
             {
               "location": "audit_sink",
@@ -1687,7 +1687,7 @@
               "location": "backend/src/building_permit/plan_review/models.py",
               "sa_type": "String(512)",
               "stage": "orm_column",
-              "table": "plan_review"
+              "table": "building_permit_plan_review"
             },
             {
               "location": "audit_sink",
@@ -1745,7 +1745,7 @@
               "location": "backend/src/building_permit/plan_review/models.py",
               "sa_type": "Text()",
               "stage": "orm_column",
-              "table": "plan_review"
+              "table": "building_permit_plan_review"
             },
             {
               "location": "audit_sink",
@@ -1803,7 +1803,7 @@
               "location": "backend/src/building_permit/plan_review/models.py",
               "sa_type": "String(64)",
               "stage": "orm_column",
-              "table": "plan_review"
+              "table": "building_permit_plan_review"
             },
             {
               "location": "audit_sink",
