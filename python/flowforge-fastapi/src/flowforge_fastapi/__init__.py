@@ -165,6 +165,24 @@ def mount_routers(
 		or os.environ.get("FLOWFORGE_MULTIWORKER") == "1"
 		or not allow_test_defaults
 	)
+	# Auto-wire durable SQLAlchemy store when DB config is available.
+	if (
+		require_durable
+		and not getattr(app_idempotency, "durable", False)
+		and idempotency_store is None
+		and not allow_inmemory_idempotency
+	):
+		db_url = os.environ.get("FLOWFORGE_DATABASE_URL")
+		if db_url:
+			try:
+				from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+				from flowforge_sqlalchemy.idempotency_store import SqlAlchemyIdempotencyStore
+				engine = create_async_engine(db_url)
+				sf = async_sessionmaker(engine, expire_on_commit=False)
+				app_idempotency = SqlAlchemyIdempotencyStore(sf)
+			except Exception as exc:
+				import logging
+				logging.getLogger(__name__).debug("durable idempotency auto-wire failed: %s", exc)
 	if require_durable and not getattr(app_idempotency, "durable", False) and not allow_inmemory_idempotency:
 		raise ConfigError(
 			"idempotency_store is process-local (durable=False); "
