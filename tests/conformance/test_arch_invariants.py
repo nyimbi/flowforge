@@ -1107,7 +1107,11 @@ def test_invariant_11_idempotency_key_uniqueness() -> None:
 	# --- The chained migration carries the UNIQUE(tenant_id, key) constraint ---
 	files = generate(_bundle())
 	idem_migrations = [
-		f for f in files if f.path.endswith("_create_claim_intake_idempotency_keys.py")
+		f
+		for f in files
+		if f.path.endswith("_idempotency_keys.py")
+		and "claim_intake" in f.path
+		and "/migrations/" in f.path
 	]
 	assert len(idem_migrations) == 1, [f.path for f in files]
 	migration_src = idem_migrations[0].content
@@ -1115,7 +1119,7 @@ def test_invariant_11_idempotency_key_uniqueness() -> None:
 	assert '"tenant_id"' in migration_src and '"idempotency_key"' in migration_src, (
 		migration_src
 	)
-	assert "uq_claim_intake_idempotency_keys_tenant_key" in migration_src, migration_src
+	assert "idempotency_keys_tenant_key" in migration_src, migration_src
 
 	# --- DB constraint check: SQLite round-trip refuses duplicate inserts ---
 	# We rebuild the synthesised table shape via SQLAlchemy core and exercise

@@ -459,6 +459,22 @@ ok "integration tests: ${INT_PASS:-0} cross-package tests/assertions passed"
 cd "$REPO_ROOT"
 fi
 
+# ---------- Step 20b: P0 audit gates (ratchets/conformance/signoff) --
+
+if should_run_phase phase3; then
+step "20b  P0 audit gates (ratchets + conformance + signoff)"
+cd "$REPO_ROOT"
+bash scripts/ci/ratchets/check.sh
+ok "ratchets: all passed"
+cd "$REPO_ROOT"
+uv run pytest tests/conformance -q
+ok "conformance: passed"
+cd "$REPO_ROOT"
+uv run python scripts/ci/check_signoff.py
+ok "signoff: passed"
+cd "$REPO_ROOT"
+fi
+
 # ---------- Step 21: Summary -----------------------------------------
 
 END_TS=$(date +%s)
