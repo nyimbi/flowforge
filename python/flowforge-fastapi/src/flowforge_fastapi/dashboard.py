@@ -933,18 +933,18 @@ def make_dashboard_router(
 
     if allow_unscoped:
 
-        async def _principal_dep() -> Principal:
+        async def _principal_dep() -> Principal:  # type: ignore[no-redef]
             return Principal(user_id="dashboard-unscoped", is_system=True)
 
-        async def _tenant_dep() -> str:
+        async def _tenant_dep() -> str:  # type: ignore[no-redef]
             return ""
 
     else:
 
-        async def _principal_dep(request: Request) -> Principal:
+        async def _principal_dep(request: Request) -> Principal:  # type: ignore[no-redef]
             return await principal_extractor(request)  # type: ignore[misc]
 
-        async def _tenant_dep(
+        async def _tenant_dep(  # type: ignore[no-redef]
             request: Request,
             principal: Principal = Depends(_principal_dep),
         ) -> str:
