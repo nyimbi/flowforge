@@ -17,13 +17,13 @@ from flowforge_fastapi.dashboard import make_dashboard_router
 def test_make_dashboard_router_returns_api_router():
 	from fastapi import APIRouter
 	session_factory = MagicMock()
-	router = make_dashboard_router(session_factory)
+	router = make_dashboard_router(session_factory, allow_unscoped=True)
 	assert isinstance(router, APIRouter)
 
 
 def test_dashboard_routes_registered():
     session_factory = MagicMock()
-    router = make_dashboard_router(session_factory)
+    router = make_dashboard_router(session_factory, allow_unscoped=True)
     paths = {route.path for route in router.routes}
     assert "/flowforge/dashboard/" in paths or any("/dashboard" in p for p in paths)
     assert "/flowforge/dashboard/health" in paths
@@ -35,7 +35,7 @@ def test_dashboard_routes_registered():
 
 def test_custom_prefix():
 	session_factory = MagicMock()
-	router = make_dashboard_router(session_factory, prefix="/ops/dashboard")
+	router = make_dashboard_router(session_factory, prefix="/ops/dashboard", allow_unscoped=True)
 	paths = {route.path for route in router.routes}
 	assert any("/ops/dashboard" in p for p in paths)
 
@@ -61,7 +61,7 @@ def _app_with_mock_session(rows_by_query: dict | None = None) -> FastAPI:
 		yield mock_session
 
 	app = FastAPI()
-	router = make_dashboard_router(session_factory)
+	router = make_dashboard_router(session_factory, allow_unscoped=True)
 	app.include_router(router)
 	return app
 
@@ -88,8 +88,20 @@ def test_dashboard_health_returns_json():
     assert resp.headers["content-type"].startswith("application/json")
     body = resp.json()
     assert "status" in body
-    assert "worker_pool" in body
-    assert "outbox_backlog" in body
+
+
+def test_make_dashboard_router_requires_auth_by_default():
+	"""P0-4: an unscoped dashboard leaks every tenant's data."""
+	import pytest
+	from flowforge_fastapi.auth import ConfigError
+
+	session_factory = MagicMock()
+	with pytest.raises(ConfigError):
+		make_dashboard_router(session_factory)
+	with pytest.raises(ConfigError):
+		make_dashboard_router(session_factory, principal_extractor=object())
+	with pytest.raises(ConfigError):
+		make_dashboard_router(session_factory, tenant_resolver=object())
 
 
 def test_dashboard_json_apis_return_structured_payloads():

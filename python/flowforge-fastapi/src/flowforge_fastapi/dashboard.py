@@ -38,9 +38,13 @@ from html import escape
 from typing import Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, JSONResponse, Response
+
+from flowforge.ports.types import Principal
+
+from .auth import ConfigError, PrincipalExtractor, TenantResolver
 
 _log = logging.getLogger(__name__)
 
@@ -891,6 +895,9 @@ def make_dashboard_router(
     prefix: str = "/flowforge/dashboard",
     page_size: int = 50,
     worker_pool: Any | None = None,
+    principal_extractor: PrincipalExtractor | None = None,
+    tenant_resolver: TenantResolver | None = None,
+    allow_unscoped: bool = False,
 ) -> APIRouter:
     """Create a FastAPI router serving the ops dashboard.
 
@@ -900,9 +907,54 @@ def make_dashboard_router(
         prefix: URL prefix for all dashboard routes.
         page_size: Max rows per page on list views.
         worker_pool: Optional outbox worker/pool object exposing ``health()``.
+        principal_extractor: Authenticated-identity extractor. Required unless
+            ``allow_unscoped=True``.
+        tenant_resolver: Resolves the effective tenant from the authenticated
+            request. Required unless ``allow_unscoped=True``.
+        allow_unscoped: Explicit opt-in for a single-tenant/demo deployment.
+            Every query is then unscoped — do not use with multiple tenants.
+
+    Tenant scoping
+    -------------
+    Every SQL predicate is filtered by the tenant resolved from the
+    authenticated request. The dashboard is a cross-tenant console otherwise:
+    an unscoped router lists every tenant's instances, audit rows, task notes,
+    and outbox depth. ``allow_unscoped`` exists only for tests and
+    single-tenant internal tools.
     """
 
+    if not allow_unscoped and (principal_extractor is None or tenant_resolver is None):
+        raise ConfigError(
+            "make_dashboard_router requires principal_extractor and tenant_resolver; "
+            "pass allow_unscoped=True only for a single-tenant/demo deployment"
+        )
+
     router = APIRouter(prefix=prefix, tags=["flowforge-dashboard"])
+
+    if allow_unscoped:
+
+        async def _principal_dep() -> Principal:
+            return Principal(user_id="dashboard-unscoped", is_system=True)
+
+        async def _tenant_dep() -> str:
+            return ""
+
+    else:
+
+        async def _principal_dep(request: Request) -> Principal:
+            return await principal_extractor(request)  # type: ignore[misc]
+
+        async def _tenant_dep(
+            request: Request,
+            principal: Principal = Depends(_principal_dep),
+        ) -> str:
+            tenant_id = await tenant_resolver(request, principal)  # type: ignore[misc]
+            if not tenant_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="dashboard requires a resolved tenant",
+                )
+            return tenant_id
 
     async def _query(sql: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
         """Execute a raw SQL query and return row dictionaries."""
@@ -957,85 +1009,91 @@ def make_dashboard_router(
 
     async def _audit_rows(
         *,
+        tenant_id: str,
         limit: int,
         offset: int = 0,
         kind: str = "",
         subject_id: str = "",
     ) -> list[dict[str, Any]]:
+        # Only compile-time constant fragments are concatenated below; every
+        # value is a bound parameter. No f-string SQL (no_string_interp_sql).
         where_parts: list[str] = []
         params: dict[str, Any] = {"limit": limit, "offset": offset}
+        if tenant_id:
+            where_parts.append("tenant_id = :tenant_id")
+            params["tenant_id"] = tenant_id
         if kind:
             where_parts.append("kind = :kind")
             params["kind"] = kind
         if subject_id:
             where_parts.append("subject_id = :subject_id")
             params["subject_id"] = subject_id
-        where = ("WHERE " + " AND ".join(where_parts)) if where_parts else ""
+        where = (" WHERE " + " AND ".join(where_parts)) if where_parts else ""
 
-        legacy_subject_where = ""
-        legacy_params = dict(params)
+        legacy_parts: list[str] = []
+        if tenant_id:
+            legacy_parts.append("tenant_id = :tenant_id")
         if kind:
-            legacy_subject_where = "WHERE kind = :kind"
+            legacy_parts.append("kind = :kind")
         if subject_id:
-            legacy_subject_where = (
-                (legacy_subject_where + " AND ") if legacy_subject_where else "WHERE "
-            ) + "subject_id = :subject_id"
+            legacy_parts.append("subject_id = :subject_id")
+        legacy_where = (" WHERE " + " AND ".join(legacy_parts)) if legacy_parts else ""
 
-        workflow_where_parts: list[str] = []
-        workflow_params = dict(params)
+        workflow_parts: list[str] = []
+        if tenant_id:
+            workflow_parts.append("tenant_id = :tenant_id")
         if kind:
-            workflow_where_parts.append("event = :kind")
+            workflow_parts.append("event = :kind")
         if subject_id:
-            workflow_where_parts.append("instance_id = :subject_id")
-        workflow_where = (
-            "WHERE " + " AND ".join(workflow_where_parts) if workflow_where_parts else ""
-        )
+            workflow_parts.append("instance_id = :subject_id")
+        workflow_where = (" WHERE " + " AND ".join(workflow_parts)) if workflow_parts else ""
 
         return await _query_first(
             [
-                f"""
-                SELECT kind, subject_kind, subject_id, actor_user_id, occurred_at
-                FROM audit_events
-                {where}
-                ORDER BY occurred_at DESC
-                LIMIT :limit OFFSET :offset
-                """,
-                f"""
-                SELECT kind, '' AS subject_kind, subject_id, actor_id AS actor_user_id,
-                       created_at AS occurred_at
-                FROM audit_events
-                {legacy_subject_where}
-                ORDER BY created_at DESC
-                LIMIT :limit OFFSET :offset
-                """,
-                f"""
-                SELECT kind, subject_kind, subject_id, actor_user_id, occurred_at
-                FROM ff_audit_events
-                {where}
-                ORDER BY occurred_at DESC
-                LIMIT :limit OFFSET :offset
-                """,
-                f"""
-                SELECT event AS kind, 'workflow' AS subject_kind,
-                       instance_id AS subject_id, actor_user_id, occurred_at
-                FROM workflow_events
-                {workflow_where}
-                ORDER BY occurred_at DESC
-                LIMIT :limit OFFSET :offset
-                """,
+                (
+                    "SELECT kind, subject_kind, subject_id, actor_user_id, occurred_at "
+                    "FROM audit_events" + where +
+                    " ORDER BY occurred_at DESC LIMIT :limit OFFSET :offset"
+                ),
+                (
+                    "SELECT kind, '' AS subject_kind, subject_id, "
+                    "actor_id AS actor_user_id, created_at AS occurred_at "
+                    "FROM audit_events" + legacy_where +
+                    " ORDER BY created_at DESC LIMIT :limit OFFSET :offset"
+                ),
+                (
+                    "SELECT kind, subject_kind, subject_id, actor_user_id, occurred_at "
+                    "FROM ff_audit_events" + where +
+                    " ORDER BY occurred_at DESC LIMIT :limit OFFSET :offset"
+                ),
+                (
+                    "SELECT event AS kind, 'workflow' AS subject_kind, "
+                    "instance_id AS subject_id, actor_user_id, occurred_at "
+                    "FROM workflow_events" + workflow_where +
+                    " ORDER BY occurred_at DESC LIMIT :limit OFFSET :offset"
+                ),
             ],
-            legacy_params if legacy_subject_where else params if not workflow_where else workflow_params,
+            params,
         )
 
-    async def _audit_count(*, kind: str = "") -> int:
-        params = {"kind": kind} if kind else {}
-        where = "WHERE kind = :kind" if kind else ""
-        workflow_where = "WHERE event = :kind" if kind else ""
+    async def _audit_count(*, tenant_id: str, kind: str = "") -> int:
+        params: dict[str, Any] = {"kind": kind} if kind else {}
+        where_parts: list[str] = []
+        workflow_parts: list[str] = []
+        if tenant_id:
+            params["tenant_id"] = tenant_id
+            where_parts.append("tenant_id = :tenant_id")
+            workflow_parts.append("tenant_id = :tenant_id")
+        if kind:
+            where_parts.append("kind = :kind")
+            workflow_parts.append("event = :kind")
+        where = (" WHERE " + " AND ".join(where_parts)) if where_parts else ""
+        workflow_where = (" WHERE " + " AND ".join(workflow_parts)) if workflow_parts else ""
         value = await _scalar_first(
             [
-                f"SELECT COUNT(*) FROM audit_events {where}",
-                f"SELECT COUNT(*) FROM ff_audit_events {where}",
-                f"SELECT COUNT(*) FROM workflow_events {workflow_where}",
+                "SELECT COUNT(*) FROM audit_events" + where,
+                "SELECT COUNT(*) FROM ff_audit_events" + where,
+                "SELECT COUNT(*) FROM workflow_events" + workflow_where,
             ],
             params,
             default=0,
@@ -1079,50 +1137,75 @@ def make_dashboard_router(
                 "last_error": str(exc),
             }
 
-    async def _overview_stats() -> dict[str, int]:
+    async def _overview_stats(*, tenant_id: str) -> dict[str, int]:
         today_start = datetime.now(timezone.utc).replace(
             hour=0, minute=0, second=0, microsecond=0
         ).isoformat()
-        total_instances = int(await _scalar("SELECT COUNT(*) FROM workflow_instances") or 0)
+        params: dict[str, Any] = {"tenant_id": tenant_id} if tenant_id else {}
+
+        def _and(clause: str) -> str:
+            """Prefix *clause* with a tenant predicate when scoped."""
+            if tenant_id:
+                return " WHERE tenant_id = :tenant_id AND " + clause
+            return " WHERE " + clause
+
+        total_instances = int(
+            await _scalar(
+                "SELECT COUNT(*) FROM workflow_instances"
+                + (" WHERE tenant_id = :tenant_id" if tenant_id else ""),
+                params,
+            )
+            or 0
+        )
         active_instances = int(
             await _scalar(
-                """
-                SELECT COUNT(*)
-                FROM workflow_instances
-                WHERE state NOT LIKE 'terminal%'
-                  AND lower(state) NOT IN ('complete', 'completed', 'done', 'success', 'error', 'failed')
-                """
+                "SELECT COUNT(*) FROM workflow_instances"
+                + _and(
+                    "state NOT LIKE 'terminal%' "
+                    "AND lower(state) NOT IN "
+                    "('complete', 'completed', 'done', 'success', 'error', 'failed')"
+                ),
+                params,
             )
             or 0
         )
         error_instances = int(
             await _scalar(
-                """
-                SELECT COUNT(*)
-                FROM workflow_instances
-                WHERE lower(state) LIKE '%error%' OR lower(state) LIKE '%fail%'
-                """
+                "SELECT COUNT(*) FROM workflow_instances"
+                + _and("(lower(state) LIKE '%error%' OR lower(state) LIKE '%fail%')"),
+                params,
             )
             or 0
         )
         pending_tasks = int(
-            await _scalar("SELECT COUNT(*) FROM workflow_tasks WHERE status = 'pending'") or 0
+            await _scalar(
+                "SELECT COUNT(*) FROM workflow_tasks" + _and("status = 'pending'"),
+                params,
+            )
+            or 0
         )
         audit_today = int(
             await _scalar_first(
                 [
-                    "SELECT COUNT(*) FROM audit_events WHERE occurred_at >= :today_start",
-                    "SELECT COUNT(*) FROM audit_events WHERE created_at >= :today_start",
-                    "SELECT COUNT(*) FROM ff_audit_events WHERE occurred_at >= :today_start",
-                    "SELECT COUNT(*) FROM workflow_events WHERE occurred_at >= :today_start",
+                    "SELECT COUNT(*) FROM " + table + _and(column + " >= :today_start")
+                    for table, column in (
+                        ("audit_events", "occurred_at"),
+                        ("audit_events", "created_at"),
+                        ("ff_audit_events", "occurred_at"),
+                        ("workflow_events", "occurred_at"),
+                    )
                 ],
-                {"today_start": today_start},
+                {**params, "today_start": today_start},
                 default=0,
             )
             or 0
         )
         outbox_backlog = int(
-            await _scalar("SELECT COUNT(*) FROM outbox WHERE status = 'pending'") or 0
+            await _scalar(
+                "SELECT COUNT(*) FROM outbox" + _and("status = 'pending'"),
+                params,
+            )
+            or 0
         )
         return {
             "total_instances": total_instances,
@@ -1136,18 +1219,22 @@ def make_dashboard_router(
     def _json(data: Any) -> JSONResponse:
         return JSONResponse(jsonable_encoder(data))
 
-    async def _health_payload() -> dict[str, Any]:
-        stats = await _overview_stats()
+    async def _health_payload(*, tenant_id: str) -> dict[str, Any]:
+        stats = await _overview_stats(tenant_id=tenant_id)
+        params: dict[str, Any] = {"tenant_id": tenant_id} if tenant_id else {}
+        tenant_and = " WHERE tenant_id = :tenant_id AND " if tenant_id else " WHERE "
+        tenant_where = " WHERE tenant_id = :tenant_id" if tenant_id else ""
         outbox_rows = await _query(
-            """
-            SELECT status, COUNT(*) AS count
-            FROM outbox
-            GROUP BY status
-            ORDER BY status
-            """
+            "SELECT status, COUNT(*) AS count FROM outbox"
+            + tenant_where
+            + " GROUP BY status ORDER BY status",
+            params,
         )
         last_drain_time = await _scalar(
-            "SELECT MAX(created_at) FROM outbox WHERE status != 'pending'",
+            "SELECT MAX(created_at) FROM outbox"
+            + tenant_and
+            + "status != 'pending'",
+            params,
             default=None,
         )
         worker_health = await _worker_pool_health()
@@ -1171,31 +1258,31 @@ def make_dashboard_router(
 
     async def _instance_page(
         *,
+        tenant_id: str,
         state: str,
         page: int,
         limit: int,
     ) -> dict[str, Any]:
         page, limit, offset = _normalize_page(page, limit, page_size)
-        where = "WHERE state = :state" if state else ""
+        parts: list[str] = []
         params: dict[str, Any] = {"limit": limit, "offset": offset}
-        count_params: dict[str, Any] = {}
+        if tenant_id:
+            parts.append("tenant_id = :tenant_id")
+            params["tenant_id"] = tenant_id
         if state:
+            parts.append("state = :state")
             params["state"] = state
-            count_params["state"] = state
+        where = (" WHERE " + " AND ".join(parts)) if parts else ""
         rows = await _query(
-            f"""
-            SELECT id, def_key AS workflow_def, state, tenant_id, created_at, updated_at
-            FROM workflow_instances
-            {where}
-            ORDER BY created_at DESC
-            LIMIT :limit OFFSET :offset
-            """,
+            "SELECT id, def_key AS workflow_def, state, tenant_id, created_at, updated_at "
+            "FROM workflow_instances" + where +
+            " ORDER BY created_at DESC LIMIT :limit OFFSET :offset",
             params,
         )
         total = int(
             await _scalar(
-                f"SELECT COUNT(*) FROM workflow_instances {where}",
-                count_params,
+                "SELECT COUNT(*) FROM workflow_instances" + where,
+                {k: v for k, v in params.items() if k not in ("limit", "offset")},
             )
             or 0
         )
@@ -1215,14 +1302,14 @@ def make_dashboard_router(
     # ------------------------------------------------------------------
 
     @router.get("/api/overview", response_class=JSONResponse)
-    async def overview_api() -> JSONResponse:
-        stats = await _overview_stats()
+    async def overview_api(tenant_id: str = Depends(_tenant_dep)) -> JSONResponse:
+        stats = await _overview_stats(tenant_id=tenant_id)
         health_label, health_tone = _health_tone(
             pending_tasks=stats["pending_tasks"],
             outbox_backlog=stats["outbox_backlog"],
             error_instances=stats["error_instances"],
         )
-        recent_events = await _audit_rows(limit=10)
+        recent_events = await _audit_rows(tenant_id=tenant_id, limit=10)
         return _json(
             {
                 "stats": stats,
@@ -1235,23 +1322,33 @@ def make_dashboard_router(
         )
 
     @router.get("/api/health", response_class=JSONResponse)
-    async def health_api() -> JSONResponse:
-        return _json(await _health_payload())
+    async def health_api(tenant_id: str = Depends(_tenant_dep)) -> JSONResponse:
+        return _json(await _health_payload(tenant_id=tenant_id))
 
     @router.get("/api/instances", response_class=JSONResponse)
     async def instances_api(
         state: str = "",
         page: int = 1,
         limit: int = 0,
+        tenant_id: str = Depends(_tenant_dep),
     ) -> JSONResponse:
-        return _json(await _instance_page(state=state, page=page, limit=limit))
+        return _json(
+            await _instance_page(
+                tenant_id=tenant_id, state=state, page=page, limit=limit
+            )
+        )
 
     @router.get("/api/instances/{instance_id}", response_class=JSONResponse)
-    async def instance_detail_api(instance_id: str) -> JSONResponse:
-        rows = await _query(
-            "SELECT * FROM workflow_instances WHERE id = :id",
-            {"id": instance_id},
-        )
+    async def instance_detail_api(
+        instance_id: str,
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> JSONResponse:
+        detail_sql = "SELECT * FROM workflow_instances WHERE id = :id"
+        detail_params: dict[str, Any] = {"id": instance_id}
+        if tenant_id:
+            detail_sql += " AND tenant_id = :tenant_id"
+            detail_params["tenant_id"] = tenant_id
+        rows = await _query(detail_sql, detail_params)
         if not rows:
             return JSONResponse(
                 {"error": "instance not found", "instance_id": instance_id},
@@ -1268,21 +1365,27 @@ def make_dashboard_router(
             {
                 "instance": inst,
                 "context": ctx_raw,
-                "audit_events": await _audit_rows(limit=50, subject_id=instance_id),
+                "audit_events": await _audit_rows(
+                    tenant_id=tenant_id, limit=50, subject_id=instance_id
+                ),
             }
         )
 
     @router.get("/api/tasks", response_class=JSONResponse)
-    async def tasks_api(status: str = "pending") -> JSONResponse:
+    async def tasks_api(
+        status: str = "pending",
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> JSONResponse:
+        parts = ["status = :status"]
+        params: dict[str, Any] = {"status": status, "limit": page_size}
+        if tenant_id:
+            parts.insert(0, "tenant_id = :tenant_id")
+            params["tenant_id"] = tenant_id
         rows = await _query(
-            """
-            SELECT id, tenant_id, kind, ref, note, status, created_at, resolved_at
-            FROM workflow_tasks
-            WHERE status = :status
-            ORDER BY created_at ASC
-            LIMIT :limit
-            """,
-            {"status": status, "limit": page_size},
+            "SELECT id, tenant_id, kind, ref, note, status, created_at, resolved_at "
+            "FROM workflow_tasks WHERE " + " AND ".join(parts) +
+            " ORDER BY created_at ASC LIMIT :limit",
+            params,
         )
         return _json({"items": rows, "filters": {"status": status}})
 
@@ -1291,10 +1394,13 @@ def make_dashboard_router(
         kind: str = "",
         page: int = 1,
         limit: int = 0,
+        tenant_id: str = Depends(_tenant_dep),
     ) -> JSONResponse:
         page, limit, offset = _normalize_page(page, limit, page_size)
-        rows = await _audit_rows(limit=limit, offset=offset, kind=kind)
-        total = await _audit_count(kind=kind)
+        rows = await _audit_rows(
+            tenant_id=tenant_id, limit=limit, offset=offset, kind=kind
+        )
+        total = await _audit_count(tenant_id=tenant_id, kind=kind)
         return _json(
             {
                 "items": rows,
@@ -1313,11 +1419,14 @@ def make_dashboard_router(
     # ------------------------------------------------------------------
 
     @router.get("/health", response_model=None)
-    async def health(request: Request) -> Response:
+    async def health(
+        request: Request,
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> Response:
         """Return JSON by default, or HTML when requested by a browser."""
 
-        payload = await _health_payload()
-        stats = await _overview_stats()
+        payload = await _health_payload(tenant_id=tenant_id)
+        stats = await _overview_stats(tenant_id=tenant_id)
         outbox_rows = [
             {"status": status, "count": count}
             for status, count in payload["outbox_by_status"].items()
@@ -1374,14 +1483,17 @@ def make_dashboard_router(
     # ------------------------------------------------------------------
 
     @router.get("/", response_class=HTMLResponse)
-    async def overview(request: Request) -> HTMLResponse:
-        stats = await _overview_stats()
+    async def overview(
+        request: Request,
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> HTMLResponse:
+        stats = await _overview_stats(tenant_id=tenant_id)
         health_label, health_tone = _health_tone(
             pending_tasks=stats["pending_tasks"],
             outbox_backlog=stats["outbox_backlog"],
             error_instances=stats["error_instances"],
         )
-        recent_events = await _audit_rows(limit=10)
+        recent_events = await _audit_rows(tenant_id=tenant_id, limit=10)
         timeline = "".join(
             f"""<li class="timeline-item">
   <span class="timeline-dot"></span>
@@ -1441,8 +1553,9 @@ def make_dashboard_router(
         state: str = "",
         page: int = 1,
         limit: int = 0,
+        tenant_id: str = Depends(_tenant_dep),
     ) -> HTMLResponse:
-        page_data = await _instance_page(state=state, page=page, limit=limit)
+        page_data = await _instance_page(tenant_id=tenant_id, state=state, page=page, limit=limit)
         rows = page_data["items"]
         pagination = page_data["pagination"]
         page = int(pagination["page"])
@@ -1497,11 +1610,16 @@ def make_dashboard_router(
     # ------------------------------------------------------------------
 
     @router.get("/instances/{instance_id}", response_class=HTMLResponse)
-    async def instance_detail(instance_id: str) -> HTMLResponse:
-        rows = await _query(
-            "SELECT * FROM workflow_instances WHERE id = :id",
-            {"id": instance_id},
-        )
+    async def instance_detail(
+        instance_id: str,
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> HTMLResponse:
+        detail_sql = "SELECT * FROM workflow_instances WHERE id = :id"
+        detail_params: dict[str, Any] = {"id": instance_id}
+        if tenant_id:
+            detail_sql += " AND tenant_id = :tenant_id"
+            detail_params["tenant_id"] = tenant_id
+        rows = await _query(detail_sql, detail_params)
         if not rows:
             content = '<div class="empty">Instance not found</div>'
             return HTMLResponse(
@@ -1517,7 +1635,7 @@ def make_dashboard_router(
             except Exception:
                 ctx_raw = {"raw": ctx_raw}
 
-        events = await _audit_rows(limit=50, subject_id=instance_id)
+        events = await _audit_rows(tenant_id=tenant_id, limit=50, subject_id=instance_id)
         event_rows = [
             [
                 _h(row.get("kind", "")),
@@ -1558,16 +1676,21 @@ def make_dashboard_router(
     # ------------------------------------------------------------------
 
     @router.get("/tasks", response_class=HTMLResponse)
-    async def tasks(request: Request, status: str = "pending") -> HTMLResponse:
+    async def tasks(
+        request: Request,
+        status: str = "pending",
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> HTMLResponse:
+        parts = ["status = :status"]
+        params: dict[str, Any] = {"status": status, "limit": page_size}
+        if tenant_id:
+            parts.insert(0, "tenant_id = :tenant_id")
+            params["tenant_id"] = tenant_id
         rows = await _query(
-            """
-            SELECT id, tenant_id, kind, ref, note, status, created_at, resolved_at
-            FROM workflow_tasks
-            WHERE status = :status
-            ORDER BY created_at ASC
-            LIMIT :limit
-            """,
-            {"status": status, "limit": page_size},
+            "SELECT id, tenant_id, kind, ref, note, status, created_at, resolved_at "
+            "FROM workflow_tasks WHERE " + " AND ".join(parts) +
+            " ORDER BY created_at ASC LIMIT :limit",
+            params,
         )
         table_rows = [
             [
@@ -1601,10 +1724,11 @@ def make_dashboard_router(
         kind: str = "",
         page: int = 1,
         limit: int = 0,
+        tenant_id: str = Depends(_tenant_dep),
     ) -> HTMLResponse:
         page, limit, offset = _normalize_page(page, limit, page_size)
-        rows = await _audit_rows(limit=limit, offset=offset, kind=kind)
-        total = await _audit_count(kind=kind)
+        rows = await _audit_rows(tenant_id=tenant_id, limit=limit, offset=offset, kind=kind)
+        total = await _audit_count(tenant_id=tenant_id, kind=kind)
         kind_rows = await _query_first(
             [
                 "SELECT DISTINCT kind FROM audit_events ORDER BY kind",
