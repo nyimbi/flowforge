@@ -1,4 +1,5 @@
 import type {
+	SimulationBlocked,
 	SimulationResult,
 	SimulationStep,
 	WorkflowDef,
@@ -30,29 +31,36 @@ export const simulate = (
 
 	let current = wf.initial_state;
 	if (!current) {
-		return { trace: [], terminated: false, final_state: null };
+		return { trace: [], terminated: false, final_state: null, blocked: { at: 0, event: input.events[0] ?? "", state: "", reason: "no_transition", availableEvents: [] } };
 	}
 
 	for (let i = 0; i < input.events.length; i++) {
-		if (trace.length >= max) break;
+		if (trace.length >= max) {
+			return { trace, terminated: terminalSet.has(current), final_state: current, blocked: { at: i, event: input.events[i] ?? "", state: current, reason: "max_steps", availableEvents: wf.transitions.filter((t) => t.from === current).map((t) => t.event) } };
+		}
 		const event = input.events[i];
-		const next = wf.transitions.find(
-			(t) => t.from === current && t.event === event,
-		);
+		const available = wf.transitions.filter((t) => t.from === current);
+		const next = available.find((t) => t.event === event);
 		if (!next) {
-			// Event does not match any transition out of the current state — stop.
-			break;
+			const reason: SimulationBlocked["reason"] = terminalSet.has(current) ? "terminal" : available.length === 0 ? "no_transition" : "no_matching_event";
+			return { trace, terminated: terminalSet.has(current), final_state: current, blocked: { at: i, event, state: current, reason, availableEvents: available.map((t) => t.event) } };
 		}
 		trace.push({ from: current, to: next.to, event, at: i });
 		current = next.to;
 		if (terminalSet.has(current)) {
-			return { trace, terminated: true, final_state: current };
+			return { trace, terminated: true, final_state: current, blocked: { at: i + 1, event: input.events[i + 1] ?? "", state: current, reason: "terminal", availableEvents: [] } };
 		}
 	}
 
+	const available = wf.transitions.filter((t) => t.from === current);
 	return {
 		trace,
 		terminated: terminalSet.has(current),
 		final_state: current,
+		blocked: terminalSet.has(current)
+			? { at: input.events.length, event: "", state: current, reason: "terminal", availableEvents: [] }
+			: input.events.length === 0
+				? { at: 0, event: "", state: current, reason: "no_transition", availableEvents: available.map((t) => t.event) }
+				: undefined,
 	};
 };

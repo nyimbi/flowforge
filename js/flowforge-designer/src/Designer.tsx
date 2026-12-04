@@ -303,7 +303,7 @@ const NodePalette = ({ items, onAddNode }: NodePaletteProps): JSX.Element => (
 				className="ff-designer__node-palette-item"
 				data-testid={`palette-node-${item.type}`}
 				aria-label={item.label}
-				title={item.label}
+				title={item.description ? `${item.label}: ${item.description}` : item.label}
 				onClick={() => onAddNode(item.type)}
 				onDragStart={(event) => {
 					event.dataTransfer.effectAllowed = "copy";
@@ -338,65 +338,29 @@ const NodePalette = ({ items, onAddNode }: NodePaletteProps): JSX.Element => (
 
 interface EmptyCanvasStateProps {
 	onAddState: () => void;
+	onLoadTemplate: () => void;
 }
 
-const EmptyCanvasState = ({ onAddState }: EmptyCanvasStateProps): JSX.Element => (
+const EmptyCanvasState = ({ onAddState, onLoadTemplate }: EmptyCanvasStateProps): JSX.Element => (
 	<div
 		data-testid="canvas-empty-state"
 		className="ff-designer__canvas-empty"
-		style={{
-			position: "absolute",
-			inset: 0,
-			display: "grid",
-			placeItems: "center",
-			pointerEvents: "none",
-		}}
+		style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", pointerEvents: "none" }}
 	>
-		<div
-			style={{
-				display: "grid",
-				justifyItems: "center",
-				gap: 10,
-				color: "var(--ff-designer-muted, #475569)",
-				pointerEvents: "auto",
-			}}
-		>
-			<svg
-				viewBox="0 0 56 56"
-				width="56"
-				height="56"
-				aria-hidden="true"
-				style={{ color: "var(--ff-designer-accent, #2563eb)" }}
-			>
+		<div style={{ display: "grid", justifyItems: "center", gap: 10, color: "var(--ff-designer-muted, #475569)", pointerEvents: "auto", maxWidth: 380, textAlign: "center" }}>
+			<svg viewBox="0 0 56 56" width="56" height="56" aria-hidden="true" style={{ color: "var(--ff-designer-accent, #2563eb)" }}>
 				<circle cx="14" cy="16" r="6" fill="none" stroke="currentColor" strokeWidth="3" />
 				<circle cx="42" cy="16" r="6" fill="none" stroke="currentColor" strokeWidth="3" />
 				<circle cx="28" cy="40" r="6" fill="none" stroke="currentColor" strokeWidth="3" />
-				<path
-					d="M20 16h16M18 21l7 13M38 21l-7 13"
-					fill="none"
-					stroke="currentColor"
-					strokeLinecap="round"
-					strokeWidth="3"
-				/>
+				<path d="M20 16h16M18 21l7 13M38 21l-7 13" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="3" />
 			</svg>
-			<strong style={{ color: "var(--ff-designer-fg, #172033)" }}>Add your first state</strong>
-			<button
-				type="button"
-				data-testid="canvas-empty-add-state"
-				onClick={onAddState}
-				style={{
-					border: 0,
-					borderRadius: 8,
-					background: "var(--ff-designer-accent, #2563eb)",
-					color: "#ffffff",
-					cursor: "pointer",
-					font: "inherit",
-					fontWeight: 600,
-					padding: "8px 12px",
-				}}
-			>
-				+ Add State
-			</button>
+			<p style={{ margin: 0, fontWeight: 600 }}>Add your first state</p>
+			<p style={{ margin: 0, fontSize: 12 }}>Drag a node from the palette, add a state, or load a starter workflow template.</p>
+			<div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+				<button type="button" data-testid="canvas-empty-add-state" onClick={onAddState} style={{ border: "1px solid var(--ff-designer-accent, #2563eb)", borderRadius: 8, background: "var(--ff-designer-accent, #2563eb)", color: "white", cursor: "pointer", font: "inherit", padding: "8px 12px" }}>Add state</button>
+				<button type="button" data-testid="canvas-empty-load-template" onClick={onLoadTemplate} style={{ border: "1px solid var(--ff-designer-border, #d1d5db)", borderRadius: 8, background: "#fff", color: "#172033", cursor: "pointer", font: "inherit", padding: "8px 12px" }}>Load starter template</button>
+			</div>
+			<p style={{ margin: 0, fontSize: 11, color: "#64748b" }}>Tip: Cmd/Ctrl+K commands · Drag to connect · Del removes selection</p>
 		</div>
 	</div>
 );
@@ -412,6 +376,7 @@ interface EditableCanvasProps {
 	onAddNode: (type: NodePaletteType, position?: CanvasPosition) => void;
 	onSelectedNodeIdsChange: (ids: string[]) => void;
 	onSelectedTransitionIdsChange: (ids: string[]) => void;
+	validationIssues: ValidationIssue[];
 }
 
 const EditableCanvas = ({
@@ -425,6 +390,7 @@ const EditableCanvas = ({
 	onAddNode,
 	onSelectedNodeIdsChange,
 	onSelectedTransitionIdsChange,
+	validationIssues,
 }: EditableCanvasProps): JSX.Element => {
 	const wrapperRef = useRef<HTMLDivElement | null>(null);
 	const [reactFlowInstance, setReactFlowInstance] =
@@ -442,12 +408,33 @@ const EditableCanvas = ({
 		[selectedTransitionIds],
 	);
 
+	const issuesByNode = useMemo(() => {
+		const map = new Map<string, ValidationIssue[]>();
+		for (const issue of validationIssues) {
+			const nodeId = issueTargetNodeId(issue, workflow);
+			if (!nodeId) continue;
+			const arr = map.get(nodeId) ?? [];
+			arr.push(issue);
+			map.set(nodeId, arr);
+		}
+		return map;
+	}, [validationIssues, workflow]);
+
 	const nodes = useMemo(
 		() =>
-			workflow.states.map((state, index) =>
-				toNode(state, index, nodeMeta[state.id]?.position, selectedNodeSet.has(state.id)),
-			),
-		[nodeMeta, selectedNodeSet, workflow.states],
+			workflow.states.map((state, index) => {
+				const base = toNode(state, index, nodeMeta[state.id]?.position, selectedNodeSet.has(state.id));
+				const issues = issuesByNode.get(state.id) ?? [];
+				const err = issues.filter((i) => i.severity === "error").length;
+				const warn = issues.filter((i) => i.severity === "warning").length;
+				if (issues.length === 0) return base;
+				return {
+					...base,
+					data: { ...base.data, label: `${base.data.label} ${err > 0 ? `⛔${err}` : ""}${warn > 0 ? ` ⚠${warn}` : ""}`.trim() },
+					style: { ...base.style, borderColor: err > 0 ? "#dc2626" : "#d97706", boxShadow: "0 0 0 3px rgba(220,38,38,0.12)" },
+				};
+			}),
+		[issuesByNode, nodeMeta, selectedNodeSet, workflow.states],
 	);
 	const edges = useMemo(
 		() =>
@@ -631,6 +618,27 @@ const EditableCanvas = ({
 		});
 	}, [focusNodeId, onFocusHandled, reactFlowInstance, withReactFlow, workflow.states]);
 
+	const loadStarterTemplate = useCallback((): void => {
+		store.getState().setWorkflow({
+			id: workflow.id || "new_workflow",
+			name: workflow.name || "New workflow",
+			version: typeof workflow.version === "number" ? workflow.version : 1,
+			initial_state: "intake",
+			states: [
+				{ id: "intake", name: "Intake", kind: "manual_review" },
+				{ id: "review", name: "Review", kind: "manual_review" },
+				{ id: "approved", name: "Approved", kind: "terminal_success" },
+				{ id: "rejected", name: "Rejected", kind: "terminal_fail" },
+			],
+			transitions: [
+				{ id: "t_submit", from: "intake", to: "review", event: "submit" },
+				{ id: "t_approve", from: "review", to: "approved", event: "approve" },
+				{ id: "t_reject", from: "review", to: "rejected", event: "reject" },
+			],
+			terminal_states: ["approved", "rejected"],
+		});
+	}, [store, workflow.id, workflow.name, workflow.version]);
+
 	const emptyState = (
 		<EmptyCanvasState
 			onAddState={() =>
@@ -639,6 +647,7 @@ const EditableCanvas = ({
 					reactFlowInstance?.screenToFlowPosition({ x: 180, y: 160 }),
 				)
 			}
+			onLoadTemplate={loadStarterTemplate}
 		/>
 	);
 
@@ -690,15 +699,22 @@ const EditableCanvas = ({
 				) : (
 					<div style={{ padding: 16 }}>
 						<ul>
-							{workflow.states.map((state) => (
+							{workflow.states.map((state) => {
+								const issues = issuesByNode.get(state.id) ?? [];
+								const err = issues.filter((i) => i.severity === "error").length;
+								const warn = issues.filter((i) => i.severity === "warning").length;
+								return (
 								<li
 									key={state.id}
 									data-testid={`canvas-state-${state.id}`}
 									onClick={() => syncSelection([state.id], [])}
 								>
 									{state.name} ({state.kind})
+									{err > 0 ? <span data-testid={`canvas-state-${state.id}-errors`} style={{ color: "#dc2626", marginLeft: 6 }}>⛔{err}</span> : null}
+									{warn > 0 ? <span data-testid={`canvas-state-${state.id}-warnings`} style={{ color: "#d97706", marginLeft: 6 }}>⚠{warn}</span> : null}
 								</li>
-							))}
+								);
+							})}
 						</ul>
 						<ul>
 							{workflow.transitions.map((transition) => (
@@ -814,10 +830,13 @@ export const Designer = ({
 	const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
 	const [selectedTransitionIds, setSelectedTransitionIds] = useState<string[]>([]);
 	const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
+	const [commandOpen, setCommandOpen] = useState(false);
+	const [commandQuery, setCommandQuery] = useState("");
 	const selectedNodeIdsRef = useRef<string[]>(selectedNodeIds);
 	const selectedTransitionIdsRef = useRef<string[]>(selectedTransitionIds);
 	const currentWorkflowRef = useRef<WorkflowDef | null>(null);
 	const tabRef = useRef<DesignerTab>(tab);
+	const commandOpenRef = useRef(false);
 
 	useEffect(() => {
 		store.getState().setNodePalette(storeNodePalette(nodePalette), {
@@ -852,6 +871,16 @@ export const Designer = ({
 
 	const currentWorkflow = store((s) => s.workflow);
 	const rootClassName = ["ff-designer", className].filter(Boolean).join(" ");
+	const validationIssues = useMemo(() => validateWorkflow(currentWorkflow), [currentWorkflow]);
+	const errorCount = validationIssues.filter((i) => i.severity === "error").length;
+	const warningCount = validationIssues.filter((i) => i.severity === "warning").length;
+	const selectionLabel = selectedNodeIds.length === 1
+		? `State: ${selectedNodeIds[0]}`
+		: selectedTransitionIds.length === 1
+			? `Transition: ${selectedTransitionIds[0]}`
+			: selectedNodeIds.length + selectedTransitionIds.length > 1
+				? `${selectedNodeIds.length + selectedTransitionIds.length} selected`
+				: "No selection";
 
 	useEffect(() => {
 		selectedNodeIdsRef.current = selectedNodeIds;
@@ -868,6 +897,10 @@ export const Designer = ({
 	useEffect(() => {
 		tabRef.current = tab;
 	}, [tab]);
+
+	useEffect(() => {
+		commandOpenRef.current = commandOpen;
+	}, [commandOpen]);
 
 	const addNode = useCallback(
 		(type: NodePaletteType, position: CanvasPosition = { x: 80, y: 80 }): void => {
@@ -939,6 +972,11 @@ export const Designer = ({
 				redo();
 				return;
 			}
+			if (commandKey && key === "k") {
+				event.preventDefault();
+				setCommandOpen((v) => !v);
+				return;
+			}
 			if (commandKey && key === "a" && tabRef.current === "canvas") {
 				const workflowForSelection = currentWorkflowRef.current;
 				if (!workflowForSelection) return;
@@ -952,6 +990,7 @@ export const Designer = ({
 			}
 			if (event.key === "Escape") {
 				event.preventDefault();
+				if (commandOpenRef.current) { setCommandOpen(false); setCommandQuery(""); return; }
 				clearSelection();
 			}
 		};
@@ -965,6 +1004,23 @@ export const Designer = ({
 		store,
 		undo,
 	]);
+
+	const commands = useMemo(() => {
+		const q = commandQuery.trim().toLowerCase();
+		const items: Array<{ id: string; label: string; run: () => void }> = [
+			{ id: "tab-canvas", label: "Go to canvas", run: () => setTab("canvas") },
+			{ id: "tab-form", label: "Go to form builder", run: () => setTab("form") },
+			{ id: "tab-validation", label: "Go to validation", run: () => setTab("validation") },
+			{ id: "tab-simulation", label: "Go to simulation", run: () => setTab("simulation") },
+			{ id: "tab-diff", label: "Go to diff", run: () => setTab("diff") },
+			{ id: "add-state", label: "Add state node", run: () => addNode((activeNodePalette[0]?.type ?? "state") as NodePaletteType) },
+			{ id: "undo", label: "Undo (Cmd/Ctrl+Z)", run: () => undo() },
+			{ id: "redo", label: "Redo (Cmd/Ctrl+Shift+Z)", run: () => redo() },
+			...currentWorkflow.states.map((st) => ({ id: `state-${st.id}`, label: `Select state: ${st.name || st.id}`, run: () => { setSelectedNodeIds([st.id]); setSelectedTransitionIds([]); store.getState().select({ kind: "state", id: st.id }); setTab("canvas"); setFocusNodeId(st.id); } })),
+			...currentWorkflow.transitions.map((tr) => ({ id: `tr-${tr.id}`, label: `Select transition: ${tr.id} (${tr.event || "event"})`, run: () => { setSelectedTransitionIds([tr.id]); setSelectedNodeIds([]); store.getState().select({ kind: "transition", id: tr.id }); setTab("canvas"); } })),
+		];
+		return q ? items.filter((i) => i.label.toLowerCase().includes(q)) : items;
+	}, [commandQuery, activeNodePalette, addNode, currentWorkflow.states, currentWorkflow.transitions, redo, store, undo]);
 
 	return (
 		<div
@@ -986,30 +1042,30 @@ export const Designer = ({
 								aria-pressed={tab === t}
 								onClick={() => setTab(t)}
 							>
-								{t}
+								{t}{t === "validation" && (errorCount > 0 || warningCount > 0) ? ` (${errorCount}/${warningCount})` : ""}
 							</button>
 						),
 					)}
 				</nav>
-				<button
-					type="button"
-					className="ff-designer__undo"
-					data-testid="undo"
-					onClick={undo}
-					disabled={pastSize === 0}
-				>
+				<button type="button" className="ff-designer__undo" data-testid="undo" onClick={undo} disabled={pastSize === 0} title="Undo (Cmd/Ctrl+Z)">
 					Undo ({pastSize})
 				</button>
-				<button
-					type="button"
-					className="ff-designer__redo"
-					data-testid="redo"
-					onClick={redo}
-					disabled={futureSize === 0}
-				>
+				<button type="button" className="ff-designer__redo" data-testid="redo" onClick={redo} disabled={futureSize === 0} title="Redo (Cmd/Ctrl+Shift+Z)">
 					Redo ({futureSize})
 				</button>
+				<button type="button" data-testid="command-palette-open" onClick={() => setCommandOpen(true)} title="Command palette (Cmd/Ctrl+K)" style={{ marginLeft: "auto" }}>
+					⌘K
+				</button>
 			</header>
+			<div data-testid="designer-statusbar" aria-label="Designer status" style={{ display: "flex", gap: 12, flexWrap: "wrap", padding: "6px 10px", fontSize: 12, borderBottom: "1px solid var(--ff-designer-border, #e5e7eb)", background: "var(--ff-designer-status-bg, #f8fafc)" }}>
+				<span data-testid="status-selection"><strong>Selection:</strong> {selectionLabel}</span>
+				<span data-testid="status-validation" style={{ color: errorCount > 0 ? "#b91c1c" : warningCount > 0 ? "#92400e" : "#166534" }}>
+					<strong>Validation:</strong> {errorCount} errors, {warningCount} warnings
+				</span>
+				<span data-testid="status-states"><strong>States:</strong> {currentWorkflow.states.length}</span>
+				<span data-testid="status-transitions"><strong>Transitions:</strong> {currentWorkflow.transitions.length}</span>
+				<button type="button" data-testid="status-goto-validation" onClick={() => setTab("validation")} style={{ marginLeft: "auto", fontSize: 12 }}>Open validation</button>
+			</div>
 
 			<main data-testid="designer-main" className="ff-designer__main">
 				{tab === "canvas" ? (
@@ -1025,6 +1081,7 @@ export const Designer = ({
 							onAddNode={addNode}
 							onSelectedNodeIdsChange={setSelectedNodeIds}
 							onSelectedTransitionIdsChange={setSelectedTransitionIds}
+							validationIssues={validationIssues}
 						/>
 						<PropertyPanel store={store} />
 					</>
@@ -1049,6 +1106,24 @@ export const Designer = ({
 					)
 				) : null}
 			</main>
+
+			{commandOpen ? (
+				<div data-testid="command-palette" role="dialog" aria-label="Command palette" style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.35)", display: "grid", placeItems: "start center", paddingTop: 80, zIndex: 50 }} onClick={() => { setCommandOpen(false); setCommandQuery(""); }}>
+					<div style={{ width: "min(640px, 92vw)", background: "#fff", borderRadius: 10, padding: 12, boxShadow: "0 20px 40px rgba(0,0,0,.2)" }} onClick={(e) => e.stopPropagation()}>
+						<input data-testid="command-palette-input" autoFocus value={commandQuery} onChange={(e) => setCommandQuery(e.target.value)} placeholder="Type a command or state name..." style={{ width: "100%", padding: 10, marginBottom: 8 }} />
+						<ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: 320, overflow: "auto" }}>
+							{commands.slice(0, 30).map((cmd) => (
+								<li key={cmd.id}>
+									<button type="button" data-testid={`command-${cmd.id}`} style={{ width: "100%", textAlign: "left", padding: "8px 10px", background: "transparent", border: "none", cursor: "pointer" }} onClick={() => { cmd.run(); setCommandOpen(false); setCommandQuery(""); }}>
+										{cmd.label}
+									</button>
+								</li>
+							))}
+							{commands.length === 0 ? <li style={{ padding: 10, color: "#64748b" }}>No matches</li> : null}
+						</ul>
+					</div>
+				</div>
+			) : null}
 		</div>
 	);
 };

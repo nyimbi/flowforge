@@ -157,10 +157,19 @@ export interface SimulationStep {
 	at: number;
 }
 
+export interface SimulationBlocked {
+	at: number;
+	event: string;
+	state: string;
+	reason: "no_transition" | "no_matching_event" | "max_steps" | "terminal";
+	availableEvents: string[];
+}
+
 export interface SimulationResult {
 	trace: SimulationStep[];
 	terminated: boolean;
 	final_state: string | null;
+	blocked?: SimulationBlocked;
 }
 
 // ---------------------------------------------------------------------------
