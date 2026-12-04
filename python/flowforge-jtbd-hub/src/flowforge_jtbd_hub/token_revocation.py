@@ -59,8 +59,9 @@ class RevocationList:
 
 	def __init__(self, *, allow_inmemory: bool = False) -> None:
 		import os
+		require_durable = os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1" or os.environ.get("FLOWFORGE_MULTIWORKER") == "1"
 		if (
-			os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1"
+			require_durable
 			and not getattr(self, "durable", False)
 			and not allow_inmemory
 		):

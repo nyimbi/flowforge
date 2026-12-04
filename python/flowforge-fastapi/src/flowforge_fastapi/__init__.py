@@ -159,9 +159,10 @@ def mount_routers(
 		idempotency_store if idempotency_store is not None else IdempotencyStore()
 	)
 	# P1-6/P2-12: fail closed in production/multi-worker when idempotency is
-	# process-local. Set FLOWFORGE_REQUIRE_DURABLE_STORES=1 to enforce.
+	# process-local. Set FLOWFORGE_REQUIRE_DURABLE_STORES=1 (or FLOWFORGE_MULTIWORKER=1).
+	require_durable = os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1" or os.environ.get("FLOWFORGE_MULTIWORKER") == "1"
 	if (
-		os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1"
+		require_durable
 		and not getattr(app_idempotency, "durable", False)
 		and not allow_inmemory_idempotency
 	):
