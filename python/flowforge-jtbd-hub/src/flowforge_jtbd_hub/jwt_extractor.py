@@ -99,7 +99,27 @@ class JwtPrincipalExtractor:
 		revocation: Any | None = None,
 	) -> None:
 		self._signing = signing
-		self._revocation: Any = revocation if revocation is not None else RevocationList()
+		if revocation is not None:
+			self._revocation: Any = revocation
+		else:
+			self._revocation = self._default_revocation()
+
+	@staticmethod
+	def _default_revocation() -> Any:
+		import os
+		require_durable = os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1" or os.environ.get("FLOWFORGE_MULTIWORKER") == "1"
+		db_url = os.environ.get("FLOWFORGE_DATABASE_URL")
+		if require_durable and db_url:
+			try:
+				from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+				from flowforge_sqlalchemy.revocation_store import SqlAlchemyRevocationList
+				engine = create_async_engine(db_url)
+				sf = async_sessionmaker(engine, expire_on_commit=False)
+				return SqlAlchemyRevocationList(sf)
+			except Exception:
+				# Fall through to guarded in-memory constructor (will fail closed).
+				pass
+		return RevocationList()
 
 	# ------------------------------------------------------------------
 	# PrincipalExtractor protocol — async callable

@@ -178,12 +178,12 @@ def test_real_path_balances_braces_and_parens() -> None:
 
 
 def test_fixture_v2_has_expected_shape() -> None:
-	"""The cross-runtime parity fixture v2 lands with 250 cases including 50 conditional."""
+	"""The cross-runtime parity fixture v2 lands with 263 cases (250 + P1-7 parity cases)."""
 
 	assert FIXTURE_V2.exists(), f"missing fixture v2 at {FIXTURE_V2}"
 	data = json.loads(FIXTURE_V2.read_text())
 	cases = data["cases"]
-	assert len(cases) == 250, f"expected 250 cases, got {len(cases)}"
+	assert len(cases) == 263, f"expected 263 cases, got {len(cases)}"
 
 	tags = [c["tag"] for c in cases]
 	conditional = [c for c in cases if c["tag"] == "conditional"]
