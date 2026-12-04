@@ -455,3 +455,31 @@ class WorkflowTask(Base):
 	__table_args__ = (
 		Index("ix_workflow_tasks_status_created", "status", "created_at"),
 	)
+
+
+class WorkflowIdempotencyKey(Base):
+	"""Durable idempotency key record for multi-worker runtime routers.
+
+	P1-6/P2-12: replaces process-local in-memory replay state.
+	"""
+
+	__tablename__ = "workflow_idempotency_keys"
+
+	id: Mapped[str] = mapped_column(UuidStr(), primary_key=True)
+	tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+	idempotency_key: Mapped[str] = mapped_column(String(255), nullable=False)
+	request_fingerprint: Mapped[str] = mapped_column(String(128), nullable=False)
+	response_status: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+	response_body: Mapped[dict[str, Any] | None] = mapped_column(JsonB(), nullable=True)
+	in_flight: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+	created_at: Mapped[datetime] = mapped_column(
+		DateTime(timezone=True), nullable=False, default=_utcnow
+	)
+	updated_at: Mapped[datetime] = mapped_column(
+		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+	)
+
+	__table_args__ = (
+		UniqueConstraint("tenant_id", "idempotency_key", name="uq_workflow_idempotency_tenant_key"),
+		Index("ix_workflow_idempotency_tenant_created", "tenant_id", "created_at"),
+	)

@@ -192,7 +192,9 @@ class IdempotencyStore:
 	semantics only within a single worker process and loses state on restart.
 	Multi-worker deployments MUST supply a durable shared IdempotencyStore
 	(e.g. DB/Redis-backed) wired into mount_routers(); do not rely on this
-	default for production idempotency guarantees.
+	default for production idempotency guarantees. A durable SQLAlchemy
+	implementation is available as
+	``flowforge_sqlalchemy.idempotency_store.SqlAlchemyIdempotencyStore``.
 	"""
 
 	durable: bool = False
