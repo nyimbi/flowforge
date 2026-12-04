@@ -145,6 +145,8 @@ class Instance:
 	saga: list[dict[str, Any]] = field(default_factory=list)
 	history: list[str] = field(default_factory=list)
 	tokens: TokenSet = field(default_factory=TokenSet)
+	# Monotonic transition counter (P2-10). Never decremented by compaction.
+	seq: int = 0
 
 
 @dataclass
@@ -588,6 +590,7 @@ async def _fire_locked(
 			outboxes.extend(o)
 
 		instance.history.append(f"token:{token_id}:({chosen_t.id}:{event})->{chosen_t.to_state}")
+		instance.seq += 1
 
 		# -----------------------------------------------------------------------
 		# E-81: join barrier collapse.
@@ -625,6 +628,7 @@ async def _fire_locked(
 					instance.history.append(
 						f"join_collapsed:({_join_transition.id})->{_join_transition.to_state}"
 					)
+					instance.seq += 1
 					# Apply effects declared on the join→post-join transition
 					# (code-review finding C3: effects were silently skipped).
 					for _jfx in _join_transition.effects:
@@ -787,6 +791,7 @@ async def _fire_locked(
 	prev_state = instance.state
 	instance.state = chosen.to_state
 	instance.history.append(f"{prev_state}-({chosen.id}:{event})->{chosen.to_state}")
+	instance.seq += 1
 
 	# E-79: parallel_fork dispatch (layered feature flag).
 	# Both the global env-var AND the per-workflow manifest declaration must be

@@ -120,7 +120,11 @@ class SqlAlchemySnapshotStore:
 		effective_tenant = self._write_tenant(instance.id, tenant_id=tenant_id)
 		now = datetime.now(timezone.utc)
 		body = _body_from_instance(instance)
-		seq = len(instance.history)
+		seq = int(getattr(instance, "seq", 0))
+		# Backward compat: instances built without explicit seq (pre-P2-10) used
+		# len(history) as the optimistic-lock version.
+		if seq == 0:
+			seq = len(instance.history)
 
 		async with self._sf() as session:
 			session.add(
@@ -167,7 +171,11 @@ class SqlAlchemySnapshotStore:
 		assert instance.id, "instance.id must be non-empty"
 		effective_tenant = self._write_tenant(instance.id, tenant_id=tenant_id)
 		body = _body_from_instance(instance)
-		seq = len(instance.history)
+		seq = int(getattr(instance, "seq", 0))
+		# Backward compat: instances built without explicit seq (pre-P2-10) used
+		# len(history) as the optimistic-lock version.
+		if seq == 0:
+			seq = len(instance.history)
 		async with self._sf() as session:
 			await self._assert_instance_owned(session, instance.id)
 			existing = await session.scalar(
@@ -213,7 +221,11 @@ class SqlAlchemySnapshotStore:
 		assert instance.id, "instance.id must be non-empty"
 		assert expected_seq >= 0, "expected_seq must be non-negative"
 		body = _body_from_instance(instance)
-		new_seq = len(instance.history)
+		new_seq = int(getattr(instance, "seq", 0))
+		# Backward compat: instances built without explicit seq (pre-P2-10) used
+		# len(history) as the optimistic-lock version.
+		if new_seq == 0:
+			new_seq = len(instance.history)
 
 		async with self._sf() as session:
 			await self._assert_instance_owned(session, instance.id)
@@ -409,7 +421,11 @@ class SqlAlchemySnapshotStore:
 		expected_seq: int,
 	) -> None:
 		body = _body_from_instance(instance)
-		new_seq = len(instance.history)
+		new_seq = int(getattr(instance, "seq", 0))
+		# Backward compat: instances built without explicit seq (pre-P2-10) used
+		# len(history) as the optimistic-lock version.
+		if new_seq == 0:
+			new_seq = len(instance.history)
 		result = await session.execute(
 			update(WorkflowInstanceSnapshot)
 			.where(
@@ -508,6 +524,8 @@ def _body_from_instance(instance: Instance) -> dict[str, Any]:
 		"created_entities": [list(t) for t in instance.created_entities],
 		"saga": list(instance.saga),
 		"history": list(instance.history),
+		# P2-10: monotonic sequence counter (not reduced by compaction).
+		"seq": int(getattr(instance, "seq", len(instance.history))),
 		# E-74p1: persist live parallel-region tokens so forked instances
 		# survive a snapshot round-trip (fix for code-review finding C1).
 		"tokens": [
@@ -554,6 +572,15 @@ def _instance_from_body(row: WorkflowInstanceSnapshot, body: dict[str, Any]) -> 
 				state=str(tok["state"]),
 				context=dict(tok.get("context") or {}),
 			))
+	history = list(body.get("history") or [])
+	seq_raw = body.get("seq", row.seq)
+	try:
+		seq = int(seq_raw)
+	except (TypeError, ValueError):
+		seq = len(history)
+	# P2-10: seq must never go below history length for backward compat.
+	if seq < len(history):
+		seq = len(history)
 	return Instance(
 		id=str(body.get("id") or row.instance_id),
 		def_key=str(body.get("def_key") or row.def_key),
@@ -562,6 +589,7 @@ def _instance_from_body(row: WorkflowInstanceSnapshot, body: dict[str, Any]) -> 
 		context=dict(body.get("context") or {}),
 		created_entities=created_entities,
 		saga=list(body.get("saga") or []),
-		history=list(body.get("history") or []),
+		history=history,
 		tokens=ts,
+		seq=seq,
 	)
