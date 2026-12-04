@@ -75,6 +75,9 @@ async def evaluate_gate(
 			raise PermissionDeniedError(
 				f"permission gate {perm!r} requires an authenticated principal"
 			)
+		# System principals are trusted internal actors (CLI/sim/migrations).
+		if getattr(principal, "is_system", False):
+			return
 		if config.rbac is None:
 			raise PermissionDeniedError(
 				f"permission gate {perm!r} cannot be evaluated: no rbac port configured"
