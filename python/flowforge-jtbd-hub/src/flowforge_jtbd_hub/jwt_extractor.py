@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import inspect
 import json
 import logging
 import time
@@ -95,10 +96,10 @@ class JwtPrincipalExtractor:
 		self,
 		signing: Any,
 		*,
-		revocation: RevocationList | None = None,
+		revocation: Any | None = None,
 	) -> None:
 		self._signing = signing
-		self._revocation: RevocationList = revocation if revocation is not None else RevocationList()
+		self._revocation: Any = revocation if revocation is not None else RevocationList()
 
 	# ------------------------------------------------------------------
 	# PrincipalExtractor protocol — async callable
@@ -232,8 +233,11 @@ class JwtPrincipalExtractor:
 		if not jti:
 			return None
 
-		# Revocation check.
-		if self._revocation.is_revoked(user_id, jti):
+		# Revocation check (supports sync or async backends; P2-12 durable stores).
+		_revoked = self._revocation.is_revoked(user_id, jti)
+		if inspect.isawaitable(_revoked):
+			_revoked = await _revoked
+		if _revoked:
 			return None
 
 		# Map role strings — unknown roles silently dropped (forward-compat).
@@ -251,7 +255,7 @@ class JwtPrincipalExtractor:
 def make_jwt_extractor(
 	signing: Any,
 	*,
-	revocation: RevocationList | None = None,
+	revocation: Any | None = None,
 ) -> JwtPrincipalExtractor:
 	"""Convenience factory for :class:`JwtPrincipalExtractor`.
 

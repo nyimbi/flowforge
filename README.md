@@ -17,7 +17,7 @@ It gives host applications:
   notifications, RLS, entity registry, metrics, tasks, grants, tracing).
 - Adapter packages for FastAPI, SQLAlchemy/Postgres, tenancy, audit, outbox,
   RBAC, documents, signing, notifications, metrics, OTel, and related
-  infrastructure, with the v0.6.0 hardening sprint replacing the remaining
+  infrastructure, with the hardening sprint replacing the remaining
   stubs with working implementations.
 - A TypeScript frontend surface: form renderer, runtime client, visual workflow
   designer with draggable node palette and keyboard shortcuts, JTBD editor,
@@ -68,7 +68,7 @@ post-sprint hardening state.
 
 | Version | Date | Highlights |
 |---|---|---|
-| **v0.6.0** | 2026-07-08 | Security hardening (S-01/S-02/S-03), world-class UI/UX, all adapter stubs implemented, 331/331 audit tests |
+| **0.5.x (unreleased hardening)** | 2026-07-08 | Security hardening (S-01/S-02/S-03), world-class UI/UX, adapter stubs implemented, audit tests |
 | **v0.5.0** | 2026-06-07 | FaultInjector (7 modes), WorkflowDiffer, `tutorial --domain`, 30 domain bundles |
 | v0.4.0 | 2026-06-06 | AI draft/quality/compliance CLI, JobMap component, pre-commit hook + GH Action |
 | v0.3.0 | 2026-06-04 | `forks_enabled` default-on, `jtbd lint/lock/fork` CLI, E1 linter core |
@@ -747,7 +747,7 @@ Manual release certification uses:
 
 ## Security
 
-v0.6.0 closes the current S-class hardening items:
+The current hardening work closes the S-class items:
 
 - **S-01 dashboard XSS**: FastAPI dashboard HTML routes render database and
   query values through the `_h()` helper, which wraps `html.escape(...,

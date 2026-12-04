@@ -85,9 +85,9 @@ def install_rich_echo(typer_module: Any) -> None:
 		color: bool | None = None,
 		**_: Any,
 	) -> None:
-		_ = color
-		text = "" if message is None else str(message)
-		end = "\n" if nl else ""
+		_color = color
+		text: str = "" if message is None else str(message)
+		end: str = "\n" if nl else ""
 		if state.quiet and not err:
 			return
 		if file not in (None, sys.stdout, sys.stderr):

@@ -270,8 +270,7 @@ async def test_designer_catalog_deduplicates_definition_versions(
 	get_registry().register(claim_workflow_def.model_copy(update={"version": "2.0.0"}))
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))
@@ -325,8 +324,7 @@ async def test_principal_extractor_is_pluggable(
 
 	extractor: PrincipalExtractor = HeaderExtractor()
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=extractor,
 		tenant_resolver=StaticTenantResolver("t-1"),
@@ -361,11 +359,12 @@ async def test_mount_routers_requires_explicit_auth_and_tenant(
 	get_registry().register(claim_workflow_def)
 
 	with pytest.raises(ConfigError, match="principal_extractor is required"):
-		mount_routers(FastAPI(), prefix=PREFIX)
+		mount_routers(FastAPI(), allow_inmemory_idempotency=True, prefix=PREFIX)
 
 	with pytest.raises(ConfigError, match="tenant_resolver is required"):
 		mount_routers(
 			FastAPI(),
+			allow_inmemory_idempotency=True,
 			prefix=PREFIX,
 			principal_extractor=StaticPrincipalExtractor(
 				Principal(user_id="alice", roles=("staff",))
@@ -432,8 +431,7 @@ async def test_runtime_uses_resolved_tenant_not_request_body(
 			return tenant
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=HeaderExtractor(),
 		tenant_resolver=HeaderTenantResolver(),
@@ -510,8 +508,7 @@ async def test_runtime_rejects_empty_resolved_tenant(
 			return ""
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))
@@ -546,8 +543,7 @@ async def test_fire_returns_409_when_definition_disappears(
 	)
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))
@@ -593,8 +589,7 @@ async def test_csrf_protection_enforced_when_enabled(
 		response.headers["content-length"] = str(len(response.body))
 		return response
 
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))
@@ -652,8 +647,7 @@ async def test_openapi_documents_runtime_wiring_and_write_headers(
 	get_registry().register(claim_workflow_def)
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))

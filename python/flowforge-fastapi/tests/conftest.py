@@ -96,8 +96,7 @@ def app(claim_workflow_def: WorkflowDef) -> FastAPI:
 	get_registry().register(claim_workflow_def)
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix="/api/v1/workflows",
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))

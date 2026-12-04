@@ -57,6 +57,7 @@ async def evaluate_gate(
 	config: Any,
 	principal: Principal | None,
 	tenant_id: str | None,
+	instance_id: str | None = None,
 ) -> None:
 	"""Raise if *gate* does not pass.
 
@@ -98,7 +99,7 @@ async def evaluate_gate(
 		subject_id = _resolve_ref(gate.subject_id, eval_ctx)
 		if not subject_id:
 			# Fall back to the workflow instance id when no subject is declared.
-			subject_id = ctx.instance.instance_id
+			subject_id = instance_id
 		docs_port = config.documents
 		if docs_port is None:
 			raise GateNotSatisfiedError(
@@ -163,6 +164,7 @@ async def evaluate_transition_gates(
 	config: Any,
 	principal: Principal | None,
 	tenant_id: str | None,
+	instance_id: str | None = None,
 ) -> None:
 	for gate in gates:
 		await evaluate_gate(
@@ -172,4 +174,5 @@ async def evaluate_transition_gates(
 			config=config,
 			principal=principal,
 			tenant_id=tenant_id,
+			instance_id=instance_id,
 		)

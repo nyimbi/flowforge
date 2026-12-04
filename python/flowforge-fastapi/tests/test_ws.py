@@ -71,8 +71,7 @@ def test_ws_pushes_state_change(claim_workflow_def: WorkflowDef) -> None:
 	get_registry().register(claim_workflow_def)
 
 	app = FastAPI()
-	mount_routers(
-		app,
+	mount_routers(app, allow_inmemory_idempotency=True,
 		prefix=PREFIX,
 		principal_extractor=StaticPrincipalExtractor(
 			Principal(user_id="alice", roles=("staff",))

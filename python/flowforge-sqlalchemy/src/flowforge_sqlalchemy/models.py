@@ -483,3 +483,20 @@ class WorkflowIdempotencyKey(Base):
 		UniqueConstraint("tenant_id", "idempotency_key", name="uq_workflow_idempotency_tenant_key"),
 		Index("ix_workflow_idempotency_tenant_created", "tenant_id", "created_at"),
 	)
+
+
+class WorkflowRevokedToken(Base):
+	"""Durable revoked-token record for multi-worker JWT revocation (P2-12)."""
+
+	__tablename__ = "workflow_revoked_tokens"
+
+	id: Mapped[str] = mapped_column(UuidStr(), primary_key=True)
+	user_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
+	jti: Mapped[str] = mapped_column(String(255), nullable=False)
+	expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+	revoked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+	__table_args__ = (
+		UniqueConstraint("user_id", "jti", name="uq_workflow_revoked_token_user_jti"),
+		Index("ix_workflow_revoked_tokens_expires", "expires_at"),
+	)

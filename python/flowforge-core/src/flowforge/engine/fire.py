@@ -552,6 +552,7 @@ async def _fire_locked(
 						config=config.current(),
 						principal=principal,
 						tenant_id=tenant_id,
+						instance_id=instance.id,
 					)
 				except GatePermissionDenied:
 					raise
@@ -764,6 +765,7 @@ async def _fire_locked(
 					config=config.current(),
 					principal=principal,
 					tenant_id=tenant_id,
+					instance_id=instance.id,
 				)
 			except GatePermissionDenied:
 				raise
