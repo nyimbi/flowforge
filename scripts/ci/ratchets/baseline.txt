@@ -24,7 +24,9 @@
 # FLOWFORGE_ALLOW_INSECURE_DEFAULT=1, never via committed strings.
 #
 # Seeded at SCAFFOLD time. Removed when E-34 lands.
-no_default_secret: framework/python/flowforge-signing-kms/src/flowforge_signing_kms/hmac_dev.py:38:_LEGACY_DEFAULT_SECRET: Final = "flowforge-dev-secret-not-for-production"
+# (stale framework/ entry removed 2026-12: file no longer contains a default)
+# Negative assertion in the regression test that *proves* the default is gone.
+no_default_secret: python/flowforge-signing-kms/tests/test_hmac.py:34:    assert "flowforge-dev-secret-not-for-production" not in source
 
 ## ratchet=no_string_interp_sql
 # (audit-fix-plan T-01, J-01, OB-01) f-string / .format() / % SQL is banned in

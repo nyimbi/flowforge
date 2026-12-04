@@ -683,8 +683,13 @@ async def _emit_audit_event(
 			continue
 		try:
 			await _maybe_await(hook(event, dict(payload)))
-		except Exception:  # noqa: BLE001 — audit failure must not block install
-			pass
+		except Exception as exc:  # noqa: BLE001 — audit failure must not block install
+			# Swallowed by design: the audit trail is observability, not a
+			# control-flow path. Log so a downed sink is diagnosable instead
+			# of invisible (no_except_pass ratchet).
+			logging.getLogger(__name__).debug(
+				"jtbd-hub audit hook %r failed: %s", hook, exc, exc_info=exc
+			)
 
 
 __all__ = [

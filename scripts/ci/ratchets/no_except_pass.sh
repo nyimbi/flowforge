@@ -47,9 +47,21 @@ EXCEPT_RE = re.compile(
 	r"^(?P<indent>[\t ]*)except\b[^:]*:[\t ]*(?:#.*)?$"
 )
 SEARCH_ROOTS = [
-	repo_root / "framework" / "python",
-	repo_root / "backend" / "app",
+	root
+	for root in (
+		repo_root / "python",
+		repo_root / "framework" / "python",
+		repo_root / "backend" / "app",
+	)
+	if root.exists()
 ]
+if not SEARCH_ROOTS:
+	print(
+		"no_except_pass: no runtime source root found "
+		"(looked for python/, framework/python/, backend/app/)",
+		file=sys.stderr,
+	)
+	sys.exit(2)
 EXCLUDE_PARTS = {
 	"__pycache__",
 	".venv",

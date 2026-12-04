@@ -372,9 +372,9 @@ class DrainWorker:
 
         now_str = datetime.now(UTC).isoformat()
         sql = (
-            f"INSERT INTO {self._table}"
-            " (id, kind, tenant_id, body, status, retries, created_at, correlation_id, dedupe_key)"
-            " VALUES ($1, $2, $3, $4, 'pending', 0, $5, $6, $7)"
+            "INSERT INTO " + self._table
+            + " (id, kind, tenant_id, body, status, retries, created_at, correlation_id, dedupe_key)"
+            + " VALUES ($1, $2, $3, $4, 'pending', 0, $5, $6, $7)"
         )
         await self._exec(
             sql,
@@ -491,10 +491,10 @@ class DrainWorker:
         lock_str = lock_until.isoformat()
 
         select_sql = (
-            f"SELECT id FROM {self._table}"
-            " WHERE status = 'pending'"
-            " OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < ?))"
-            " ORDER BY created_at ASC LIMIT ?"
+            "SELECT id FROM " + self._table
+            + " WHERE status = 'pending'"
+            + " OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < ?))"
+            + " ORDER BY created_at ASC LIMIT ?"
         )
         candidate_rows = await self._fetchall(select_sql, now_str, batch_size)
         if not candidate_rows:
@@ -503,14 +503,14 @@ class DrainWorker:
         ids = [r[0] for r in candidate_rows]
         placeholders = ",".join("?" * len(ids))
         update_sql = (
-            f"UPDATE {self._table} SET status = 'in_flight', locked_until = ?"
-            f" WHERE id IN ({placeholders})"
+            "UPDATE " + self._table + " SET status = 'in_flight', locked_until = ?"
+            + " WHERE id IN (" + placeholders + ")"
         )
         await self._exec(update_sql, lock_str, *ids)
 
         fetch_sql = (
-            f"SELECT id, kind, tenant_id, body, retries, created_at, correlation_id, dedupe_key"
-            f" FROM {self._table} WHERE id IN ({placeholders})"
+            "SELECT id, kind, tenant_id, body, retries, created_at, correlation_id, dedupe_key"
+            + " FROM " + self._table + " WHERE id IN (" + placeholders + ")"
         )
         raw = await self._fetchall(fetch_sql, *ids)
         return [self._parse_row(r) for r in raw]
@@ -523,17 +523,17 @@ class DrainWorker:
     ) -> list[OutboxRow]:
         """PostgreSQL claim using FOR UPDATE SKIP LOCKED."""
         sql = (
-            f"UPDATE {self._table}"
-            " SET status = 'in_flight', locked_until = $1"
-            " WHERE id IN ("
-            f"    SELECT id FROM {self._table}"
-            "     WHERE status = 'pending'"
-            "        OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < $2))"
-            "     ORDER BY created_at ASC"
-            "     LIMIT $3"
-            "     FOR UPDATE SKIP LOCKED"
-            " )"
-            " RETURNING id, kind, tenant_id, body, retries, created_at, correlation_id, dedupe_key"
+            "UPDATE " + self._table
+            + " SET status = 'in_flight', locked_until = $1"
+            + " WHERE id IN ("
+            + "    SELECT id FROM " + self._table
+            + "     WHERE status = 'pending'"
+            + "        OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < $2))"
+            + "     ORDER BY created_at ASC"
+            + "     LIMIT $3"
+            + "     FOR UPDATE SKIP LOCKED"
+            + " )"
+            + " RETURNING id, kind, tenant_id, body, retries, created_at, correlation_id, dedupe_key"
         )
         raw = await self._conn.fetch(sql, lock_until, now, batch_size)
         return [self._parse_row(r) for r in raw]
@@ -595,26 +595,26 @@ class DrainWorker:
 
     async def _mark_dispatched(self, row_id: str) -> None:
         sql = (
-            f"UPDATE {self._table}"
-            " SET status = 'dispatched', locked_until = NULL, last_error = NULL"
-            " WHERE id = $1"
+            "UPDATE " + self._table
+            + " SET status = 'dispatched', locked_until = NULL, last_error = NULL"
+            + " WHERE id = $1"
         )
         await self._exec(sql, row_id)
 
     async def _mark_for_retry(self, row_id: str, retries: int, *, last_error: str) -> None:
         sql = (
-            f"UPDATE {self._table}"
-            " SET status = 'pending', retries = $1, locked_until = NULL, last_error = $2"
-            " WHERE id = $3"
+            "UPDATE " + self._table
+            + " SET status = 'pending', retries = $1, locked_until = NULL, last_error = $2"
+            + " WHERE id = $3"
         )
         # audit-2026 OB-04: byte-budget UTF-8 truncation; never mid-codepoint.
         await self._exec(sql, retries, _truncate_utf8(last_error, 2000), row_id)
 
     async def _mark_dead(self, row_id: str, *, last_error: str) -> None:
         sql = (
-            f"UPDATE {self._table}"
-            " SET status = 'dead', locked_until = NULL, last_error = $1"
-            " WHERE id = $2"
+            "UPDATE " + self._table
+            + " SET status = 'dead', locked_until = NULL, last_error = $1"
+            + " WHERE id = $2"
         )
         # audit-2026 OB-04: byte-budget UTF-8 truncation; never mid-codepoint.
         await self._exec(sql, _truncate_utf8(last_error, 2000), row_id)

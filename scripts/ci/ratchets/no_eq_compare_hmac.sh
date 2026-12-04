@@ -12,6 +12,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 BASELINE="$SCRIPT_DIR/baseline.txt"
 
+source "$SCRIPT_DIR/_roots.sh"
+
 cd "$REPO_ROOT"
 
 PATTERNS=(
@@ -19,16 +21,15 @@ PATTERNS=(
 	'hmac\.new\([^)]*\)\.(hex)?digest\(\)[[:space:]]*[!=]='
 	'[!=]=[[:space:]]*hmac\.new\([^)]*\)\.(hex)?digest\(\)'
 	# generic signature-shaped variable named `*signature*` or `*mac*` compared with ==
-	'\b(expected|computed)_(sig|mac|hmac|signature)\b[[:space:]]*[!=]='
+	'(expected|computed)_(sig|mac|hmac|signature)[[:space:]]*[!=]='
 )
 
-SEARCH_ROOTS=(
-	"framework/python"
-	"backend/app"
-)
+SEARCH_ROOTS=()
+while IFS= read -r _root; do SEARCH_ROOTS+=("$_root"); done < <(ratchet_search_roots) || exit 1
+(( ${#SEARCH_ROOTS[@]} > 0 )) || exit 1
 
 EXCLUDES=(
-	":(exclude)framework/tests/audit_2026"
+	":(exclude)tests/audit_2026"
 	":(exclude)scripts/ci/ratchets"
 	":(exclude)**/__pycache__/**"
 	":(exclude)**/.venv/**"
@@ -37,7 +38,7 @@ EXCLUDES=(
 violations=0
 
 for pat in "${PATTERNS[@]}"; do
-	matches=$(git grep -n -E "$pat" -- "${SEARCH_ROOTS[@]}" "${EXCLUDES[@]}" 2>/dev/null || true)
+	matches=$(git grep --untracked -n -E "$pat" -- "${SEARCH_ROOTS[@]}" "${EXCLUDES[@]}" 2>/dev/null || true)
 	[[ -z "$matches" ]] && continue
 	while IFS= read -r line; do
 		[[ -z "$line" ]] && continue

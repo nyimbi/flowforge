@@ -182,8 +182,8 @@ class SQSTrigger(ConnectorBase):
 		if hasattr(self, "_client_ctx") and self._client_ctx is not None:
 			try:
 				await self._client_ctx.__aexit__(None, None, None)
-			except Exception:
-				pass
+			except Exception as exc:  # noqa: BLE001 — cleanup must not mask the real error
+				_log.debug("SQSTrigger.close: __aexit__ failed: %s", exc, exc_info=exc)
 		self._client = None
 
 

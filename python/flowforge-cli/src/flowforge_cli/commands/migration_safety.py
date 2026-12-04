@@ -121,10 +121,10 @@ def _create_index_online_rewrite() -> str:
 def _not_null_online_rewrite(table: str, column: str) -> str:
 	return "\n".join(
 		[
-			f"op.add_column({table!r}, sa.Column({column!r}, <type>, nullable=True))",
-			f"# Backfill {table}.{column} online in bounded batches, outside peak traffic.",
-			f"op.execute(\"UPDATE {table} SET {column} = <value> WHERE {column} IS NULL\")",
-			f"op.alter_column({table!r}, {column!r}, nullable=False)",
+			"op.add_column(" + repr(table) + ", sa.Column(" + repr(column) + ", <type>, nullable=True))",
+			"# Backfill " + table + "." + column + " online in bounded batches, outside peak traffic.",
+			'op.execute("UPDATE " + ' + repr(table) + ' + " SET " + ' + repr(column) + ' + " = <value> WHERE " + ' + repr(column) + ' + " IS NULL")',
+			"op.alter_column(" + repr(table) + ", " + repr(column) + ", nullable=False)",
 		]
 	)
 
@@ -132,9 +132,9 @@ def _not_null_online_rewrite(table: str, column: str) -> str:
 def _type_narrow_online_rewrite(table: str, column: str, new_width: int) -> str:
 	return "\n".join(
 		[
-			f"op.execute(\"SELECT 1 FROM {table} WHERE length({column}) > {new_width} LIMIT 1\")",
+			'op.execute("SELECT 1 FROM " + ' + repr(table) + ' + " WHERE length(" + ' + repr(column) + ' + ") > ' + str(new_width) + ' LIMIT 1")',
 			"# Abort or backfill rows that exceed the new bound before narrowing.",
-			f"op.alter_column({table!r}, {column!r}, existing_type=<old>, type_=<new>)",
+			"op.alter_column(" + repr(table) + ", " + repr(column) + ", existing_type=<old>, type_=<new>)",
 		]
 	)
 

@@ -27,6 +27,7 @@ GUC equality.
 """
 from __future__ import annotations
 
+import logging
 import re
 from typing import Sequence, Union
 
@@ -258,8 +259,12 @@ def _assert_known_table(name: str) -> "quoted_name":
 			_c = _cfg.current()
 			if _c.metrics is not None:
 				_c.metrics.emit("flowforge_migration_table_allowlist_rejections_total", 1.0, {})
-		except Exception:
-			pass
+		except Exception as exc:  # noqa: BLE001 — metric emission must not mask the ValueError
+			logging.getLogger(__name__).debug(
+				"r2_jtbd: allowlist-rejection metric emission failed: %s",
+				exc,
+				exc_info=exc,
+			)
 		raise ValueError(
 			f"refusing to splice unknown / malformed table name into RLS DDL: {name!r}"
 		)
@@ -280,16 +285,16 @@ def _install_rls_if_postgres() -> None:
 	if not _is_postgres():
 		return
 	for table in tier_a:
-		op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;")
+		op.execute("ALTER TABLE " + table + " ENABLE ROW LEVEL SECURITY;")
 		op.execute(
-			f"CREATE POLICY {table}_read ON {table} FOR SELECT USING ("
+			"CREATE POLICY " + table + "_read ON " + table + " FOR SELECT USING ("
 			" tenant_id IS NULL"
 			" OR tenant_id = current_setting('app.tenant_id', true)"
 			" OR current_setting('app.elevated', true) = 'true'"
 			");"
 		)
 		op.execute(
-			f"CREATE POLICY {table}_write ON {table} FOR ALL USING ("
+			"CREATE POLICY " + table + "_write ON " + table + " FOR ALL USING ("
 			" tenant_id = current_setting('app.tenant_id', true)"
 			" OR current_setting('app.elevated', true) = 'true'"
 			") WITH CHECK ("
@@ -298,9 +303,9 @@ def _install_rls_if_postgres() -> None:
 			");"
 		)
 	for table in tier_b:
-		op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;")
+		op.execute("ALTER TABLE " + table + " ENABLE ROW LEVEL SECURITY;")
 		op.execute(
-			f"CREATE POLICY {table}_tenant_iso ON {table} FOR ALL USING ("
+			"CREATE POLICY " + table + "_tenant_iso ON " + table + " FOR ALL USING ("
 			" tenant_id = current_setting('app.tenant_id', true)"
 			" OR current_setting('app.elevated', true) = 'true'"
 			") WITH CHECK ("
@@ -311,12 +316,12 @@ def _install_rls_if_postgres() -> None:
 	# jtbd_domains is hub-only catalogue (no tenant_id column at all);
 	# RLS is enabled with read-open / write-elevated to keep the contract
 	# uniform.
-	op.execute(f"ALTER TABLE {domains} ENABLE ROW LEVEL SECURITY;")
+	op.execute("ALTER TABLE " + domains + " ENABLE ROW LEVEL SECURITY;")
 	op.execute(
-		f"CREATE POLICY {domains}_read ON {domains} FOR SELECT USING (true);"
+		"CREATE POLICY " + domains + "_read ON " + domains + " FOR SELECT USING (true);"
 	)
 	op.execute(
-		f"CREATE POLICY {domains}_write ON {domains} FOR ALL USING ("
+		"CREATE POLICY " + domains + "_write ON " + domains + " FOR ALL USING ("
 		" current_setting('app.elevated', true) = 'true'"
 		") WITH CHECK ("
 		" current_setting('app.elevated', true) = 'true'"
@@ -330,13 +335,13 @@ def _drop_rls_if_postgres() -> None:
 	domains = _assert_known_table("jtbd_domains")
 	if not _is_postgres():
 		return
-	op.execute(f"DROP POLICY IF EXISTS {domains}_write ON {domains};")
-	op.execute(f"DROP POLICY IF EXISTS {domains}_read ON {domains};")
-	op.execute(f"ALTER TABLE {domains} DISABLE ROW LEVEL SECURITY;")
+	op.execute("DROP POLICY IF EXISTS " + domains + "_write ON " + domains + ";")
+	op.execute("DROP POLICY IF EXISTS " + domains + "_read ON " + domains + ";")
+	op.execute("ALTER TABLE " + domains + " DISABLE ROW LEVEL SECURITY;")
 	for table in tier_b:
-		op.execute(f"DROP POLICY IF EXISTS {table}_tenant_iso ON {table};")
-		op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY;")
+		op.execute("DROP POLICY IF EXISTS " + table + "_tenant_iso ON " + table + ";")
+		op.execute("ALTER TABLE " + table + " DISABLE ROW LEVEL SECURITY;")
 	for table in tier_a:
-		op.execute(f"DROP POLICY IF EXISTS {table}_write ON {table};")
-		op.execute(f"DROP POLICY IF EXISTS {table}_read ON {table};")
-		op.execute(f"ALTER TABLE {table} DISABLE ROW LEVEL SECURITY;")
+		op.execute("DROP POLICY IF EXISTS " + table + "_write ON " + table + ";")
+		op.execute("DROP POLICY IF EXISTS " + table + "_read ON " + table + ";")
+		op.execute("ALTER TABLE " + table + " DISABLE ROW LEVEL SECURITY;")

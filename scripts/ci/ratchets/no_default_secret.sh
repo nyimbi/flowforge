@@ -13,6 +13,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 BASELINE="$SCRIPT_DIR/baseline.txt"
 
+source "$SCRIPT_DIR/_roots.sh"
+
 cd "$REPO_ROOT"
 
 # Patterns:
@@ -26,17 +28,16 @@ PATTERNS=(
 	'change-?me-?in-?prod'
 )
 
-# Search only inside framework/python (runtime + tests) and scripts/.
-# Tests under tests/audit_2026/ are explicitly *allowed* to reference these
-# strings as the regression-test bank (test_SK_01_*).
-SEARCH_ROOTS=(
-	"framework/python"
-	"backend/app"
-	"scripts"
-)
+# Runtime roots are resolved from the checkout layout (see _roots.sh) and
+# fail closed when none exist. Tests under tests/audit_2026/ are explicitly
+# *allowed* to reference these strings as the regression-test bank.
+SEARCH_ROOTS=()
+while IFS= read -r _root; do SEARCH_ROOTS+=("$_root"); done < <(ratchet_search_roots) || exit 1
+(( ${#SEARCH_ROOTS[@]} > 0 )) || exit 1
+SEARCH_ROOTS+=("scripts")
 
 EXCLUDES=(
-	":(exclude)framework/tests/audit_2026"
+	":(exclude)tests/audit_2026"
 	":(exclude)scripts/ci/ratchets"
 	":(exclude)**/__pycache__/**"
 	":(exclude)**/.venv/**"
@@ -47,7 +48,7 @@ violations=0
 
 for pat in "${PATTERNS[@]}"; do
 	# git grep is faster + respects .gitignore + supports pathspecs
-	matches=$(git grep -n -E "$pat" -- "${SEARCH_ROOTS[@]}" "${EXCLUDES[@]}" 2>/dev/null || true)
+	matches=$(git grep --untracked -n -E "$pat" -- "${SEARCH_ROOTS[@]}" "${EXCLUDES[@]}" 2>/dev/null || true)
 	if [[ -z "$matches" ]]; then
 		continue
 	fi

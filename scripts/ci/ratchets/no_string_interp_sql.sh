@@ -12,27 +12,28 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 BASELINE="$SCRIPT_DIR/baseline.txt"
 
+source "$SCRIPT_DIR/_roots.sh"
+
 cd "$REPO_ROOT"
 
 # Heuristic patterns. Intentionally conservative — false positives are
 # expected to land in baseline.txt with a justification.
 PATTERNS=(
 	# f-string with SQL keyword inline
-	'f["'"'"'].*\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|SET[[:space:]]+(LOCAL|SESSION))\b'
+	'f["'"'"'].*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|SET[[:space:]]+(LOCAL|SESSION))'
 	# .format() called on an SQL-shaped string
-	'["'"'"'].*\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\b.*["'"'"']\.format\('
+	'["'"'"'].*(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP).*["'"'"']\.format\('
 	# % interpolation against an SQL keyword
-	'["'"'"'].*\b(SELECT|INSERT|UPDATE|DELETE)\b.*["'"'"'][[:space:]]*%[[:space:]]*[\(\{a-zA-Z_]'
+	'["'"'"'].*(SELECT|INSERT|UPDATE|DELETE).*["'"'"'][[:space:]]*%[[:space:]]*[\(\{a-zA-Z_]'
 )
 
-SEARCH_ROOTS=(
-	"framework/python"
-	"backend/app"
-)
+SEARCH_ROOTS=()
+while IFS= read -r _root; do SEARCH_ROOTS+=("$_root"); done < <(ratchet_search_roots) || exit 1
+(( ${#SEARCH_ROOTS[@]} > 0 )) || exit 1
 
 EXCLUDES=(
-	":(exclude)framework/tests/audit_2026"
-	":(exclude)framework/tests/property"
+	":(exclude)tests/audit_2026"
+	":(exclude)tests/property"
 	":(exclude)scripts/ci/ratchets"
 	":(exclude)**/__pycache__/**"
 	":(exclude)**/.venv/**"
@@ -43,7 +44,7 @@ EXCLUDES=(
 violations=0
 
 for pat in "${PATTERNS[@]}"; do
-	matches=$(git grep -n -E "$pat" -- "${SEARCH_ROOTS[@]}" "${EXCLUDES[@]}" 2>/dev/null || true)
+	matches=$(git grep --untracked -n -E "$pat" -- "${SEARCH_ROOTS[@]}" "${EXCLUDES[@]}" 2>/dev/null || true)
 	[[ -z "$matches" ]] && continue
 	while IFS= read -r line; do
 		[[ -z "$line" ]] && continue

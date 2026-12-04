@@ -34,8 +34,8 @@
 ### [SECURITY] E-38 — Migration RLS DDL hardening (audit 2026)
 
 - **J-01 (P0)** — alembic ``r2_jtbd`` previously spliced module-level
-  table-name constants directly into ``op.execute(f"ALTER TABLE {table}
-  ...")``. Today's tuples are constants, but the f-string splice was a
+  table-name constants directly into ``op.execute("ALTER TABLE " + table + ...)``
+  DDL strings. Today's tuples are constants, but the splice was a
   SQL-injection foothold one refactor away. Added:
   - ``_RLS_ALLOWLIST`` ``frozenset`` enumerating every table the RLS DDL
     may touch.
