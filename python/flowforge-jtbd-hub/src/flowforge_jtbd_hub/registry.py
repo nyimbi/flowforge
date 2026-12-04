@@ -21,6 +21,8 @@ Threat model decisions live here:
 
 from __future__ import annotations
 
+import logging
+
 import asyncio
 import dataclasses
 import hashlib

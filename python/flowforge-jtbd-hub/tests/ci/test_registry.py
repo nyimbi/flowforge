@@ -263,7 +263,9 @@ async def test_install_unsigned_requires_explicit_accept_and_audits(
 	)
 
 	assert result.verified_signature is False
+	# constructor hook captures publish + both install-time audit emissions
 	assert [event for event, _ in events] == [
+		"PACKAGE_PUBLISH",
 		"PACKAGE_INSTALL_UNSIGNED",
 		"PACKAGE_INSTALL_UNSIGNED",
 	]

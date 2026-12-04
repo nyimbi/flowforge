@@ -57,7 +57,17 @@ class RevocationList:
 
 	durable: bool = False
 
-	def __init__(self) -> None:
+	def __init__(self, *, allow_inmemory: bool = False) -> None:
+		import os
+		if (
+			os.environ.get("FLOWFORGE_REQUIRE_DURABLE_STORES") == "1"
+			and not getattr(self, "durable", False)
+			and not allow_inmemory
+		):
+			raise RuntimeError(
+				"RevocationList is process-local (durable=False); "
+				"provide a shared durable revocation backend or pass allow_inmemory=True for single-process dev/test"
+			)
 		# Keyed by (user_id, jti).
 		self._entries: dict[tuple[str, str], _RevocationEntry] = {}
 
