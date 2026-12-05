@@ -208,6 +208,18 @@ def test_sqlite_upgrade_then_downgrade_roundtrip(tmp_path: Path) -> None:
 	not os.environ.get("FLOWFORGE_TEST_PG_URL"),
 	reason="postgres URL not provided (set FLOWFORGE_TEST_PG_URL to enable)",
 )
+def _create_db_sql(name: str):
+	"""CREATE DATABASE with the name quoted as an identifier, never interpolated."""
+	from psycopg2 import sql
+
+	return sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name))
+
+
+def _drop_db_sql(name: str):
+	from psycopg2 import sql
+
+	return sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(sql.Identifier(name))
+
 @contextmanager
 def _scratch_database(admin_url: str):
 	"""Create an empty, uniquely named database and drop it afterwards.
@@ -226,11 +238,11 @@ def _scratch_database(admin_url: str):
 	admin.autocommit = True
 	try:
 		with admin.cursor() as cur:
-			cur.execute(f'CREATE DATABASE "{name}"')
+			cur.execute(_create_db_sql(name))
 		yield f"{base}/{name}"
 	finally:
 		with admin.cursor() as cur:
-			cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+			cur.execute(_drop_db_sql(name))
 		admin.close()
 
 

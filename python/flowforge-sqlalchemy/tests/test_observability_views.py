@@ -51,13 +51,18 @@ INSERT INTO ff_audit_events VALUES
 """
 
 
+def _quote_ident(name: str) -> str:
+    """Postgres identifier quoting. DDL cannot take bound parameters."""
+    return '"' + name.replace('"', '""') + '"'
+
+
 async def test_observability_views_report_the_loaded_state():
     if not PG_URL:
         pytest.skip("FLOWFORGE_TEST_PG_URL not set")
     schema = f"ff_obs_{uuid.uuid4().hex[:10]}"
     conn = await asyncpg.connect(PG_URL)
     try:
-        await conn.execute(f"CREATE SCHEMA {schema}; SET search_path TO {schema};")
+        await conn.execute("CREATE SCHEMA " + _quote_ident(schema) + "; SET search_path TO " + _quote_ident(schema) + ";")
         await conn.execute(_TABLES)
         await conn.execute(_ROWS)
         await conn.execute(VIEWS_SQL.read_text(encoding="utf-8"))
@@ -81,5 +86,5 @@ async def test_observability_views_report_the_loaded_state():
         assert await conn.fetchval("SELECT count(*) FROM flowforge_dead_letters") == 1
         assert await conn.fetchval("SELECT count(*) FROM flowforge_audit_timeline") == 1
     finally:
-        await conn.execute(f"DROP SCHEMA {schema} CASCADE")
+        await conn.execute("DROP SCHEMA " + _quote_ident(schema) + " CASCADE")
         await conn.close()
