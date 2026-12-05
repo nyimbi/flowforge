@@ -51,7 +51,32 @@ const wideBranch = (): WorkflowDef => ({
 	],
 } as unknown as WorkflowDef);
 
-const fixtures: Record<string, () => WorkflowDef> = { loop: reviewLoop, wide: wideBranch };
+// Deep chain with a skip and two loops: stresses depth, skip edges, and several back-edges.
+const deepLoops = (): WorkflowDef => {
+	const names = ["Draft", "Check", "Assess", "Verify", "Approve", "Notify", "Archive", "Done"];
+	const ids = names.map((n) => n.toLowerCase());
+	const states = ids.map((id, i) => ({
+		id,
+		name: names[i],
+		kind: i === ids.length - 1 ? "terminal_success" : "manual_review",
+	}));
+	const transitions = [
+		{ id: "f1", from: "draft", to: "check", event: "submit" },
+		{ id: "f2", from: "check", to: "assess", event: "pass" },
+		{ id: "f3", from: "assess", to: "verify", event: "pass" },
+		{ id: "f4", from: "verify", to: "approve", event: "pass" },
+		{ id: "f5", from: "approve", to: "notify", event: "sign" },
+		{ id: "f6", from: "notify", to: "archive", event: "sent" },
+		{ id: "f7", from: "archive", to: "done", event: "close" },
+		{ id: "skip", from: "check", to: "approve", event: "fast_track" },
+		{ id: "b1", from: "check", to: "draft", event: "fix" },
+		{ id: "b2", from: "verify", to: "assess", event: "rework" },
+		{ id: "b3", from: "approve", to: "draft", event: "reject" },
+	];
+	return { id: "deep", name: "Deep loops", version: 1, initial_state: "draft", terminal_states: ["done"], states, transitions } as unknown as WorkflowDef;
+};
+
+const fixtures: Record<string, () => WorkflowDef> = { loop: reviewLoop, wide: wideBranch, deep: deepLoops };
 const workflow = fixtures[params.get("fixture") ?? ""]?.() ?? sampleWorkflow();
 const store = createDesignerStore({ workflow, form: sampleForm() });
 const summary = params.get("overview") === "1"
