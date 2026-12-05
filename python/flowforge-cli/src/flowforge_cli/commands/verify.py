@@ -5,7 +5,6 @@ Checks workflow defs for schema/topology validity and unsupported feature drift.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -34,24 +33,23 @@ def verify_cmd(
 	errors = 0
 	warnings = 0
 	for path in paths:
-		raw: Any = load_structured(path)
+		raw: dict[str, Any] = load_structured(path)
 		report = _validate(raw)
-		label = f"{raw.get('key', path.stem)}@{raw.get('version','?')}" if isinstance(raw, dict) else str(path)
+		label = f"{raw.get('key', path.stem)}@{raw.get('version','?')}"
 		# extra drift checks (explicit)
-		if isinstance(raw, dict):
-			for s in raw.get("states", []) or []:
-				kind = s.get("kind")
-				if kind not in set(StateKind.__args__):  # type: ignore[attr-defined]
-					report.errors.append(f"state {s.get('name')!r} has unknown kind {kind!r}")
-			for t in raw.get("transitions", []) or []:
-				for i, g in enumerate(t.get("gates") or []):
-					kind = g.get("kind")
-					if kind not in set(GateKind.__args__):  # type: ignore[attr-defined]
-						report.errors.append(f"transition {t.get('id')!r} gate[{i}] unknown kind {kind!r}")
-				for i, e in enumerate(t.get("effects") or []):
-					kind = e.get("kind")
-					if kind not in set(EffectKind.__args__):  # type: ignore[attr-defined]
-						report.errors.append(f"transition {t.get('id')!r} effect[{i}] unknown kind {kind!r}")
+		for s in raw.get("states", []) or []:
+			kind = s.get("kind")
+			if kind not in set(StateKind.__args__):  # type: ignore[attr-defined]
+				report.errors.append(f"state {s.get('name')!r} has unknown kind {kind!r}")
+		for t in raw.get("transitions", []) or []:
+			for i, g in enumerate(t.get("gates") or []):
+				kind = g.get("kind")
+				if kind not in set(GateKind.__args__):  # type: ignore[attr-defined]
+					report.errors.append(f"transition {t.get('id')!r} gate[{i}] unknown kind {kind!r}")
+			for i, e in enumerate(t.get("effects") or []):
+				kind = e.get("kind")
+				if kind not in set(EffectKind.__args__):  # type: ignore[attr-defined]
+					report.errors.append(f"transition {t.get('id')!r} effect[{i}] unknown kind {kind!r}")
 		status = "ok" if report.ok and (not strict or not report.warnings) else "failed"
 		typer.echo(f"{label}: {status}")
 		for e in report.errors:
