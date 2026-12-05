@@ -34,7 +34,7 @@ def test_escalation_action_kind_is_closed() -> None:
 
 
 @pytest.mark.asyncio
-async def test_ai_call_is_rejected_until_m7() -> None:
+async def test_ai_call_emits_envelope() -> None:
 	ff.reset_to_fakes()
 	wd = WorkflowDef.model_validate(
 		{
@@ -47,5 +47,5 @@ async def test_ai_call_is_rejected_until_m7() -> None:
 		}
 	)
 	inst = new_instance(wd)
-	with pytest.raises(NotImplementedError, match="ai_call requires M7"):
-		await fire(wd, inst, "go", tenant_id="t1")
+	res = await fire(wd, inst, "go", tenant_id="t1")
+	assert any(e.kind == "wf.ai.call" for e in res.outbox_envelopes)

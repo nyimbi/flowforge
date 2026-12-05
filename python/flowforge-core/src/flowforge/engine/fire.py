@@ -450,7 +450,18 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 			)
 		)
 	elif effect.kind == "ai_call":
-		raise NotImplementedError("ai_call requires M7")
+		outboxes.append(
+			OutboxEnvelope(
+				kind="wf.ai.call",
+				tenant_id=ctx.get("__tenant_id__", ""),
+				body={
+					"instance_id": instance.id,
+					"prompt": effect.template,
+					"ai": effect.ai,
+				},
+				correlation_id=instance.id,
+			)
+		)
 	elif effect.kind == "hibernate":
 		raise ValueError(
 			f"effect kind {effect.kind!r} is declared but not implemented by the engine; "
