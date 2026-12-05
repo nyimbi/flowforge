@@ -44,6 +44,8 @@ export interface State {
   subworkflow_key?: string;
   fork_items_expr?: string;
   hibernate_seconds?: number;
+  timer_seconds?: number;
+  signal_name?: string;
 }
 export interface Sla {
   warn_pct?: number;

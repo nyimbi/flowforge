@@ -36,7 +36,10 @@ _log = logging.getLogger(__name__)
 
 from .. import config
 from .._uuid7 import uuid7str
-from ..dsl import Effect, Transition, WorkflowDef
+from ..dsl import Effect, State, Transition, WorkflowDef
+from . import _fork as _fork_mod
+from .dynamic_fork import _resolve_path
+from .timers import begin_timer, timer_due
 from .tokens import Token, TokenSet
 from ..expr import EvaluationError, evaluate
 from ..ports.metrics import FIRE_DURATION_HISTOGRAM
@@ -597,6 +600,7 @@ async def _fire_locked(
 			"__tenant_id__": tenant_id,
 			"__actor__": principal.user_id if principal else None,
 			"event": {"name": event, "payload": payload or {}},
+			"token": dict(_token.context),
 		}
 		for t in candidates_tok:
 			if not _guards_pass(t, eval_ctx_tok):
@@ -801,6 +805,22 @@ async def _fire_locked(
 			f"live parallel-region tokens exist; use fire(..., token_id=...) to advance branches"
 		)
 
+	_cur_def = next((s for s in wd.states if s.name == instance.state), None)
+	if _cur_def is not None and _cur_def.kind == "timer" and not timer_due(instance):
+		return FireResult(
+			instance,
+			None,
+			[],
+			instance.state,
+			terminal=False,
+			blocked=FireBlocked(
+				reason="timer_pending",
+				event=event,
+				state=instance.state,
+				available_events=sorted({t.event for t in wd.transitions if t.from_state == instance.state}),
+			),
+		)
+
 	candidates = _match_transitions(wd, instance, event)
 	chosen: Transition | None = None
 	eval_ctx = {
@@ -841,7 +861,7 @@ async def _fire_locked(
 	if chosen is None:
 		available = sorted({t.event for t in wd.transitions if t.from_state == instance.state})
 		if not candidates:
-			reason = "no_matching_transition"
+			reason = _WAIT_BLOCK_REASONS.get(_cur_def.kind, "no_matching_transition") if _cur_def else "no_matching_transition"
 		elif gate_denials:
 			reason = "gate_blocked"
 		elif guard_blocked:
@@ -871,6 +891,8 @@ async def _fire_locked(
 		outboxes.extend(o)
 
 	prev_state = instance.state
+	if _cur_def is not None and _cur_def.kind == "subworkflow" and SUBWORKFLOW_KEY in instance.context:
+		instance.context[SUBWORKFLOW_KEY]["status"] = "complete"
 	instance.state = chosen.to_state
 	instance.history.append(f"{prev_state}-({chosen.id}:{event})->{chosen.to_state}")
 	instance.seq += 1
@@ -918,6 +940,28 @@ async def _fire_locked(
 				},
 			),
 		)
+
+	# Entry behaviour for the wait and fan-out state kinds. Failures here
+	# happen after the state has moved, so restore the pre-fire snapshot.
+	if _new_state_def is not None and _new_state_def.kind in ("parallel_map", "timer", "subworkflow"):
+		try:
+			if _new_state_def.kind == "parallel_map":
+				_entry_audits, _entry_outboxes = _enter_map_state(
+					wd, instance, _new_state_def,
+					eval_ctx=eval_ctx, tenant_id=tenant_id, principal=principal,
+				)
+			elif _new_state_def.kind == "timer":
+				begin_timer(instance, _new_state_def)
+				_entry_audits, _entry_outboxes = [], []
+			else:
+				_entry_audits, _entry_outboxes = [], _enter_subworkflow(
+					wd, instance, _new_state_def, tenant_id=tenant_id,
+				)
+		except Exception:
+			_restore_instance(instance, pre_snapshot)
+			raise
+		audits.extend(_entry_audits)
+		outboxes.extend(_entry_outboxes)
 
 	# Always audit the transition itself.  jtbd_id / jtbd_version are
 	# included when present so dashboards can GROUP BY jtbd_id (E-10).
@@ -1011,6 +1055,134 @@ async def _fire_locked(
 		audit_events=audits,
 		outbox_envelopes=outboxes,
 	)
+
+
+SUBWORKFLOW_KEY = "__subworkflow__"
+SUBWORKFLOW_COMPLETE_EVENT = "subworkflow_complete"
+
+# Blocked-fire reason when a wait state has no transition for the event.
+_WAIT_BLOCK_REASONS = {
+	"timer": "awaiting_timer",
+	"signal_wait": "awaiting_signal",
+	"subworkflow": "awaiting_subworkflow",
+}
+
+
+def _enter_map_state(
+	wd: WorkflowDef,
+	instance: Instance,
+	state_def: State,
+	*,
+	eval_ctx: dict[str, Any],
+	tenant_id: str,
+	principal: Principal | None,
+) -> tuple[list[AuditEvent], list[OutboxEnvelope]]:
+	"""Fan out one token per item when a ``parallel_map`` state is entered.
+
+	The state's single outgoing transition is the branch template: each
+	token starts at its ``to_state``. Items are resolved from the instance
+	context. An empty list skips the branches and runs the join's outgoing
+	transition at once.
+	"""
+	from .fork_config import forks_enabled
+
+	if not forks_enabled():
+		raise ValueError(
+			f"parallel_map state {state_def.name!r} requires parallel-fork support; "
+			"unset FLOWFORGE_FORKS_ENABLED=0 to use it"
+		)
+	items = _resolve_path(instance.context, state_def.fork_items_expr or "")
+	if items is None:
+		items = []
+	if not isinstance(items, list):
+		raise ValueError(
+			f"parallel_map state {state_def.name!r}: fork_items_expr resolved to "
+			f"{type(items).__name__}, expected list"
+		)
+
+	(branch,) = [t for t in wd.transitions if t.from_state == state_def.name]
+	total = len(items)
+	tokens = [
+		Token(
+			id=_fork_mod._uuid_factory(),
+			region=state_def.name,
+			state=branch.to_state,
+			context={"index": i, "item": item, "total": total},
+		)
+		for i, item in enumerate(items)
+	]
+	audits = [
+		AuditEvent(
+			kind=f"wf.{wd.key}.map_dispatched",
+			subject_kind=wd.subject_kind,
+			subject_id=instance.id,
+			tenant_id=tenant_id,
+			actor_user_id=principal.user_id if principal else None,
+			payload={
+				"map_state": state_def.name,
+				"token_ids": [t.id for t in tokens],
+				"item_count": total,
+			},
+		)
+	]
+	outboxes: list[OutboxEnvelope] = []
+
+	if total == 0:
+		join_state = next(t.to_state for t in wd.transitions if t.from_state == branch.to_state)
+		instance.state = join_state
+		instance.history.append(f"map_empty:{state_def.name}->{join_state}")
+		instance.seq += 1
+		outgoing = sorted(
+			(t for t in wd.transitions if t.from_state == join_state),
+			key=lambda t: -t.priority,
+		)
+		if outgoing:
+			after_join = outgoing[0]
+			instance.state = after_join.to_state
+			instance.history.append(f"join_collapsed:({after_join.id})->{after_join.to_state}")
+			instance.seq += 1
+			for effect in after_join.effects:
+				a, o = _apply_effect(effect, instance, eval_ctx)
+				audits.extend(a)
+				outboxes.extend(o)
+	else:
+		for tok in tokens:
+			instance.tokens.add(tok)
+	return audits, outboxes
+
+
+def _enter_subworkflow(
+	wd: WorkflowDef,
+	instance: Instance,
+	state_def: State,
+	*,
+	tenant_id: str,
+) -> list[OutboxEnvelope]:
+	"""Record the running child and request its start from the host.
+
+	The engine does not create the child: the host owns definition lookup
+	and child storage. The host fires ``subworkflow_complete`` on the parent
+	when the child reaches a terminal state.
+	"""
+	instance.context[SUBWORKFLOW_KEY] = {
+		"key": state_def.subworkflow_key,
+		"state": state_def.name,
+		"status": "running",
+	}
+	instance.history.append(f"subworkflow:started:{state_def.subworkflow_key}")
+	return [
+		OutboxEnvelope(
+			kind="wf.subworkflow.start",
+			tenant_id=tenant_id,
+			body={
+				"parent_instance_id": instance.id,
+				"parent_def_key": wd.key,
+				"subworkflow_key": state_def.subworkflow_key,
+				"return_state": state_def.name,
+			},
+			correlation_id=instance.id,
+		)
+	]
 
 
 def _snapshot_instance(instance: Instance) -> dict[str, Any]:

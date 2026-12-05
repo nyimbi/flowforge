@@ -159,6 +159,10 @@ class State(BaseModel):
 	fork_items_expr: str | None = None
 	# hibernate: seconds to sleep before auto-waking (0 = manual wake only)
 	hibernate_seconds: int | None = None
+	# timer: seconds the instance waits before ``timer_elapsed`` may fire
+	timer_seconds: int | None = PField(default=None, ge=1)
+	# signal_wait: event name the instance waits for; outgoing transitions use it
+	signal_name: str | None = None
 
 
 class Transition(BaseModel):

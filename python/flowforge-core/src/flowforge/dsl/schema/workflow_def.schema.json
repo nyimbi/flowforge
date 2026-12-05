@@ -46,7 +46,9 @@
         "sla": { "$ref": "#/$defs/sla" },
         "subworkflow_key": { "type": "string" },
         "fork_items_expr": { "type": "string" },
-        "hibernate_seconds": { "type": "integer", "minimum": 0 }
+        "hibernate_seconds": { "type": "integer", "minimum": 0 },
+        "timer_seconds": { "type": "integer", "minimum": 1 },
+        "signal_name": { "type": "string" }
       }
     },
     "sla": {

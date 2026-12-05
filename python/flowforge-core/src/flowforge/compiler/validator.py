@@ -67,10 +67,6 @@ def _check_schema(data: dict[str, Any], report: ValidationReport) -> None:
 # P2-9: reject to avoid silent acceptance of workflows that can never progress.
 _UNIMPLEMENTED_STATE_KINDS = {
 	"hibernate",
-	"parallel_map",
-	"timer",
-	"signal_wait",
-	"subworkflow",
 }
 
 
@@ -80,6 +76,74 @@ def _check_state_kinds(wd: WorkflowDef, report: ValidationReport) -> None:
 			report.errors.append(
 				f"state {st.name!r} has kind {st.kind!r} which is declared but not implemented by the engine"
 			)
+
+
+def _check_wait_and_map_states(wd: WorkflowDef, report: ValidationReport) -> None:
+	"""Structural rules for parallel_map, timer, signal_wait, and subworkflow.
+
+	Each rule makes a stall impossible by construction: a wait state always
+	has an event that releases it, and a map state always has a join.
+	"""
+	for st in wd.states:
+		outgoing = [t for t in wd.transitions if t.from_state == st.name]
+
+		if st.kind == "timer":
+			if st.timer_seconds is None:
+				report.errors.append(f"timer state {st.name!r} requires timer_seconds")
+			if not outgoing:
+				report.errors.append(f"timer state {st.name!r} has no outgoing transitions")
+			for t in outgoing:
+				if t.event != "timer_elapsed":
+					report.errors.append(
+						f"transition {t.id!r} leaves timer state {st.name!r} on event {t.event!r}; "
+						"timer transitions must use event 'timer_elapsed'"
+					)
+
+		elif st.kind == "signal_wait":
+			if not st.signal_name:
+				report.errors.append(f"signal_wait state {st.name!r} requires signal_name")
+			if not outgoing:
+				report.errors.append(f"signal_wait state {st.name!r} has no outgoing transitions")
+			for t in outgoing:
+				if t.event != st.signal_name:
+					report.errors.append(
+						f"transition {t.id!r} leaves signal_wait state {st.name!r} on event {t.event!r}; "
+						f"it must match signal_name {st.signal_name!r}"
+					)
+
+		elif st.kind == "subworkflow":
+			if not st.subworkflow_key:
+				report.errors.append(f"subworkflow state {st.name!r} requires subworkflow_key")
+			if not outgoing:
+				report.errors.append(f"subworkflow state {st.name!r} has no outgoing transitions")
+			for t in outgoing:
+				if t.event != "subworkflow_complete":
+					report.errors.append(
+						f"transition {t.id!r} leaves subworkflow state {st.name!r} on event {t.event!r}; "
+						"subworkflow transitions must use event 'subworkflow_complete'"
+					)
+
+		elif st.kind == "parallel_map":
+			if not st.fork_items_expr:
+				report.errors.append(f"parallel_map state {st.name!r} requires fork_items_expr")
+			if len(outgoing) != 1:
+				report.errors.append(
+					f"parallel_map state {st.name!r} must have exactly one outgoing (branch) transition, "
+					f"found {len(outgoing)}"
+				)
+				continue
+			branch = outgoing[0]
+			if branch.guards or branch.gates or branch.effects:
+				report.errors.append(
+					f"parallel_map branch transition {branch.id!r} must not declare guards, gates or effects; "
+					"put per-item logic on the branch target's transitions"
+				)
+			targets = {t.to_state for t in wd.transitions if t.from_state == branch.to_state}
+			join_kinds = {s.kind for s in wd.states if s.name in targets}
+			if len(targets) != 1 or join_kinds != {"parallel_join"}:
+				report.errors.append(
+					f"parallel_map branch target {branch.to_state!r} must lead to a single parallel_join state"
+				)
 
 
 def _check_state_topology(wd: WorkflowDef, report: ValidationReport) -> None:
@@ -287,6 +351,7 @@ def validate(data: dict[str, Any] | WorkflowDef, *, strict: bool = False) -> Val
 			return report
 
 	_check_state_kinds(wd, report)
+	_check_wait_and_map_states(wd, report)
 	_check_state_topology(wd, report)
 	_check_priorities(wd, report)
 	_check_subworkflow_cycle(wd, report)
