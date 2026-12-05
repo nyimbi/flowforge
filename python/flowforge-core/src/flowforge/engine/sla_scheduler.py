@@ -82,6 +82,9 @@ async def check_sla_breaches(
 ) -> list[SlaBreachResult]:
 	"""Check candidates for SLA breach and fire ``sla_breach`` events.
 
+	Deprecated: the scheduler sweeps timers (M1 S-13). Kept for hosts that
+	pass candidates. No warning is emitted for existing hosts.
+
 	Returns one :class:`SlaBreachResult` per breached instance. Non-breached
 	candidates are silently skipped.
 
