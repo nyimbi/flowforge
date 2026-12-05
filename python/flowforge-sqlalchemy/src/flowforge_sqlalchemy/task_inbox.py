@@ -14,6 +14,7 @@ from flowforge.ports.task_inbox import (
     HumanTaskView,
     TaskConflict,
     TaskNotFound,
+    TaskNotAllowed,
     TaskStatus,
 )
 from .human_task_models import HumanTask
