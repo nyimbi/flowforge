@@ -227,6 +227,19 @@ def _guards_pass(transition: Transition, ctx: dict[str, Any]) -> bool:
 	return True
 
 
+def _execution_for(effect: Effect, ctx: dict[str, Any]) -> dict[str, Any] | None:
+	"""Execution policy for one effect's envelope.
+
+	The workflow-level ``execution`` block is the base. An effect's own
+	``retry`` overrides the four fields it defines and leaves the rest
+	(``timeout_seconds``, ``delay_seconds``) from the workflow block.
+	"""
+	policy: dict[str, Any] = dict(ctx.get("__execution__") or {})
+	if effect.retry is not None:
+		policy.update(effect.retry.model_dump(exclude_unset=True))
+	return policy or None
+
+
 def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tuple[list[AuditEvent], list[OutboxEnvelope]]:
 	audits: list[AuditEvent] = []
 	outboxes: list[OutboxEnvelope] = []
@@ -263,8 +276,9 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 			notify_body["jtbd_id"] = ctx["__jtbd_id__"]
 		if ctx.get("__jtbd_version__") is not None:
 			notify_body["jtbd_version"] = ctx["__jtbd_version__"]
-		if ctx.get("__execution__") is not None:
-			notify_body["execution"] = ctx["__execution__"]
+		execution = _execution_for(effect, ctx)
+		if execution is not None:
+			notify_body["execution"] = execution
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.notify",
@@ -289,8 +303,9 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 				body["jtbd_id"] = ctx["__jtbd_id__"]
 			if ctx.get("__jtbd_version__") is not None:
 				body["jtbd_version"] = ctx["__jtbd_version__"]
-			if ctx.get("__execution__") is not None:
-				body["execution"] = ctx["__execution__"]
+			execution = _execution_for(effect, ctx)
+			if execution is not None:
+				body["execution"] = execution
 			outboxes.append(
 				OutboxEnvelope(
 					kind="wf.map_item",
@@ -324,8 +339,9 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 		instance.saga.append({"kind": effect.compensation_kind, "args": effect.values or {}})
 	elif effect.kind == "emit_signal":
 		signal_body: dict[str, Any] = {"signal": effect.signal, "instance_id": instance.id}
-		if ctx.get("__execution__") is not None:
-			signal_body["execution"] = ctx["__execution__"]
+		execution = _execution_for(effect, ctx)
+		if execution is not None:
+			signal_body["execution"] = execution
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.signal",

@@ -115,10 +115,10 @@ class Gate(BaseModel):
 class RetryPolicy(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
-	max_attempts: int = 3
-	backoff_seconds: int = 60
-	backoff_multiplier: float = 2.0
-	max_backoff_seconds: int = 3600
+	max_attempts: int = PField(default=3, ge=1, le=100)
+	backoff_seconds: int = PField(default=60, ge=0, le=86400)
+	backoff_multiplier: float = PField(default=2.0, ge=1.0, le=10.0)
+	max_backoff_seconds: int = PField(default=3600, ge=0, le=86400)
 
 
 class Effect(BaseModel):
@@ -210,6 +210,10 @@ class ExecutionPolicy(BaseModel):
 	backoff_seconds: int = PField(default=5, ge=0, le=86400)
 	timeout_seconds: int | None = PField(default=None, ge=1, le=86400)
 	delay_seconds: int = PField(default=0, ge=0, le=86400)
+	# None keeps the linear schedule (base * attempt); a value makes it exponential.
+	backoff_multiplier: float | None = PField(default=None, ge=1.0, le=10.0)
+	max_backoff_seconds: int = PField(default=3600, ge=0, le=86400)
+	jitter: float = PField(default=0.0, ge=0.0, le=1.0)
 
 
 class WorkflowDef(BaseModel):
