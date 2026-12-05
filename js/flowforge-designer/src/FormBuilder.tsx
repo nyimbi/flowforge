@@ -1,5 +1,6 @@
 import { useMemo, useState, type JSX } from "react";
 
+import { validateForm } from "./formValidation.js";
 import type { DesignerStore } from "./store.js";
 import type {
 	ConditionalRule,
@@ -227,6 +228,7 @@ export const FormBuilder = ({ store }: FormBuilderProps): JSX.Element => {
 	const moveField = store((s) => s.moveField);
 	const select = store((s) => s.select);
 	const selection = store((s) => s.selection);
+	const formIssues = useMemo(() => (form ? validateForm(form) : []), [form]);
 
 	const [draggingId, setDraggingId] = useState<string | null>(null);
 
@@ -315,6 +317,20 @@ export const FormBuilder = ({ store }: FormBuilderProps): JSX.Element => {
 				</ol>
 			</div>
 
+			{formIssues.length > 0 ? (
+				<ul data-testid="form-guardrails" aria-label="Form guardrails" style={{ listStyle: "none", padding: 0, margin: 0, fontSize: 12 }}>
+					{formIssues.map((issue, idx) => (
+						<li
+							key={`${issue.code}-${idx}`}
+							data-testid={`form-guardrail-${issue.code}`}
+							data-severity={issue.severity}
+							style={{ color: issue.severity === "error" ? "#b91c1c" : "#92400e" }}
+						>
+							{issue.severity === "error" ? "Error" : "Warning"}: {issue.message}
+						</li>
+					))}
+				</ul>
+			) : null}
 			<div data-testid="form-preview" aria-label="Form preview">
 				<h4>Preview</h4>
 				{fields.map((f) => (

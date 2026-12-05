@@ -550,3 +550,18 @@ describe("Simulation scenarios", () => {
 		expect(screen.getByRole("alert")).toHaveTextContent("line 3");
 	});
 });
+
+describe("Form builder guardrails", () => {
+	it("lists form problems in the builder as they happen", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow(), form: sampleForm() });
+		render(<Designer store={store} withReactFlow={false} />);
+		fireEvent.click(screen.getByTestId("tab-form"));
+		expect(screen.queryByTestId("form-guardrails")).toBeNull();
+
+		act(() => {
+			store.getState().addField({ id: "Not Valid", label: "", kind: "enum", options: [] });
+		});
+		expect(screen.getByTestId("form-guardrail-FORM_BAD_FIELD_ID")).toHaveAttribute("data-severity", "error");
+		expect(screen.getByTestId("form-guardrail-FORM_NO_OPTIONS")).toHaveAttribute("data-severity", "error");
+	});
+});
