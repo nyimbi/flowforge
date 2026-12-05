@@ -462,6 +462,7 @@ def build_runtime_router(
 					"event": body.event,
 					"transition_id": result.matched_transition_id,
 					"terminal": result.terminal,
+					"seq": instance.seq,
 					"actor_user_id": principal.user_id,
 					"tenant_id": tenant_id,
 				}
