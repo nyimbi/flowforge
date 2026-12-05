@@ -1,5 +1,7 @@
 # Plan: close the SOTA gaps and lead on guarantees
 
+> Binding specs: `docs/plans/sota-parity/README.md`. Where this summary and those specs differ, the specs win.
+
 ## Context
 
 `docs/sota-research.md` (2026-06-15) lists flowforge as absent or roadmap on AI execution, scheduling, the human task inbox, escalation and SLA, a drag and drop modeller, real-time monitoring, and operator UI. A review of the repo against that document showed it is partly stale and partly wrong, which changes what is worth building:
