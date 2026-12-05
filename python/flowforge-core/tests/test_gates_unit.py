@@ -74,3 +74,20 @@ async def test_unsupported_gate():
 	# unsupported kinds fail closed
 	with pytest.raises(Exception):
 		await evaluate_gate(Gate(kind='custom_webhook'), defn=None, eval_ctx={}, config=_Cfg(), principal=None, tenant_id='t')
+
+async def test_approval_gate():
+	cfg=_Cfg()
+	with pytest.raises(GateNotSatisfiedError):
+		await evaluate_gate(Gate(kind='approval', tier=1), defn=None, eval_ctx={'context':{}}, config=cfg, principal=None, tenant_id='t')
+	await evaluate_gate(Gate(kind='approval', tier=1), defn=None, eval_ctx={'context':{'__approvals__':{'1':True}}}, config=cfg, principal=None, tenant_id='t')
+	await evaluate_gate(Gate(kind='approval', ref='r1'), defn=None, eval_ctx={'context':{'__approvals__':{'r1':True}}}, config=cfg, principal=None, tenant_id='t')
+
+async def test_checklist_gate():
+	cfg=_Cfg()
+	with pytest.raises(GateNotSatisfiedError):
+		await evaluate_gate(Gate(kind='checklist_complete', ref='k1'), defn=None, eval_ctx={'context':{}}, config=cfg, principal=None, tenant_id='t')
+	await evaluate_gate(Gate(kind='checklist_complete', ref='k1'), defn=None, eval_ctx={'context':{'__checklists__':{'k1':True}}}, config=cfg, principal=None, tenant_id='t')
+
+async def test_documents_complete_template_ref():
+	cfg=_Cfg(); cfg.documents=_Docs([{'status':'complete'}])
+	await evaluate_gate(Gate(kind='documents_complete', subject_kind='k', subject_id='{{context.id}}'), defn=None, eval_ctx={'context':{'id':'abc'}}, config=cfg, principal=None, tenant_id='t', instance_id='i1')
