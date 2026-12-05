@@ -228,9 +228,35 @@ def _guards_pass(transition: Transition, ctx: dict[str, Any]) -> bool:
 	return True
 
 
-def _is_terminal(wd: WorkflowDef, state_name: str) -> bool:
-	state = next((s for s in wd.states if s.name == state_name), None)
-	return state is not None and state.kind.startswith("terminal")
+def _blocked_audits(
+	wd: WorkflowDef,
+	instance: Instance,
+	blocked: FireBlocked,
+	*,
+	tenant_id: str,
+	principal: Principal | None,
+) -> list[AuditEvent]:
+	"""One audit event recording why a fire did not apply.
+
+	Hosts persist it so denials can be queried. Payload values are plain
+	JSON types from the blocked result.
+	"""
+	return [
+		AuditEvent(
+			kind=f"wf.{wd.key}.blocked",
+			subject_kind=wd.subject_kind,
+			subject_id=instance.id,
+			tenant_id=tenant_id,
+			actor_user_id=principal.user_id if principal else None,
+			payload={
+				"event": blocked.event,
+				"state": blocked.state,
+				"reason": blocked.reason,
+				"available_events": list(blocked.available_events),
+				"gate_denials": list(blocked.gate_denials),
+			},
+		)
+	]
 
 
 def _execution_for(effect: Effect, ctx: dict[str, Any]) -> dict[str, Any] | None:
@@ -847,18 +873,20 @@ async def _fire_locked(
 
 	_cur_def = next((s for s in wd.states if s.name == instance.state), None)
 	if _cur_def is not None and _cur_def.kind == "timer" and not timer_due(instance):
+		_timer_blocked = FireBlocked(
+			reason="timer_pending",
+			event=event,
+			state=instance.state,
+			available_events=sorted({t.event for t in wd.transitions if t.from_state == instance.state}),
+		)
 		return FireResult(
 			instance,
 			None,
 			[],
 			instance.state,
 			terminal=False,
-			blocked=FireBlocked(
-				reason="timer_pending",
-				event=event,
-				state=instance.state,
-				available_events=sorted({t.event for t in wd.transitions if t.from_state == instance.state}),
-			),
+			audit_events=_blocked_audits(wd, instance, _timer_blocked, tenant_id=tenant_id, principal=principal),
+			blocked=_timer_blocked,
 		)
 
 	candidates = _match_transitions(wd, instance, event)
@@ -908,13 +936,15 @@ async def _fire_locked(
 			reason = "guard_blocked"
 		else:
 			reason = "no_matching_transition"  # pragma: no cover
+		_blocked = FireBlocked(reason=reason, event=event, state=instance.state, available_events=available, gate_denials=gate_denials)
 		return FireResult(
 			instance,
 			None,
 			[],
 			instance.state,
 			terminal=False,  # pragma: no cover
-			blocked=FireBlocked(reason=reason, event=event, state=instance.state, available_events=available, gate_denials=gate_denials),
+			audit_events=_blocked_audits(wd, instance, _blocked, tenant_id=tenant_id, principal=principal),
+			blocked=_blocked,
 		)
 
 	# E-32 / C-01: capture pre-mutation snapshot. Rollback restores all
