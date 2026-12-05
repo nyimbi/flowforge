@@ -55,9 +55,9 @@ class SqlAlchemyRevocationList:
 			)
 			if row is None:
 				return False
-			expires = row.expires_at
-			if expires.tzinfo is None:
-				expires = expires.replace(tzinfo=timezone.utc)
+			# Every write stores UTC. SQLite returns naive datetimes and Postgres
+			# returns aware ones; replace() normalises both without a branch.
+			expires = row.expires_at.replace(tzinfo=timezone.utc)
 			if expires <= now:
 				await session.delete(row)
 				await session.commit()

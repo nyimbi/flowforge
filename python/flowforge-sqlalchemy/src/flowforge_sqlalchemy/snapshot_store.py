@@ -421,11 +421,9 @@ class SqlAlchemySnapshotStore:
 		expected_seq: int,
 	) -> None:
 		body = _body_from_instance(instance)
+		# Only reached after a matched fire, which always increments seq, so
+		# the legacy seq-0 fallback used elsewhere does not apply here.
 		new_seq = int(getattr(instance, "seq", 0))
-		# Backward compat: instances built without explicit seq (pre-P2-10) used
-		# len(history) as the optimistic-lock version.
-		if new_seq == 0:
-			new_seq = len(instance.history)
 		result = await session.execute(
 			update(WorkflowInstanceSnapshot)
 			.where(

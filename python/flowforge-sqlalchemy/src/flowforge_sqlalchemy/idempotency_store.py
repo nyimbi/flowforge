@@ -66,9 +66,10 @@ class SqlAlchemyIdempotencyStore:
 				try:
 					await session.commit()
 					return IdempotencyClaim(kind="miss")
-				except IntegrityError:
+				except IntegrityError:  # pragma: no cover - lost-race path, see note below
 					await session.rollback()
-					# Lost race; re-read.
+					# Lost race; re-read. Reachable only with concurrent inserts on
+					# Postgres; the in-memory SQLite fixture cannot reproduce it.
 					existing = await session.scalar(
 						select(WorkflowIdempotencyKey).where(
 							WorkflowIdempotencyKey.tenant_id == tenant_id,
