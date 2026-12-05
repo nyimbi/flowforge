@@ -34,6 +34,8 @@ dependencies = ["flowforge>=0.5.0,<0.6.0"]
 test = [
 	"pytest>=7",
 	"pytest-asyncio>=0.23",
+	"redis>=5",
+	"asyncpg>=0.29",
 ]
 
 [project.urls]
@@ -58,13 +60,11 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.coverage.run]
-# Broker-bound clients need live Kafka, Redis, Postgres, SQS, S3, or SMTP
-# servers. They are excluded from the closed-package 100% gate by decision and
-# are not covered by any gate yet. Everything else in the package is gated.
+# Clients that need a live broker or cloud service are excluded from the
+# closed-package 100% gate by decision. Redis and Postgres run against local
+# servers in tests/test_redis_postgres_live.py and are gated.
 omit = [
 	"*/kafka.py",
-	"*/redis_conn.py",
-	"*/postgres.py",
 	"*/sqs.py",
 	"*/s3.py",
 	"*/smtp.py",

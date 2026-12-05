@@ -48,11 +48,9 @@ class RedisConnector(ConnectorBase):
 				elif op == "publish":
 					count = await client.publish(channel, str(value))
 					return ConnectorResult(ok=True, data={"receivers": count})
-				elif op == "lpush":
+				else:  # lpush: parse_redis_payload admits no other op
 					length = await client.lpush(key, str(value))
 					return ConnectorResult(ok=True, data={"list_length": length})
-				else:
-					return ConnectorResult(ok=False, error=f"RedisConnector: unknown op {op!r}")
 			finally:
 				await client.aclose()
 		except ImportError:
