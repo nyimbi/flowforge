@@ -7,12 +7,12 @@ export interface SimulationPanelProps {
 	store: DesignerStore;
 }
 
-const blockedLabel = (reason: string): string => {
+const blockedLabel = (reason: string, availableEvents: string[]): string => {
 	switch (reason) {
-		case "no_transition":
-			return "No transitions available from this state.";
-		case "no_matching_event":
-			return "Event does not match any transition from this state.";
+		case "no_matching_transition":
+			return availableEvents.length === 0
+				? "This state has no outgoing transitions."
+				: "No transition matches this event from this state.";
 		case "max_steps":
 			return "Stopped at max step limit.";
 		case "terminal":
@@ -88,8 +88,8 @@ export const SimulationPanel = ({ store }: SimulationPanelProps): JSX.Element =>
 			</dl>
 			{result.blocked ? (
 				<div data-testid="simulation-blocked" role="status" style={{ padding: 8, borderRadius: 6, background: result.terminated ? "#ecfdf5" : "#fff7ed", border: "1px solid #e5e7eb" }}>
-					<strong>{result.terminated ? "Completed" : "Blocked"}:</strong> {blockedLabel(result.blocked.reason)}
-					{result.blocked.reason === "no_matching_event" && result.blocked.event ? (
+					<strong>{result.terminated ? "Completed" : "Blocked"}:</strong> {blockedLabel(result.blocked.reason, result.blocked.availableEvents)}
+					{result.blocked.reason === "no_matching_transition" && result.blocked.event ? (
 						<div>Event <code>{result.blocked.event}</code> did not match. Available: {result.blocked.availableEvents.length ? result.blocked.availableEvents.map((e) => <code key={e} style={{ marginLeft: 4 }}>{e}</code>) : "(none)"}</div>
 					) : null}
 				</div>

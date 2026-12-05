@@ -31,7 +31,7 @@ export const simulate = (
 
 	let current = wf.initial_state;
 	if (!current) {
-		return { trace: [], terminated: false, final_state: null, blocked: { at: 0, event: input.events[0] ?? "", state: "", reason: "no_transition", availableEvents: [] } };
+		return { trace: [], terminated: false, final_state: null, blocked: { at: 0, event: input.events[0] ?? "", state: "", reason: "no_matching_transition", availableEvents: [] } };
 	}
 
 	for (let i = 0; i < input.events.length; i++) {
@@ -42,7 +42,7 @@ export const simulate = (
 		const available = wf.transitions.filter((t) => t.from === current);
 		const next = available.find((t) => t.event === event);
 		if (!next) {
-			const reason: SimulationBlocked["reason"] = terminalSet.has(current) ? "terminal" : available.length === 0 ? "no_transition" : "no_matching_event";
+			const reason: SimulationBlocked["reason"] = terminalSet.has(current) ? "terminal" : "no_matching_transition";
 			return { trace, terminated: terminalSet.has(current), final_state: current, blocked: { at: i, event, state: current, reason, availableEvents: available.map((t) => t.event) } };
 		}
 		trace.push({ from: current, to: next.to, event, at: i });
@@ -60,7 +60,7 @@ export const simulate = (
 		blocked: terminalSet.has(current)
 			? { at: input.events.length, event: "", state: current, reason: "terminal", availableEvents: [] }
 			: input.events.length === 0
-				? { at: 0, event: "", state: current, reason: "no_transition", availableEvents: available.map((t) => t.event) }
+				? { at: 0, event: "", state: current, reason: "no_matching_transition", availableEvents: available.map((t) => t.event) }
 				: undefined,
 	};
 };

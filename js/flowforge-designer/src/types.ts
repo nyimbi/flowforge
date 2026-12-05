@@ -161,7 +161,8 @@ export interface SimulationBlocked {
 	at: number;
 	event: string;
 	state: string;
-	reason: "no_transition" | "no_matching_event" | "max_steps" | "terminal";
+	/** `no_matching_transition` matches the engine; `max_steps` and `terminal` are simulator-only. */
+	reason: "no_matching_transition" | "max_steps" | "terminal";
 	availableEvents: string[];
 }
 
