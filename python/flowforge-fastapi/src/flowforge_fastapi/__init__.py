@@ -23,6 +23,7 @@ The adapter does not own state — every port goes through
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from typing import Any, Sequence
 
 from .auth import (
@@ -65,6 +66,44 @@ from .ws import WorkflowEventsHub, build_ws_router, get_events_hub
 __version__ = "0.5.0"
 
 
+def _verify_deployed_definitions(
+	registry: Any,
+	expected_fingerprints: Mapping[str, str] | None,
+) -> None:
+	"""Validate every deployed definition and check it against its pinned fingerprint.
+
+	A definition that is invalid, unpinned, or different from its pin stops
+	startup. A pin with no deployed definition behind it also stops startup,
+	since that usually means a definition was removed without updating the pins.
+	"""
+	from flowforge.compiler.validator import validate as _validate_def
+	from flowforge.dsl import WorkflowDef
+	from flowforge.dsl.fingerprint import definition_fingerprint
+
+	deployed: dict[str, WorkflowDef] = {}
+	for item in registry.list():
+		wd = registry.get(item["key"], item["version"])
+		deployed[f"{wd.key}@{wd.version}"] = wd
+
+	for ident, wd in deployed.items():
+		report = _validate_def(wd)
+		if not report.ok:
+			raise ConfigError(f"workflow definition {ident!r} invalid at startup: {report.errors}")
+		if expected_fingerprints is None:
+			continue
+		pinned = expected_fingerprints.get(ident)
+		if pinned is None:
+			raise ConfigError(f"workflow definition {ident!r} is deployed but not pinned")
+		actual = definition_fingerprint(wd)
+		if actual != pinned:
+			raise ConfigError(f"workflow definition {ident!r} drift: pinned {pinned}, deployed {actual}")
+
+	if expected_fingerprints is not None:
+		for ident in expected_fingerprints:
+			if ident not in deployed:
+				raise ConfigError(f"pinned workflow definition {ident!r} is not deployed")
+
+
 def mount_routers(
 	app,
 	*,
@@ -82,6 +121,7 @@ def mount_routers(
 	ws_fanout: "WorkflowEventsFanout | None" = None,
 	ws_max_queue_size: int = 256,
 	verify_on_startup: bool = False,
+	expected_fingerprints: "Mapping[str, str] | None" = None,
 ) -> None:
 	"""Attach designer + runtime + WS routers to *app*.
 
@@ -208,25 +248,8 @@ def mount_routers(
 		_injected_registry = registry  # pragma: no cover
 		app.dependency_overrides[get_registry] = lambda: _injected_registry  # pragma: no cover
 
-	if verify_on_startup:
-		from flowforge.compiler.validator import validate as _validate_def
-		reg = registry
-		if reg is None:  # pragma: no branch
-			reg = get_registry()
-		defs = []
-		if reg is not None and hasattr(reg, "list"):  # pragma: no branch
-			for item in reg.list():
-				if isinstance(item, dict) and "key" in item and "version" in item and hasattr(reg, "get"):
-					try:
-						defs.append(reg.get(item["key"], item["version"]))
-					except Exception:  # pragma: no cover
-						continue
-				elif hasattr(item, "states"):  # pragma: no cover
-					defs.append(item)  # pragma: no cover
-		for wd in defs:
-			rep = _validate_def(wd)
-			if not rep.ok:
-				raise ConfigError(f"workflow definition {getattr(wd,'key','?')!r} invalid at startup: {rep.errors}")
+	if verify_on_startup or expected_fingerprints is not None:
+		_verify_deployed_definitions(registry or get_registry(), expected_fingerprints)
 
 	app.include_router(designer, prefix=prefix)
 	app.include_router(runtime, prefix=prefix)
