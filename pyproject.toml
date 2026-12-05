@@ -79,6 +79,7 @@ members = [
     "python/flowforge-jtbd",
     "python/flowforge-jtbd-hub",
     "python/flowforge-connectors",
+	"python/flowforge-ai",
 	"python/flowforge-scheduler",
     # Domain libraries — registered for build discovery; package=false until
     # they pass E-48a (rebrand to *-starter) or E-48b (real-content review).

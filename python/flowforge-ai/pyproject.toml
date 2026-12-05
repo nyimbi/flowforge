@@ -1,0 +1,17 @@
+[project]
+name = "flowforge-ai"
+version = "0.5.0"
+description = "flowforge AI providers and draft service (sota-parity M6/M7)"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = ["flowforge>=0.5.0", "httpx>=0.27"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/flowforge_ai"]
+
+[tool.uv]
+package = true
