@@ -492,11 +492,11 @@ class DrainWorker:
 
         select_sql = (
             "SELECT id FROM " + self._table
-            + " WHERE status = 'pending'"
+            + " WHERE (status = 'pending' AND (locked_until IS NULL OR locked_until < ?))"
             + " OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < ?))"
             + " ORDER BY created_at ASC LIMIT ?"
         )
-        candidate_rows = await self._fetchall(select_sql, now_str, batch_size)
+        candidate_rows = await self._fetchall(select_sql, now_str, now_str, batch_size)
         if not candidate_rows:
             return []
 
@@ -527,8 +527,8 @@ class DrainWorker:
             + " SET status = 'in_flight', locked_until = $1"
             + " WHERE id IN ("
             + "    SELECT id FROM " + self._table
-            + "     WHERE status = 'pending'"
-            + "        OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < $2))"
+            + "     WHERE (status = 'pending' AND (locked_until IS NULL OR locked_until < $2))"
+            + "        OR (status = 'in_flight' AND (locked_until IS NULL OR locked_until < $2))" 
             + "     ORDER BY created_at ASC"
             + "     LIMIT $3"
             + "     FOR UPDATE SKIP LOCKED"
@@ -570,7 +570,14 @@ class DrainWorker:
         except Exception as exc:  # noqa: BLE001
             last_error = f"{type(exc).__name__}: {exc}"
             age = (datetime.now(UTC) - _ensure_aware(row.created_at)).total_seconds()
-            if row.retries + 1 > self._max_retries or age > self._dlq_after_seconds:
+            policy = (envelope.body or {}).get("execution") or {}
+            max_attempts = int(policy.get("max_attempts", self._max_retries + 1))
+            max_retries = max(0, max_attempts - 1)
+            backoff_seconds = int(policy.get("backoff_seconds", 0))
+            # simple linear backoff fallback; policy can set explicit base
+            if backoff_seconds > 0:
+                backoff_seconds = min(backoff_seconds * (row.retries + 1), 3600)
+            if row.retries + 1 > max_retries or age > self._dlq_after_seconds:
                 log.warning(
                     "row_dead id=%s kind=%r retries=%d age=%.0fs err=%s",
                     row.id, row.kind, row.retries, age, last_error,
@@ -579,11 +586,11 @@ class DrainWorker:
                 await self._mark_dead(row.id, last_error=last_error)
             else:
                 log.info(
-                    "row_retry id=%s kind=%r attempt=%d err=%s",
-                    row.id, row.kind, row.retries + 1, last_error,
+                    "row_retry id=%s kind=%r attempt=%d backoff=%ss err=%s",
+                    row.id, row.kind, row.retries + 1, backoff_seconds, last_error,
                 )
                 result.retried += 1
-                await self._mark_for_retry(row.id, row.retries + 1, last_error=last_error)
+                await self._mark_for_retry(row.id, row.retries + 1, last_error=last_error, backoff_seconds=backoff_seconds)
             return
 
         result.dispatched += 1
@@ -601,14 +608,20 @@ class DrainWorker:
         )
         await self._exec(sql, row_id)
 
-    async def _mark_for_retry(self, row_id: str, retries: int, *, last_error: str) -> None:
+    async def _mark_for_retry(self, row_id: str, retries: int, *, last_error: str, backoff_seconds: int = 0) -> None:
+        next_at = None
+        if backoff_seconds > 0:
+            next_at = (datetime.now(UTC) + timedelta(seconds=backoff_seconds))
         sql = (
             "UPDATE " + self._table
-            + " SET status = 'pending', retries = $1, locked_until = NULL, last_error = $2"
-            + " WHERE id = $3"
+            + " SET status = 'pending', retries = $1, locked_until = $2, last_error = $3"
+            + " WHERE id = $4"
         )
         # audit-2026 OB-04: byte-budget UTF-8 truncation; never mid-codepoint.
-        await self._exec(sql, retries, _truncate_utf8(last_error, 2000), row_id)
+        if self._sqlite_compat:
+            await self._exec(sql, retries, next_at.isoformat() if next_at else None, _truncate_utf8(last_error, 2000), row_id)
+        else:
+            await self._exec(sql, retries, next_at, _truncate_utf8(last_error, 2000), row_id)
 
     async def _mark_dead(self, row_id: str, *, last_error: str) -> None:
         sql = (
