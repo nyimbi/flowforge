@@ -5,7 +5,7 @@ import type { ValidationIssue, WorkflowDef } from "./types.js";
  *
  * Mirrors the rules that `flowforge.compiler.validator` enforces server-side
  * so the designer can show the same problems while editing. The validator
- * is intentionally pure — pass in a workflow, get back issues.
+ * is intentionally pure: pass in a workflow, get back issues.
  */
 export const validateWorkflow = (wf: WorkflowDef): ValidationIssue[] => {
 	const issues: ValidationIssue[] = [];

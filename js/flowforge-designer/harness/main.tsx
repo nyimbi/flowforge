@@ -27,4 +27,15 @@ const reviewLoop = (): WorkflowDef => ({
 const params = new URLSearchParams(window.location.search);
 const workflow = params.get("fixture") === "loop" ? reviewLoop() : sampleWorkflow();
 const store = createDesignerStore({ workflow, form: sampleForm() });
-createRoot(document.getElementById("root") as HTMLElement).render(<Designer store={store} />);
+const summary = params.get("overview") === "1"
+	? {
+			activeInstances: 5,
+			failedFires: 2,
+			pendingTimers: 1,
+			instancesByState: { submitted: 1, in_review: 3, retired_state: 1 },
+			asOf: "2026-12-05T10:00:00Z",
+		}
+	: undefined;
+createRoot(document.getElementById("root") as HTMLElement).render(
+	<Designer store={store} runtimeSummary={summary} permissions={params.get("role") === "viewer" ? { edit: false, simulate: true, manageVersions: false } : undefined} />,
+);

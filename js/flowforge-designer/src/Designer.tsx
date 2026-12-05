@@ -26,6 +26,7 @@ import { useStore } from "zustand";
 import "reactflow/dist/style.css";
 
 import { DiffViewer } from "./DiffViewer.js";
+import { RuntimeOverview } from "./RuntimeOverview.js";
 import { revertEntry } from "./diff.js";
 import { FormBuilder } from "./FormBuilder.js";
 import { PropertyPanel } from "./PropertyPanel.js";
@@ -53,7 +54,32 @@ import { validateWorkflow } from "./validation.js";
 import { flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
 import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, HANDLE, flowchartNodeTypes } from "./FlowchartNode.js";
 
-export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff";
+export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff" | "overview";
+
+/**
+ * What the signed-in role may do in this designer. The host decides the role and
+ * passes the flags; the designer only hides or disables the matching controls.
+ * Every flag defaults to allowed. The host must still enforce these on save.
+ */
+export interface DesignerPermissions {
+	/** Change the workflow or form. False behaves like `readOnly`. */
+	edit?: boolean;
+	/** Bump the workflow version from the diff tab. */
+	manageVersions?: boolean;
+	/** Run simulations and scenarios. */
+	simulate?: boolean;
+}
+
+/** Runtime figures the host supplies for the overview tab. The designer does not fetch them. */
+export interface WorkflowRuntimeSummary {
+	activeInstances: number;
+	failedFires: number;
+	pendingTimers: number;
+	/** Instances currently in each state, keyed by state id. */
+	instancesByState: Record<string, number>;
+	/** When the host last refreshed these figures, as an ISO 8601 string. */
+	asOf: string;
+}
 
 export interface DesignerProps {
 	workflow?: WorkflowDef;
@@ -63,6 +89,10 @@ export interface DesignerProps {
 	 * host still enforces permissions on save; this only shapes the UI.
 	 */
 	readOnly?: boolean;
+	/** Role-based limits. See DesignerPermissions. */
+	permissions?: DesignerPermissions;
+	/** Runtime figures for the overview tab. The tab is hidden when this is omitted. */
+	runtimeSummary?: WorkflowRuntimeSummary;
 	form?: FormSpec | null;
 	/**
 	 * Host-provided node palette extensions. Defaults are included unless
@@ -885,8 +915,13 @@ export const Designer = ({
 	initialTab = "canvas",
 	className,
 	style,
-	readOnly = false,
+	readOnly: readOnlyProp = false,
+	permissions,
+	runtimeSummary,
 }: DesignerProps): JSX.Element => {
+	const readOnly = readOnlyProp || permissions?.edit === false;
+	const canManageVersions = permissions?.manageVersions !== false;
+	const canSimulate = permissions?.simulate !== false;
 	const internalStore = useMemo(
 		() =>
 			externalStore ??
@@ -1123,7 +1158,16 @@ export const Designer = ({
 			) : null}
 			<header data-testid="designer-toolbar" className="ff-designer__toolbar">
 				<nav aria-label="Designer tabs" className="ff-designer__tabs">
-					{(["canvas", "form", "validation", "simulation", "diff"] as DesignerTab[]).map(
+					{(
+						[
+							"canvas",
+							"form",
+							"validation",
+							...(canSimulate ? (["simulation"] as DesignerTab[]) : []),
+							"diff",
+							...(runtimeSummary ? (["overview"] as DesignerTab[]) : []),
+						] as DesignerTab[]
+					).map(
 						(t) => (
 							<button
 								key={t}
@@ -1207,16 +1251,17 @@ export const Designer = ({
 				{tab === "validation" ? (
 					<ClickableValidationPanel store={store} onIssueFocus={focusIssue} />
 				) : null}
-				{tab === "simulation" ? <SimulationPanel store={store} onResult={setLastSimulation} /> : null}
+				{tab === "simulation" && canSimulate ? <SimulationPanel store={store} onResult={setLastSimulation} /> : null}
+					{tab === "overview" && runtimeSummary ? <RuntimeOverview workflow={currentWorkflow} summary={runtimeSummary} /> : null}
 				{tab === "diff" ? (
 					compareTo ? (
 						<DiffViewer
 							before={compareTo}
 							after={currentWorkflow}
 							onRevert={(entry) => store.getState().setWorkflow(revertEntry(currentWorkflow, entry))}
-							onBumpVersion={() =>
+							onBumpVersion={canManageVersions ? () =>
 								store.getState().setWorkflow({ ...currentWorkflow, version: currentWorkflow.version + 1 })
-							}
+							: undefined}
 						/>
 					) : (
 						<p data-testid="diff-no-compare">

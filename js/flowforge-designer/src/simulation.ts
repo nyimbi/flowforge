@@ -44,7 +44,7 @@ export interface SimulationInput {
  *
  * Mirrors `flowforge.replay.simulator` semantics for the lightweight cases
  * the designer needs (smoke-testing a draft before publish). Guard
- * expressions are not evaluated here — that requires the full
+ * expressions are not evaluated here: that requires the full
  * `flowforge.expr` evaluator and a context object.
  */
 export const simulate = (

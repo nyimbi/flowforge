@@ -607,3 +607,52 @@ describe("Version advice in the diff tab", () => {
 		expect(screen.queryByTestId("diff-version-advice")).toBeNull();
 	});
 });
+
+describe("Role permissions and runtime overview", () => {
+	const summary = {
+		activeInstances: 5,
+		failedFires: 2,
+		pendingTimers: 1,
+		instancesByState: { in_review: 3, submitted: 1, retired_state: 1 },
+		asOf: "2026-12-05T10:00:00Z",
+	};
+
+	it("shows the overview tab only when the host supplies a summary", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		const { unmount } = render(<Designer store={store} withReactFlow={false} />);
+		expect(screen.queryByTestId("tab-overview")).toBeNull();
+		unmount();
+
+		render(<Designer store={store} withReactFlow={false} runtimeSummary={summary} />);
+		fireEvent.click(screen.getByTestId("tab-overview"));
+		expect(screen.getByTestId("overview-active")).toHaveTextContent("5");
+		expect(screen.getByTestId("overview-state-in_review")).toHaveTextContent("3");
+		// A state id that is no longer in the workflow still appears, so no instances are hidden.
+		expect(screen.getByTestId("overview-state-retired_state")).toHaveTextContent("retired_state (not in this workflow)");
+	});
+
+	it("treats edit: false as read-only", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} permissions={{ edit: false }} />);
+		expect(screen.getByTestId("designer-readonly")).toBeInTheDocument();
+	});
+
+	it("hides the simulation tab and the version bump when the role lacks those rights", () => {
+		const baseline = sampleWorkflow();
+		const edited = structuredClone(baseline);
+		edited.transitions = edited.transitions.slice(1);
+		const store = createDesignerStore({ workflow: edited });
+		render(
+			<Designer
+				store={store}
+				compareTo={baseline}
+				withReactFlow={false}
+				permissions={{ simulate: false, manageVersions: false }}
+			/>,
+		);
+		expect(screen.queryByTestId("tab-simulation")).toBeNull();
+		fireEvent.click(screen.getByTestId("tab-diff"));
+		expect(screen.getByTestId("diff-version-advice")).toBeInTheDocument();
+		expect(screen.queryByTestId("diff-bump-version")).toBeNull();
+	});
+});

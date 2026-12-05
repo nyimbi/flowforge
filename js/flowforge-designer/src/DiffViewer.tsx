@@ -19,7 +19,7 @@ const IMPACT_STYLE: Record<ChangeImpact, { label: string; color: string }> = {
 };
 
 const formatValue = (v: unknown): string => {
-	if (v === undefined) return "—";
+	if (v === undefined) return "(none)";
 	if (typeof v === "string") return v;
 	try {
 		return JSON.stringify(v);
