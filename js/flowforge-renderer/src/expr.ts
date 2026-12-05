@@ -26,7 +26,8 @@ import type { FormValues } from "./types.js";
 
 const PATH_PREFIX = "$.";
 
-const OPS = new Set([
+/** Operators this evaluator implements. Must equal `expr/operators.json` in the Python runtime. */
+export const EXPRESSION_OPERATORS: ReadonlySet<string> = new Set([
 	"==",
 	"!=",
 	">",
@@ -57,6 +58,7 @@ const OPS = new Set([
 	"ends_with",
 	"is_empty",
 ]);
+const OPS = EXPRESSION_OPERATORS;
 
 function readPath(values: FormValues, path: string): unknown {
 	if (!path.startsWith(PATH_PREFIX)) return null;
