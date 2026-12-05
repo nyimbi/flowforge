@@ -6,6 +6,7 @@ them.
 """
 
 from __future__ import annotations
+from datetime import datetime
 
 from typing import Annotated, Any, Literal
 
@@ -247,7 +248,7 @@ class Trigger(BaseModel):
 	kind: TriggerKind
 	expr: str | None = None
 	every_seconds: int | None = PField(default=None, ge=60, le=31536000)
-	at: Any = None
+	at: datetime | None = None
 	timezone: str = "UTC"
 	misfire: MisfirePolicy = "fire_once"
 	misfire_grace_seconds: int = PField(default=300, ge=0, le=86400)
