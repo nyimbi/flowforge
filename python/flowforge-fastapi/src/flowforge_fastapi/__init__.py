@@ -63,6 +63,7 @@ from .router_designer import build_designer_router
 from .router_runtime import build_runtime_router
 from .ws import WorkflowEventsHub, build_ws_router, get_events_hub
 from .tasks_router import router as tasks_router
+from .ops_router import router as ops_router
 
 __version__ = "0.5.0"
 
@@ -259,6 +260,7 @@ def mount_routers(
 	app.include_router(runtime, prefix=prefix)
 	app.include_router(ws, prefix=prefix)
 	app.include_router(tasks_router, prefix=prefix)
+	app.include_router(ops_router, prefix=prefix)
 
 
 __all__ = [

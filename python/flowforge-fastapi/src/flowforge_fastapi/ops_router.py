@@ -1,4 +1,4 @@
-"""Ops console router (M5, stub)."""
+"""Ops console router (M5)."""
 
 from __future__ import annotations
 
@@ -10,3 +10,8 @@ router = APIRouter(prefix="/ops", tags=["ops"])
 @router.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@router.get("/instances")
+async def list_instances():
+    return {"items": []}
