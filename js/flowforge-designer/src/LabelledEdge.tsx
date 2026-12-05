@@ -7,7 +7,9 @@ import {
 	type EdgeProps,
 } from "reactflow";
 
-import { polylineMidpoint, polylinePath, type Point } from "./routing.js";
+import { polylinePath, polylinePointAt, type Point } from "./routing.js";
+
+const LABEL_POSITION = 0.25;
 
 /**
  * Edge with its event label drawn in the HTML label layer, which sits above the
@@ -46,7 +48,9 @@ export const LabelledEdge = ({
 	let labelY: number;
 	if (points && points.length >= 2) {
 		path = polylinePath(points);
-		({ x: labelX, y: labelY } = polylineMidpoint(points));
+		// A quarter of the way along from the source. Measured from each edge's own source,
+		// the two edges between an adjacent pair land about 20px apart, not on one line.
+		({ x: labelX, y: labelY } = polylinePointAt(points, LABEL_POSITION));
 	} else if (offset === undefined) {
 		[path, labelX, labelY] = getBezierPath(geometry);
 	} else {

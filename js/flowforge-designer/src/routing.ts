@@ -296,13 +296,13 @@ export const routeLayered = (
 export const polylinePath = (points: Point[]): string =>
 	points.map((p, i) => `${i === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
 
-/** Point halfway along a polyline's length, used to place the event label. */
-export const polylineMidpoint = (points: Point[]): Point => {
+/** Point at a fraction (0 to 1) of a polyline's length. Places the event label. */
+export const polylinePointAt = (points: Point[], fraction: number): Point => {
 	const segments = segmentsOf(points);
 	const lengths = segments.map(([a, b]) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y));
 	const total = lengths.reduce((sum, n) => sum + n, 0);
 	if (total === 0) return points[0] ?? { x: 0, y: 0 };
-	let remaining = total / 2;
+	let remaining = total * Math.min(1, Math.max(0, fraction));
 	for (let i = 0; i < segments.length; i += 1) {
 		const [a, b] = segments[i];
 		if (remaining <= lengths[i]) {
@@ -313,6 +313,8 @@ export const polylineMidpoint = (points: Point[]): Point => {
 	}
 	return points[points.length - 1];
 };
+
+export const polylineMidpoint = (points: Point[]): Point => polylinePointAt(points, 0.5);
 
 /** Number of node interiors an orthogonal polyline passes through, ignoring the excluded ids. */
 export const countNodeHits = (
