@@ -1,7 +1,7 @@
 import { Handle, Position, type NodeProps } from "reactflow";
 import type { JSX } from "react";
 
-import { BACK_EDGE_SLOTS, type FlowchartShape } from "./flowchart.js";
+import type { FlowchartShape } from "./flowchart.js";
 
 export interface FlowchartNodeData {
 	label: string;
@@ -43,7 +43,6 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 	return (
 		<div data-testid={`flowchart-node-${data.shape}`} style={{ position: "relative", width: WIDTH, height: HEIGHT }}>
 			<Handle id={HANDLE.in} type="target" position={Position.Top} />
-			{SIDE_HANDLES}
 			<svg width={WIDTH} height={HEIGHT} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
 				{shape.points ? (
 					<polygon points={shape.points} fill="var(--ff-designer-node-bg, #ffffff)" stroke={stroke} strokeWidth={strokeWidth} />
@@ -82,27 +81,6 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 
 export const flowchartNodeTypes = { flowchart: FlowchartNode };
 
-/** Vertical positions of the back-edge slots on a node side, in percent of its height. */
-const SLOT_TOP = Array.from({ length: BACK_EDGE_SLOTS }, (_, i) =>
-	Math.round(((i + 1) / (BACK_EDGE_SLOTS + 1)) * 100),
-);
-
-export const backHandle = (side: "left" | "right", direction: "in" | "out", slot: number): string =>
-	`fc-back-${side}-${direction}-${slot}`;
-
-const SIDE_HANDLES = (["left", "right"] as const).flatMap((side) =>
-	(["in", "out"] as const).flatMap((direction) =>
-		SLOT_TOP.map((top, slot) => (
-			<Handle
-				key={backHandle(side, direction, slot)}
-				id={backHandle(side, direction, slot)}
-				type={direction === "in" ? "target" : "source"}
-				position={side === "left" ? Position.Left : Position.Right}
-				style={{ top: `${top}%` }}
-			/>
-		)),
-	),
-);
 
 /** Handle ids. Forward edges use top and bottom; back-edges use the left side. */
 export const HANDLE = {
