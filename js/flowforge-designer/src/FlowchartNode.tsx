@@ -45,6 +45,8 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 			<Handle id={HANDLE.in} type="target" position={Position.Top} />
 			<Handle id={HANDLE.backIn} type="target" position={Position.Left} style={{ top: "40%" }} />
 			<Handle id={HANDLE.backOut} type="source" position={Position.Left} style={{ top: "60%" }} />
+			<Handle id={HANDLE.rightBackIn} type="target" position={Position.Right} style={{ top: "40%" }} />
+			<Handle id={HANDLE.rightBackOut} type="source" position={Position.Right} style={{ top: "60%" }} />
 			<svg width={WIDTH} height={HEIGHT} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
 				{shape.points ? (
 					<polygon points={shape.points} fill="var(--ff-designer-node-bg, #ffffff)" stroke={stroke} strokeWidth={strokeWidth} />
@@ -89,4 +91,6 @@ export const HANDLE = {
 	out: "fc-out",
 	backIn: "fc-back-in",
 	backOut: "fc-back-out",
+	rightBackIn: "fc-right-back-in",
+	rightBackOut: "fc-right-back-out",
 } as const;

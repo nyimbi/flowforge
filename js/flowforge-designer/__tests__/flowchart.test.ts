@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
 import { sampleWorkflow } from "../src/fixtures.js";
 import type { WorkflowDef } from "../src/types.js";
 
@@ -91,5 +91,23 @@ describe("isBackEdge", () => {
 		expect(isBackEdge(pos, "a", "b")).toBe(false);
 		expect(isBackEdge(pos, "b", "a")).toBe(true);
 		expect(isBackEdge(pos, "a", "missing")).toBe(false);
+	});
+});
+
+describe("backEdgeSide", () => {
+	it("leaves from the side facing away from the target column", () => {
+		const d = wf(
+			[
+				{ id: "a", name: "a", kind: "manual_review" },
+				{ id: "b", name: "b", kind: "manual_review" },
+				{ id: "c", name: "c", kind: "manual_review" },
+			],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "a", to: "c", event: "y" }, { id: "t3", from: "c", to: "a", event: "back" }],
+		);
+		const pos = layoutFlowchart(d);
+		expect(backEdgeSide(pos, "b", "a")).toBe("left");
+		// c sits in column 1 of row 1, so a back-edge from c to a column-0 target leaves from the right.
+		expect(pos.c.x).toBeGreaterThan(pos.a.x);
+		expect(backEdgeSide(pos, "c", "a")).toBe("right");
 	});
 });

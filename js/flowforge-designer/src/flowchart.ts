@@ -105,3 +105,19 @@ export const isBackEdge = (
 	if (!source || !target) return false;
 	return target.y <= source.y;
 };
+
+/**
+ * Which side a back-edge leaves from. It takes the side of the source that faces
+ * away from the target's column, so the route runs past the nodes at the ends of
+ * its row instead of through the row between them.
+ */
+export const backEdgeSide = (
+	positions: Record<string, FlowchartPosition>,
+	from: string,
+	to: string,
+): "left" | "right" => {
+	const source = positions[from];
+	const target = positions[to];
+	if (!source || !target) return "left";
+	return source.x > target.x ? "right" : "left";
+};

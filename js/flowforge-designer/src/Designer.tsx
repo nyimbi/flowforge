@@ -51,7 +51,7 @@ import type {
 	WorkflowTransition,
 } from "./types.js";
 import { validateWorkflow } from "./validation.js";
-import { flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
+import { backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
 import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, HANDLE, flowchartNodeTypes } from "./FlowchartNode.js";
 
 export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff" | "overview";
@@ -532,7 +532,13 @@ const EditableCanvas = ({
 		const positions = layoutFlowchart(workflow);
 		return edges.map((edge) => {
 			if (isBackEdge(positions, edge.source, edge.target)) {
-				return { ...edge, type: "smoothstep", sourceHandle: HANDLE.backOut, targetHandle: HANDLE.backIn };
+				const right = backEdgeSide(positions, edge.source, edge.target) === "right";
+				return {
+					...edge,
+					type: "smoothstep",
+					sourceHandle: right ? HANDLE.rightBackOut : HANDLE.backOut,
+					targetHandle: right ? HANDLE.rightBackIn : HANDLE.backIn,
+				};
 			}
 			return { ...edge, sourceHandle: HANDLE.out, targetHandle: HANDLE.in };
 		});
