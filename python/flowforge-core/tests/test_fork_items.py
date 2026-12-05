@@ -36,8 +36,9 @@ async def test_fork_items_emits_one_outbox_per_item():
 	inst = new_instance(wd)
 	res = await fire(wd, inst, "run", payload={"items": ["a", "b", "c"]}, tenant_id="t1")
 	assert res.matched_transition_id == "t_map"
-	assert len(res.outbox_envelopes) == 3
-	assert [e.kind for e in res.outbox_envelopes] == ["wf.map_item", "wf.map_item", "wf.map_item"]
-	assert [e.body["index"] for e in res.outbox_envelopes] == [0, 1, 2]
-	assert [e.body["item"] for e in res.outbox_envelopes] == ["a", "b", "c"]
-	assert all(e.body["total"] == 3 for e in res.outbox_envelopes)
+	items = [e for e in res.outbox_envelopes if e.kind == "wf.map_item"]
+	assert len(items) == 3
+	assert [e.kind for e in items] == ["wf.map_item", "wf.map_item", "wf.map_item"]
+	assert [e.body["index"] for e in items] == [0, 1, 2]
+	assert [e.body["item"] for e in items] == ["a", "b", "c"]
+	assert all(e.body["total"] == 3 for e in items)

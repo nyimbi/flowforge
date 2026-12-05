@@ -228,6 +228,11 @@ def _guards_pass(transition: Transition, ctx: dict[str, Any]) -> bool:
 	return True
 
 
+def _is_terminal(wd: WorkflowDef, state_name: str) -> bool:
+	state = next((s for s in wd.states if s.name == state_name), None)
+	return state is not None and state.kind.startswith("terminal")
+
+
 def _execution_for(effect: Effect, ctx: dict[str, Any]) -> dict[str, Any] | None:
 	"""Execution policy for one effect's envelope.
 
@@ -1018,6 +1023,27 @@ async def _fire_locked(
 			tenant_id=tenant_id,
 			actor_user_id=principal.user_id if principal else None,
 			payload=transition_payload,
+		),
+	)
+	# Realtime source: the state change travels as an outbox row written with
+	# the state, so every delivery path (HTTP, timers, SLA, signals) sends it.
+	outboxes.append(
+		OutboxEnvelope(
+			kind="wf.state_changed",
+			tenant_id=tenant_id,
+			body={
+				"instance_id": instance.id,
+				"def_key": wd.key,
+				"def_version": wd.version,
+				"transition_id": chosen.id,
+				"event": event,
+				"from_state": prev_state,
+				"to_state": chosen.to_state,
+				"terminal": _is_terminal(wd, chosen.to_state),
+				"seq": instance.seq,
+				"actor_user_id": principal.user_id if principal else None,
+			},
+			correlation_id=instance.id,
 		),
 	)
 
