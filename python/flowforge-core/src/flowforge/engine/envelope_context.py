@@ -23,6 +23,8 @@ class ExecutionContext:
 	jtbd_id: str | None
 	jtbd_version: str | None
 	execution: dict[str, Any] | None
+	actor_user_id: str | None = None
+	trace_id: str | None = None
 
 	@classmethod
 	def from_envelope(cls, envelope: OutboxEnvelope) -> "ExecutionContext":
@@ -38,6 +40,8 @@ class ExecutionContext:
 			jtbd_id=body.get("jtbd_id"),
 			jtbd_version=body.get("jtbd_version"),
 			execution=execution,
+			actor_user_id=body.get("actor_user_id"),
+			trace_id=body.get("trace_id"),
 		)
 
 

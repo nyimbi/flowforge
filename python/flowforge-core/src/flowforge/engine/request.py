@@ -36,6 +36,7 @@ class FireRequest:
 	principal: Principal | None = None
 	jtbd_id: str | None = None
 	jtbd_version: str | None = None
+	trace_id: str | None = None
 
 	def __post_init__(self) -> None:
 		if not self.event:
@@ -65,6 +66,7 @@ async def fire_request(wd: WorkflowDef, instance: Instance, request: FireRequest
 		tenant_id=request.tenant_id,
 		jtbd_id=request.jtbd_id,
 		jtbd_version=request.jtbd_version,
+		trace_id=request.trace_id,
 		**kwargs,
 	)
 	if result.blocked is None and result.matched_transition_id is not None:

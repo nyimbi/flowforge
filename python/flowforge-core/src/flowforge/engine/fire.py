@@ -469,6 +469,7 @@ async def fire(
 	jtbd_id: str | None = None,
 	jtbd_version: str | None = None,
 	dispatch_ports: bool = True,
+	trace_id: str | None = None,
 	token_id: str | None = None,  # E-80: if set, advance this token instead of primary state
 ) -> FireResult:
 	"""Plan + commit *event* against *instance* per *wd*.
@@ -540,7 +541,7 @@ async def fire(
 						wd, instance, event,
 						payload=payload, principal=principal, tenant_id=tenant_id,
 						jtbd_id=jtbd_id, jtbd_version=jtbd_version,
-						dispatch_ports=dispatch_ports, token_id=token_id,
+						dispatch_ports=dispatch_ports, token_id=token_id, trace_id=trace_id,
 					)
 					_span.set_attribute("flowforge.state", result.new_state or "")  # pragma: no cover
 			else:
@@ -548,7 +549,7 @@ async def fire(
 					wd, instance, event,
 					payload=payload, principal=principal, tenant_id=tenant_id,
 					jtbd_id=jtbd_id, jtbd_version=jtbd_version,
-					dispatch_ports=dispatch_ports, token_id=token_id,
+					dispatch_ports=dispatch_ports, token_id=token_id, trace_id=trace_id,
 				)
 			return result
 		finally:
@@ -586,6 +587,7 @@ async def _fire_locked(
 	jtbd_version: str | None,
 	dispatch_ports: bool,
 	token_id: str | None = None,
+	trace_id: str | None = None,
 ) -> FireResult:
 	"""Body of :func:`fire` after the per-instance gate has been claimed.
 
@@ -1013,6 +1015,8 @@ async def _fire_locked(
 		transition_payload["jtbd_id"] = jtbd_id
 	if jtbd_version is not None:
 		transition_payload["jtbd_version"] = jtbd_version
+	if trace_id is not None:
+		transition_payload["trace_id"] = trace_id
 
 	audits.insert(
 		0,
@@ -1042,6 +1046,7 @@ async def _fire_locked(
 				"terminal": _is_terminal(wd, chosen.to_state),
 				"seq": instance.seq,
 				"actor_user_id": principal.user_id if principal else None,
+				"trace_id": trace_id,
 			},
 			correlation_id=instance.id,
 		),
