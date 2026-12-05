@@ -53,6 +53,7 @@ PORT_NAMES: tuple[str, ...] = (
 	"entity_registry",
 	"tracing",
 	"analytics",
+	"ai",
 	"task_inbox",
 )
 
@@ -94,6 +95,7 @@ class RuntimeConfig:
 	tracing: Any = None
 	analytics: Any = None
 	task_inbox: Any = None
+	ai: Any = None
 	snapshot_interval: int = 100
 	max_nesting_depth: int = 5
 	lookup_rate_limit_per_minute: int = 600
@@ -154,6 +156,7 @@ def snapshot_runtime_config() -> RuntimeConfig:
 		tracing=tracing,
 		analytics=analytics,
 		task_inbox=task_inbox,
+		ai=ai,
 		snapshot_interval=snapshot_interval,
 		max_nesting_depth=max_nesting_depth,
 		lookup_rate_limit_per_minute=lookup_rate_limit_per_minute,
@@ -252,7 +255,7 @@ def reset_to_fakes() -> None:
 	from .compiler.catalog import EntityRegistry as _Reg
 
 	global tenancy, rbac, audit, outbox, documents, money, settings, signing
-	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics, task_inbox
+	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics, task_inbox, ai
 
 	tenancy = _f.InMemoryTenancy()
 	rbac = _f.InMemoryRbac()
@@ -271,3 +274,4 @@ def reset_to_fakes() -> None:
 	tracing = _f.NoopTracing()
 	analytics = _f.InMemoryAnalytics()
 	task_inbox = None
+	ai = None
