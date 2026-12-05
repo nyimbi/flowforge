@@ -1160,11 +1160,7 @@ def make_dashboard_router(
         active_instances = int(
             await _scalar(
                 "SELECT COUNT(*) FROM workflow_instances"
-                + _and(
-                    "state NOT LIKE 'terminal%' "
-                    "AND lower(state) NOT IN "
-                    "('complete', 'completed', 'done', 'success', 'error', 'failed')"
-                ),
+                + _and("NOT terminal"),
                 params,
             )
             or 0
@@ -1228,11 +1224,7 @@ def make_dashboard_router(
             params["tenant_id"] = tenant_id
             scope += " AND tenant_id = :tenant_id"
         active = await _scalar(
-            "SELECT COUNT(*) FROM workflow_instances"
-            + scope
-            + " AND state NOT LIKE 'terminal%' "
-            "AND lower(state) NOT IN "
-            "('complete', 'completed', 'done', 'success', 'error', 'failed')",
+            "SELECT COUNT(*) FROM workflow_instances" + scope + " AND NOT terminal",
             params,
         )
         failed = await _scalar(

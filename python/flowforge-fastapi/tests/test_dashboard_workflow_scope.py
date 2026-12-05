@@ -10,14 +10,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from flowforge_fastapi.dashboard import make_dashboard_router
 
+# (tenant, definition, state, terminal). terminal mirrors the engine's state-kind flag.
 ROWS = [
-    ("t1", "claim", "in_review"),
-    ("t1", "claim", "in_review"),
-    ("t1", "claim", "submitted"),
-    ("t1", "claim", "payment_failed"),
-    ("t1", "claim", "closed"),
-    ("t1", "permit", "in_review"),
-    ("t2", "claim", "in_review"),
+    ("t1", "claim", "in_review", 0),
+    ("t1", "claim", "in_review", 0),
+    ("t1", "claim", "submitted", 0),
+    ("t1", "claim", "payment_failed", 1),
+    ("t1", "claim", "closed", 1),
+    ("t1", "permit", "in_review", 0),
+    ("t2", "claim", "in_review", 0),
 ]
 
 
@@ -27,16 +28,16 @@ async def _seeded_factory(db_path):
         await conn.execute(
             text(
                 "CREATE TABLE workflow_instances (id TEXT PRIMARY KEY, tenant_id TEXT, "
-                "def_key TEXT, state TEXT)"
+                "def_key TEXT, state TEXT, terminal INTEGER NOT NULL)"
             )
         )
-        for index, (tenant, key, state) in enumerate(ROWS):
+        for index, (tenant, key, state, terminal) in enumerate(ROWS):
             await conn.execute(
                 text(
-                    "INSERT INTO workflow_instances (id, tenant_id, def_key, state) "
-                    "VALUES (:id, :tenant, :key, :state)"
+                    "INSERT INTO workflow_instances (id, tenant_id, def_key, state, terminal) "
+                    "VALUES (:id, :tenant, :key, :state, :terminal)"
                 ),
-                {"id": f"i{index}", "tenant": tenant, "key": key, "state": state},
+                {"id": f"i{index}", "tenant": tenant, "key": key, "state": state, "terminal": terminal},
             )
     return async_sessionmaker(engine, class_=AsyncSession)
 
@@ -75,10 +76,9 @@ async def test_overview_counts_one_workflow_across_tenants_when_unscoped(tmp_pat
     client = TestClient(_app(factory, scoped=False))
     workflow = client.get("/flowforge/dashboard/api/overview?workflow_key=claim").json()["workflow"]
     assert workflow["key"] == "claim"
-    # Active uses the overview's rule: any state not named as terminal counts, so
-    # "closed" is active here. The terminal boolean column is not consulted.
-    # claim rows across both tenants: in_review x3, submitted, payment_failed, closed.
-    assert workflow["active_instances"] == 6
+    # Active is the non-terminal rows: in_review x3 and submitted. payment_failed and
+    # closed are terminal, so they are not active.
+    assert workflow["active_instances"] == 4
     assert workflow["error_instances"] == 1
     assert workflow["instances_by_state"] == {
         "in_review": 3,
@@ -97,3 +97,12 @@ async def test_overview_is_scoped_to_the_resolved_tenant(tmp_path):
     ).json()["workflow"]
     assert workflow["active_instances"] == 1
     assert workflow["instances_by_state"] == {"in_review": 1}
+
+
+async def test_tenant_overview_active_count_excludes_terminal_rows(tmp_path):
+    factory = await _seeded_factory(tmp_path / "ff.db")
+    client = TestClient(_app(factory, scoped=False))
+    stats = client.get("/flowforge/dashboard/api/overview").json()["stats"]
+    # All seven rows; terminal rows are payment_failed and closed (two claim rows).
+    assert stats["total_instances"] == 7
+    assert stats["active_instances"] == 5
