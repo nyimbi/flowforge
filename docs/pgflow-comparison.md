@@ -128,17 +128,17 @@ check it.
 
 | # | Recommendation | Status | Where |
 |---|---|---|---|
-| 1 | Fan-out (`fork_items`, parallel map) | Partial | `parallel_map` state runs: one token per item, advanced by `token_id`, joined by a `parallel_join` (`engine/fire.py`). The `fork_items` effect emits one outbox row per item with `index` and `total`. Ordered aggregation helper exists (`engine/map_items.py`) but the engine never calls it. |
-| 2 | Declarative execution policy | Partial | Top-level `execution` block, enforced by the outbox worker for `notify`, `fork_items`, and `emit_signal` (`flowforge-outbox-pg/worker.py`). Effect-level `retry` is accepted but not read. No jitter. Timeouts apply only to outbox dispatch. |
-| 3 | Startup definition verification | Done, drift depth not assessed | `flowforge verify` (`flowforge-cli/commands/verify.py`) and the `verify_on_startup` option of the FastAPI mount (`flowforge_fastapi/__init__.py`). |
-| 4 | SQL-first observability | Partial | `docs/sql/flowforge_observability_views.sql` exists. Coverage against the list above is not assessed. |
-| 5 | Why-blocked explainability | Done in engine and API | `FireBlocked` carries `reason`, `available_events`, `gate_denials`. The FastAPI fire response exposes it as `blocked`. The designer simulator uses different reason names (`simulation.ts`). |
-| 6 | Unified start and fire contract | Partial | Runtime idempotency keys are enforced (FastAPI). Cron, SQL, and webhook entry points are not assessed. |
-| 7 | Realtime progress stream | Partial | Instance SSE stream and JSON event snapshot endpoint (FastAPI). WebSocket fan-out adapters. Whether events come from the outbox or audit log is not assessed. |
-| 8 | Worker lifecycle hardening | Not assessed | |
-| 9 | DAG authoring view | Not started | |
-| 10 | Typed execution context | Not assessed | |
-| 11 | Cross-runtime startup verification | Not assessed | The expression parity fixture exists (`tests/cross_runtime`). Whether it runs at startup is not assessed. |
+| 1 | Fan-out (`fork_items`, parallel map) | Partial | Parallel map runs one token per item and joins them. Each branch's result is recorded at its index in `context.__map__`, so the aggregate is in item order (`engine/fire.py`, `engine/map_items.py`). `fork_items` emits one outbox row per item, and a failed row retries alone. A failing in-engine branch has no per-item retry counter. |
+| 2 | Declarative execution policy | Partial | Workflow `execution` and effect `retry` both reach the envelope for `notify`, `fork_items`, `emit_signal`, and `http_call`. Effect `retry` overrides only the fields it sets. The worker uses `compute_backoff_seconds` (linear by default, exponential with `backoff_multiplier`, capped, optional `jitter`). The validator warns when `retry` is set on an effect that emits no envelope. Timeouts apply to outbox dispatch only. Simulation and the admin UI do not show the policy. |
+| 3 | Startup definition verification | Done | `definition_fingerprint` (`dsl/fingerprint.py`). `mount_routers(expected_fingerprints=...)` fails startup on drift, an unpinned deployed definition, or a pin with no definition behind it. `flowforge verify` is unchanged. There is no command yet that prints pins. |
+| 4 | SQL-first observability | Done for derivable views | `docs/sql/flowforge_observability_views.sql` covers run timeline, per-state durations, stuck instances, outbox lag, retries, dead letters, and the audit timeline. The audit view previously read a table that does not exist. Gate denials are not persisted, so no view can show them. |
+| 5 | Why-blocked explainability | Done in engine and API | `FireBlocked` carries `reason`, `available_events`, and `gate_denials`. The FastAPI fire response exposes it as `blocked`. The designer simulator still uses different reason names (`simulation.ts`). |
+| 6 | Unified start and fire contract | Done for in-repo entry points | `FireRequest` and `fire_request` (`engine/request.py`) require an idempotency key. Applied keys are kept in the instance context, bounded to 256. HTTP events, timer, SLA, and hibernate wakes all use it. The repo has no cron, SQL, or webhook entry point. Replay and the CLI simulator call `fire` directly, which is intended. |
+| 7 | Realtime progress stream | Not done | Events are published only from the HTTP fire path, so timer, SLA, and signal transitions are not streamed. The doc asks for events driven from the outbox or audit stream. |
+| 8 | Worker lifecycle hardening | Done, except controlled restart | Leases are renewed by a heartbeat while a handler runs. Expired leases are reclaimed. Outcomes are dispatched, retried, dead, or no-handler. Each outcome and dispatch latency goes to the metrics port. Controlled restart is not addressed. |
+| 9 | DAG authoring view | Not started | Optional in the doc. No code. |
+| 10 | Typed execution context | Partial | `ExecutionContext.from_envelope` gives a frozen view of tenant, instance, correlation, JTBD provenance, and execution policy. Principal and trace identifiers are not on envelopes yet. |
+| 11 | Cross-runtime startup verification | Not done | The Python and TypeScript tests both read `expr_parity_v2.json` in CI. Nothing checks parity at startup. |
 
 Priority order from the list above, updated: items 1 and 2 are the ones with
 open gaps that block the DSL from being used as documented. The full DSL status,
