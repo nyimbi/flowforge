@@ -102,15 +102,10 @@ class RevocationList:
 		footprint stays bounded.  Emits the propagation-lag histogram
 		metric on the *first* True return per revocation event.
 		"""
-		self._evict_expired()
+		now = time.time()
+		self._evict_expired(now)
 		entry = self._entries.get((user_id, jti))
 		if entry is None:
-			return False
-		now = time.time()
-		if now > entry.expires_at:
-			# Expired between eviction pass and this lookup (race in tests
-			# with a mocked clock — handle defensively).
-			del self._entries[(user_id, jti)]
 			return False
 
 		# Emit propagation-lag metric once per revocation event.
@@ -137,15 +132,14 @@ class RevocationList:
 	# internals
 	# ------------------------------------------------------------------
 
-	def _evict_expired(self) -> None:
-		now = time.time()
+	def _evict_expired(self, now: float) -> None:
 		expired = [k for k, v in self._entries.items() if now > v.expires_at]
 		for k in expired:
 			del self._entries[k]
 
 	def __len__(self) -> int:
 		"""Return the number of live (non-expired) entries."""
-		self._evict_expired()
+		self._evict_expired(time.time())
 		return len(self._entries)
 
 
