@@ -526,9 +526,8 @@ def build_runtime_router(
 				if payload != last:
 					last = payload
 					yield f"event: instance\ndata: {payload}\n\n"
-					if inst.state.startswith("terminal_") or inst.state in {s.name for s in []}:
-						# terminal detection best-effort; client also sees terminal in payload.
-						pass
+					if str(inst.state).startswith("terminal_"):
+						return
 				await asyncio.sleep(1.0)
 
 		return StreamingResponse(_gen(), media_type="text/event-stream")

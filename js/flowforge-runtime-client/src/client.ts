@@ -329,6 +329,13 @@ export class FlowforgeClient {
       nextEventsViewSchema,
     );
   }
+
+  /**
+   * SSE endpoint URL for realtime instance progress updates.
+   */
+  instanceEventsUrl(instanceId: string): string {
+    return `${this.baseUrl}/instances/${encodeURIComponent(instanceId)}/events`;
+  }
 }
 
 // ---------------------------------------------------------------------------
