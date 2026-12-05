@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict
 
 from flowforge.dsl import WorkflowDef
 from flowforge.engine import Instance, fire as engine_fire, new_instance
+from flowforge.engine.request import FireRequest, fire_request
 from flowforge.ports.types import Principal
 
 from .auth import (
@@ -74,9 +75,10 @@ async def _fire_with_unit_of_work(
 	payload: dict[str, Any] | None,
 	principal: Principal,
 	tenant_id: str,
+	idempotency_key: str,
 	store: Any,
 ) -> Any:
-	"""Run ``engine_fire`` + ``store.put`` as a single unit of work.
+	"""Run ``fire_request`` + ``store.put`` as a single unit of work.
 
 	E-41 / FA-05: pre-fix, ``engine_fire`` mutated *instance* in place and
 	then a separate ``store.put`` ran independently.  If ``store.put``
@@ -102,13 +104,16 @@ async def _fire_with_unit_of_work(
 
 	pre_fire_snapshot = copy.deepcopy(instance)
 	expected_seq = len(pre_fire_snapshot.history)
-	result = await engine_fire(
+	result = await fire_request(
 		wd,
 		instance,
-		event,
-		payload=payload,
-		principal=principal,
-		tenant_id=tenant_id,
+		FireRequest(
+			event=event,
+			tenant_id=tenant_id,
+			idempotency_key=idempotency_key,
+			payload=payload,
+			principal=principal,
+		),
 	)
 	try:
 		if isinstance(store, OptimisticSnapshotStore):
@@ -442,6 +447,7 @@ def build_runtime_router(
 			payload=body.payload,
 			principal=principal,
 			tenant_id=tenant_id,
+			idempotency_key=key,
 			store=store,
 		)
 

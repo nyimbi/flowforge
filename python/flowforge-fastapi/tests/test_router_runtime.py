@@ -872,6 +872,7 @@ async def test_fire_with_unit_of_work_supports_transactional_and_rollback(
 		payload=None,
 		principal=principal,
 		tenant_id="t-1",
+		idempotency_key="test-key",
 		store=transactional_store,
 	)
 	assert result.new_state == "review"
@@ -889,6 +890,7 @@ async def test_fire_with_unit_of_work_supports_transactional_and_rollback(
 			payload=None,
 			principal=principal,
 			tenant_id="t-1",
+		idempotency_key="test-key",
 			store=FailingStore(),
 		)
 	assert instance.state == "review"
@@ -914,6 +916,7 @@ async def test_fire_with_unit_of_work_supports_transactional_and_rollback(
 		payload=None,
 		principal=principal,
 		tenant_id="t-1",
+		idempotency_key="test-key",
 		store=cas_store,
 	)
 	assert result.new_state == "approved"
