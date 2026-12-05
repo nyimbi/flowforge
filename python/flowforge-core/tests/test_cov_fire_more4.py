@@ -19,7 +19,7 @@ class _Tracing:
 
 async def test_fire_histogram_exception():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.metrics=_M()
+    ff.metrics=_M()
     wd=WorkflowDef.model_validate({"key":"t","version":"1","subject_kind":"s","initial_state":"a","states":[{"name":"a","kind":"manual_review"},{"name":"b","kind":"terminal_success"}],"transitions":[{"id":"t1","from_state":"a","to_state":"b","event":"go"}]})
     inst=new_instance(wd)
     res = await fire(wd, inst, "go", tenant_id="t1")
@@ -27,7 +27,7 @@ async def test_fire_histogram_exception():
 
 async def test_fire_with_tracing():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.tracing=_Tracing()
+    ff.tracing=_Tracing()
     wd=WorkflowDef.model_validate({"key":"t","version":"1","subject_kind":"s","initial_state":"a","states":[{"name":"a","kind":"manual_review"},{"name":"b","kind":"terminal_success"}],"transitions":[{"id":"t1","from_state":"a","to_state":"b","event":"go"}]})
     inst=new_instance(wd)
     res = await fire(wd, inst, "go", tenant_id="t1", jtbd_id="j", jtbd_version="1")

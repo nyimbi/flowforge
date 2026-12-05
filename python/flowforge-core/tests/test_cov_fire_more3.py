@@ -26,7 +26,7 @@ async def test_fork_items_propagates_jtbd_and_exec():
 
 async def test_concurrent_fire_metrics():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.metrics=_M()
+    ff.metrics=_M()
     wd=WorkflowDef.model_validate({"key":"t","version":"1","subject_kind":"s","initial_state":"a","states":[{"name":"a","kind":"manual_review"},{"name":"b","kind":"terminal_success"}],"transitions":[{"id":"t1","from_state":"a","to_state":"b","event":"go"}]})
     inst=new_instance(wd)
     _FIRING_INSTANCES.add(inst.id)
@@ -38,7 +38,7 @@ async def test_concurrent_fire_metrics():
 
 async def test_unknown_token_metrics():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.metrics=_M()
+    ff.metrics=_M()
     wd=WorkflowDef.model_validate({"key":"t","version":"1","subject_kind":"s","initial_state":"a","states":[{"name":"a","kind":"manual_review"},{"name":"b","kind":"terminal_success"}],"transitions":[{"id":"t1","from_state":"a","to_state":"b","event":"go"}]})
     inst=new_instance(wd)
     with pytest.raises(Exception):

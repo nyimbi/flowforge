@@ -16,7 +16,7 @@ def _wd():
 
 async def test_concurrent_fire_no_metrics():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.metrics=None
+    ff.metrics=None
     wd=_wd(); inst=new_instance(wd)
     _FIRING_INSTANCES.add(inst.id)
     try:
@@ -27,14 +27,14 @@ async def test_concurrent_fire_no_metrics():
 
 async def test_unknown_token_no_metrics():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.metrics=None
+    ff.metrics=None
     wd=_wd(); inst=new_instance(wd)
     with pytest.raises(Exception):
         await fire(wd, inst, "go", tenant_id="t1", token_id="nope")
 
 async def test_fire_no_metrics_histogram():
     ff.reset_to_fakes()
-    cfg=ff.current(); cfg.metrics=None
+    ff.metrics=None
     wd=_wd(); inst=new_instance(wd)
     res = await fire(wd, inst, "go", tenant_id="t1")
     assert res.matched_transition_id=="t1"
