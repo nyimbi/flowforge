@@ -281,7 +281,7 @@ class Trigger(BaseModel):
 		if self.kind == "cron":
 			if self.expr is None or self.every_seconds is not None or self.at is not None:
 				raise ValueError("cron trigger needs expr only")
-			if self.expr is not None:
+			if self.expr is not None:  # pragma: no branch
 				fields = self.expr.split()
 				if len(fields) != 5:
 					raise ValueError("cron trigger needs expr only")

@@ -87,3 +87,68 @@ def test_signature_too_large():
     spec = _spec([Field(id="s", kind="signature")])
     errs = validate_form_values(spec, {"s": "data:image/png;base64," + payload})
     assert any(e.code == "format" for e in errs)
+
+
+def test_text_min_length_and_pattern():
+    spec = _spec([Field(id="x", kind="text", validation={"min_length": 3, "pattern": "^[A-Z]+$"})])
+    assert any(e.code == "min_length" for e in validate_form_values(spec, {"x": "ab"}))
+    assert any(e.code == "pattern" for e in validate_form_values(spec, {"x": "abc"}))
+    assert validate_form_values(spec, {"x": "ABC"}) == []
+
+
+def test_text_wrong_type():
+    spec = _spec([Field(id="x", kind="text")])
+    assert any(e.code == "type" for e in validate_form_values(spec, {"x": 1}))
+
+
+def test_number_min_max():
+    spec = _spec([Field(id="x", kind="number", validation={"min": 1, "max": 3})])
+    assert any(e.code == "min" for e in validate_form_values(spec, {"x": 0}))
+    assert any(e.code == "max" for e in validate_form_values(spec, {"x": 4}))
+    assert validate_form_values(spec, {"x": 2}) == []
+
+
+def test_number_wrong_type():
+    spec = _spec([Field(id="x", kind="number")])
+    assert any(e.code == "type" for e in validate_form_values(spec, {"x": "a"}))
+
+
+def test_money_bad_currency_and_type():
+    spec = _spec([Field(id="x", kind="money")])
+    assert any(e.code == "format" for e in validate_form_values(spec, {"x": "not a dict"}))
+    assert any(e.code == "format" for e in validate_form_values(spec, {"x": {"amount": "1", "currency": "usd"}}))
+
+
+def test_date_and_datetime_formats():
+    spec = _spec([Field(id="d", kind="date"), Field(id="t", kind="datetime")])
+    assert any(e.field == "d" and e.code == "format" for e in validate_form_values(spec, {"d": "bad"}))
+    assert any(e.field == "t" and e.code == "format" for e in validate_form_values(spec, {"t": "bad"}))
+    assert validate_form_values(spec, {"d": "2026-01-01", "t": "2026-01-01T00:00:00Z"}) == []
+
+
+def test_party_ref_document_ref_lookup():
+    spec = _spec([Field(id="p", kind="party_ref"), Field(id="d", kind="document_ref"), Field(id="l", kind="lookup")])
+    errs = validate_form_values(spec, {"p": 1, "d": 2, "l": 3})
+    assert len(errs) == 3
+    assert validate_form_values(spec, {"p": "x", "d": "y", "l": "z"}) == []
+
+
+def test_email_phone_address_file_boolean():
+    spec = _spec([
+        Field(id="e", kind="email"), Field(id="p", kind="phone"),
+        Field(id="a", kind="address"), Field(id="f", kind="file"),
+        Field(id="b", kind="boolean"),
+    ])
+    errs = validate_form_values(spec, {"e": "bad", "p": "abc", "a": {}, "f": 1, "b": "yes"})
+    codes = {(e.field, e.code) for e in errs}
+    assert ("e", "pattern") in codes
+    assert ("p", "pattern") in codes
+    assert ("a", "format") in codes
+    assert ("f", "type") in codes
+    assert ("b", "type") in codes
+    assert validate_form_values(spec, {"e": "a@b.com", "p": "+254 700", "a": {"line1": "x", "city": "y", "country": "KE"}, "f": "x", "b": True}) == []
+
+
+def test_signature_bad_prefix():
+    spec = _spec([Field(id="s", kind="signature")])
+    assert any(e.code == "format" for e in validate_form_values(spec, {"s": "not-a-data-uri"}))

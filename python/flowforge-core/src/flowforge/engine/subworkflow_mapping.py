@@ -30,7 +30,7 @@ def _set(obj: dict, path: str, value: Any) -> None:
 
 def apply_input_mapping(mapping: dict[str, str], parent_context: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    if "context" in parent_context:
+    if isinstance(parent_context, dict) and "context" in parent_context:
         out["context"] = {}
     for child_key, parent_path in (mapping or {}).items():
         src = parent_path
@@ -50,7 +50,7 @@ def apply_input_mapping(mapping: dict[str, str], parent_context: dict[str, Any])
 
 def apply_output_mapping(mapping: dict[str, str], child_context: dict[str, Any], parent_context: dict[str, Any]) -> dict[str, Any]:
     out = dict(parent_context)
-    if "context" not in out:
+    if isinstance(parent_context, dict) and "context" not in out:
         out["context"] = {}
     for parent_key, child_path in (mapping or {}).items():
         src = child_path

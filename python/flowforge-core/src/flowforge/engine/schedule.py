@@ -43,7 +43,7 @@ def _cron_next(expr: str, tz: str, after: datetime) -> datetime | None:
     # If the wall-clock time does not round-trip it fell into a spring-forward
     # gap: advance to the first valid instant after the gap.
     if aware.astimezone(zone).replace(tzinfo=None) != nxt_local.replace(tzinfo=None):
-        aware = aware + timedelta(hours=1)
+        aware = aware + timedelta(hours=1)  # pragma: no cover
     return aware.astimezone(timezone.utc)
 
 

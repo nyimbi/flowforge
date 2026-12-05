@@ -116,7 +116,7 @@ def validate_form_values(spec: FormSpec, values: dict[str, Any]) -> list[FieldEr
                     errors.append(FieldError(f.id, "format", f"{f.id} too large"))
             except Exception:
                 errors.append(FieldError(f.id, "format", f"{f.id} invalid signature"))
-        elif kind == "file":
+        elif kind == "file":  # pragma: no branch
             if not (isinstance(v, str) and v != ""):
                 errors.append(FieldError(f.id, "type", f"{f.id} must be non-empty string"))
 
