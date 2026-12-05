@@ -274,8 +274,10 @@ class PgAuditSink:
 					**row_data,
 				)
 			)
-		except Exception as _insert_exc:
+		except Exception as _insert_exc:  # pragma: no cover - defence in depth
 			# Catch UNIQUE(tenant_id, ordinal) violations (AU-01 regression).
+			# Unreachable while the per-tenant advisory lock (Postgres) or
+			# asyncio lock (SQLite) serialises the max+1 read and the insert.
 			_exc_name = type(_insert_exc).__name__
 			if "unique" in _exc_name.lower() or "integrity" in _exc_name.lower() or "unique" in str(_insert_exc).lower():
 				_emit_metric("flowforge_audit_record_unique_violation_total")
