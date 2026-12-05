@@ -533,6 +533,19 @@ def build_runtime_router(
 		return StreamingResponse(_gen(), media_type="text/event-stream")
 
 
+	@router.get("/instances/{instance_id}/events/snapshot", response_model=InstanceView)
+	async def instance_event_snapshot(
+		instance_id: str,
+		store: InstanceStore = Depends(get_instance_store),
+		_: Principal = Depends(_principal),
+		tenant_id: str = Depends(_tenant_id),
+	) -> InstanceView:
+		"""JSON projection/snapshot for consumers (non-SSE)."""
+		instance = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
+		if instance is None:
+			raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown instance: {instance_id}")
+		return _to_view(instance)
+
 	@router.get("/instances/{instance_id}/next", response_model=NextEventsView)
 	async def next_events(
 		instance_id: str,
