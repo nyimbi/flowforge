@@ -57,6 +57,12 @@ export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "dif
 
 export interface DesignerProps {
 	workflow?: WorkflowDef;
+	/**
+	 * View-only mode for roles that may read but not change a workflow. Disables
+	 * form controls, canvas dragging and connecting, and editing shortcuts. The
+	 * host still enforces permissions on save; this only shapes the UI.
+	 */
+	readOnly?: boolean;
 	form?: FormSpec | null;
 	/**
 	 * Host-provided node palette extensions. Defaults are included unless
@@ -372,6 +378,7 @@ const EmptyCanvasState = ({ onAddState, onLoadTemplate }: EmptyCanvasStateProps)
 
 interface EditableCanvasProps {
 	store: DesignerStore;
+	readOnly: boolean;
 	withReactFlow: boolean;
 	nodePalette: readonly DesignerNodePaletteItem[];
 	selectedNodeIds: string[];
@@ -386,6 +393,7 @@ interface EditableCanvasProps {
 
 const EditableCanvas = ({
 	store,
+	readOnly,
 	withReactFlow,
 	nodePalette,
 	selectedNodeIds,
@@ -725,7 +733,8 @@ const EditableCanvas = ({
 					<ReactFlow
 						nodes={displayNodes}
 						nodeTypes={flowchartNodeTypes}
-						nodesDraggable={layoutMode === "free"}
+						nodesDraggable={layoutMode === "free" && !readOnly}
+						nodesConnectable={!readOnly}
 						edges={edges}
 						onInit={setReactFlowInstance}
 						onNodesChange={onNodesChange}
@@ -853,6 +862,7 @@ export const Designer = ({
 	initialTab = "canvas",
 	className,
 	style,
+	readOnly = false,
 }: DesignerProps): JSX.Element => {
 	const internalStore = useMemo(
 		() =>
@@ -996,7 +1006,7 @@ export const Designer = ({
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if (isEditableKeyTarget(event.target)) return;
+			if (readOnly || isEditableKeyTarget(event.target)) return;
 			const key = event.key.toLowerCase();
 			const commandKey = event.ctrlKey || event.metaKey;
 
@@ -1083,6 +1093,11 @@ export const Designer = ({
 			className={rootClassName}
 			style={style}
 		>
+			{readOnly ? (
+				<p role="status" data-testid="designer-readonly" style={{ margin: 0, padding: "6px 10px", fontSize: 12, background: "#fff7ed", color: "#92400e" }}>
+					Read-only: you can view this workflow but not change it.
+				</p>
+			) : null}
 			<header data-testid="designer-toolbar" className="ff-designer__toolbar">
 				<nav aria-label="Designer tabs" className="ff-designer__tabs">
 					{(["canvas", "form", "validation", "simulation", "diff"] as DesignerTab[]).map(
@@ -1135,11 +1150,17 @@ export const Designer = ({
 				<button type="button" data-testid="status-goto-validation" onClick={() => setTab("validation")} style={{ marginLeft: "auto", fontSize: 12 }}>Open validation</button>
 			</div>
 
+			{/* Editing controls are disabled in read-only mode. Tabs stay usable so viewers can read every view. */}
+			<fieldset
+				disabled={readOnly && (tab === "canvas" || tab === "form")}
+				style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: "contents" }}
+			>
 			<main data-testid="designer-main" className="ff-designer__main">
 				{tab === "canvas" ? (
 					<>
 						<EditableCanvas
 							store={store}
+							readOnly={readOnly}
 							withReactFlow={withReactFlow}
 							nodePalette={activeNodePalette}
 							selectedNodeIds={selectedNodeIds}
@@ -1178,6 +1199,7 @@ export const Designer = ({
 					)
 				) : null}
 			</main>
+			</fieldset>
 
 			{commandOpen ? (
 				<div data-testid="command-palette" role="dialog" aria-label="Command palette" style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.35)", display: "grid", placeItems: "start center", paddingTop: 80, zIndex: 50 }} onClick={() => { setCommandOpen(false); setCommandQuery(""); }}>

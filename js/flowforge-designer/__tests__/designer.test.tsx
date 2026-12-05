@@ -565,3 +565,29 @@ describe("Form builder guardrails", () => {
 		expect(screen.getByTestId("form-guardrail-FORM_NO_OPTIONS")).toHaveAttribute("data-severity", "error");
 	});
 });
+
+describe("Read-only mode", () => {
+	it("disables editing controls, keeps tabs usable, and ignores editing shortcuts", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow(), form: sampleForm() });
+		render(<Designer store={store} readOnly withReactFlow={false} />);
+		expect(screen.getByTestId("designer-readonly")).toHaveTextContent("Read-only");
+
+		fireEvent.click(screen.getByTestId("canvas-state-in_review"));
+		expect(screen.getByTestId("state-name-input")).toBeDisabled();
+
+		fireEvent.click(screen.getByTestId("tab-simulation"));
+		expect(screen.getByTestId("simulation-events")).not.toBeDisabled();
+
+		act(() => {
+			store.getState().updateState("in_review", { name: "Changed by host" });
+		});
+		fireEvent.keyDown(window, { key: "z", ctrlKey: true });
+		expect(store.getState().workflow.states.find((st) => st.id === "in_review")?.name).toBe("Changed by host");
+	});
+
+	it("does not show the banner or disable controls when editable", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+		expect(screen.queryByTestId("designer-readonly")).toBeNull();
+	});
+});
