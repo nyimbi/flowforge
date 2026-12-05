@@ -840,9 +840,7 @@ async def _fire_locked(
 
 	if chosen is None:
 		available = sorted({t.event for t in wd.transitions if t.from_state == instance.state})
-		if _is_terminal(wd, instance.state) or instance.state.startswith("terminal_"):
-			reason = "terminal"
-		elif not candidates:
+		if not candidates:
 			reason = "no_matching_transition"
 		elif gate_denials:
 			reason = "gate_blocked"
@@ -855,7 +853,7 @@ async def _fire_locked(
 			None,
 			[],
 			instance.state,
-			terminal=_is_terminal(wd, instance.state) or instance.state.startswith("terminal_"),
+			terminal=False,
 			blocked=FireBlocked(reason=reason, event=event, state=instance.state, available_events=available, gate_denials=gate_denials),
 		)
 
