@@ -81,6 +81,12 @@ export const SimulationPanel = ({ store }: SimulationPanelProps): JSX.Element =>
 			<dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 12px", margin: 0 }}>
 				<dt>Initial state</dt>
 				<dd data-testid="simulation-initial">{workflow.initial_state || "(unset)"}</dd>
+				<dt>Run timeout</dt>
+				<dd data-testid="simulation-run-timeout">
+					{workflow.execution?.timeout_seconds
+						? `${workflow.execution.timeout_seconds} s, checked before any side effect is written`
+						: "none"}
+				</dd>
 				<dt>Final state</dt>
 				<dd data-testid="simulation-final">{result.final_state ?? "(none)"}</dd>
 				<dt>Terminated</dt>
