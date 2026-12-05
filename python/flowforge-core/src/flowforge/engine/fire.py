@@ -24,6 +24,7 @@ the direct-dispatch failure surfaces.
 """
 
 from __future__ import annotations
+from datetime import datetime, timedelta, timezone
 
 import copy
 import json
@@ -270,6 +271,33 @@ def _execution_for(effect: Effect, ctx: dict[str, Any]) -> dict[str, Any] | None
 	if effect.retry is not None:
 		policy.update(effect.retry.model_dump(exclude_unset=True))
 	return policy or None
+
+
+def _timer_envelope(
+    kind,
+    *,
+    instance,
+    tenant_id,
+    state,
+    timer_kind,
+    event,
+    due_at,
+):
+    return OutboxEnvelope(
+        kind=kind,
+        tenant_id=tenant_id,
+        body={
+            "instance_id": instance.id,
+            "tenant_id": tenant_id,
+            "state": state,
+            "seq": instance.seq,
+            "kind": timer_kind,
+            "event": event,
+            "due_at": due_at.isoformat() if due_at is not None else None,
+        },
+        correlation_id=instance.id,
+        dedupe_key=f"{kind}:{instance.id}:{state}:{timer_kind}:{instance.seq}",
+    )
 
 
 def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tuple[list[AuditEvent], list[OutboxEnvelope]]:
@@ -623,6 +651,7 @@ async def _fire_locked(
 	rollback-on-failure path is unambiguously distinct from the gate's
 	cleanup.
 	"""
+	_now = datetime.now(timezone.utc)
 	_run_started = time.monotonic()
 
 	# -----------------------------------------------------------------------
@@ -1026,7 +1055,16 @@ async def _fire_locked(
 				)
 			elif _new_state_def.kind == "timer":
 				begin_timer(instance, _new_state_def)
-				_entry_audits, _entry_outboxes = [], []
+				_ts = getattr(_new_state_def, "timer_seconds", None) or 0
+				_entry_audits, _entry_outboxes = [], [_timer_envelope(
+					"wf.timer.armed",
+					instance=instance,
+					tenant_id=tenant_id,
+					state=instance.state,
+					timer_kind="timer",
+					event="timer_elapsed",
+					due_at=_now + timedelta(seconds=_ts),
+				)]
 			else:
 				_entry_audits, _entry_outboxes = [], _enter_subworkflow(
 					wd, instance, _new_state_def, tenant_id=tenant_id,
@@ -1036,6 +1074,34 @@ async def _fire_locked(
 			raise
 		audits.extend(_entry_audits)
 		outboxes.extend(_entry_outboxes)
+
+	# SLA arming (S-16)
+	if _new_state_def is not None and getattr(_new_state_def, "sla", None) is not None:
+		_sla = _new_state_def.sla
+		_breach = getattr(_sla, "breach_seconds", None)
+		if _breach:
+			# sla_breach
+			outboxes.append(_timer_envelope(
+				"wf.timer.armed",
+				instance=instance,
+				tenant_id=tenant_id,
+				state=instance.state,
+				timer_kind="sla_breach",
+				event="sla_breach",
+				due_at=_now + timedelta(seconds=_breach),
+			))
+			_wp = getattr(_sla, "warn_pct", None)
+			if _wp is not None:
+				_warn = int(_breach * _wp // 100)
+				outboxes.append(_timer_envelope(
+					"wf.timer.armed",
+					instance=instance,
+					tenant_id=tenant_id,
+					state=instance.state,
+					timer_kind="sla_warn",
+					event="sla_warn",
+					due_at=_now + timedelta(seconds=_warn),
+				))
 
 	# Always audit the transition itself.  jtbd_id / jtbd_version are
 	# included when present so dashboards can GROUP BY jtbd_id (E-10).
