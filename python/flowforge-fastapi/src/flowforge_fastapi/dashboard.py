@@ -1216,6 +1216,46 @@ def make_dashboard_router(
             "outbox_backlog": outbox_backlog,
         }
 
+    async def _workflow_summary(*, tenant_id: str, def_key: str) -> dict[str, Any]:
+        """Instance counts for one workflow definition, scoped to the tenant when set.
+
+        Uses the (tenant_id, def_key) index. The key is a bound parameter, so
+        the query text is constant.
+        """
+        params: dict[str, Any] = {"def_key": def_key}
+        scope = " WHERE def_key = :def_key"
+        if tenant_id:
+            params["tenant_id"] = tenant_id
+            scope += " AND tenant_id = :tenant_id"
+        active = await _scalar(
+            "SELECT COUNT(*) FROM workflow_instances"
+            + scope
+            + " AND state NOT LIKE 'terminal%' "
+            "AND lower(state) NOT IN "
+            "('complete', 'completed', 'done', 'success', 'error', 'failed')",
+            params,
+        )
+        failed = await _scalar(
+            "SELECT COUNT(*) FROM workflow_instances"
+            + scope
+            + " AND (lower(state) LIKE '%error%' OR lower(state) LIKE '%fail%')",
+            params,
+        )
+        by_state = await _query(
+            "SELECT state, COUNT(*) AS instances FROM workflow_instances"
+            + scope
+            + " GROUP BY state",
+            params,
+        )
+        return {
+            "key": def_key,
+            "active_instances": int(active or 0),
+            "error_instances": int(failed or 0),
+            "instances_by_state": {
+                str(row["state"]): int(row["instances"]) for row in by_state
+            },
+        }
+
     def _json(data: Any) -> JSONResponse:
         return JSONResponse(jsonable_encoder(data))
 
@@ -1302,7 +1342,10 @@ def make_dashboard_router(
     # ------------------------------------------------------------------
 
     @router.get("/api/overview", response_class=JSONResponse)
-    async def overview_api(tenant_id: str = Depends(_tenant_dep)) -> JSONResponse:
+    async def overview_api(
+        workflow_key: str = "",
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> JSONResponse:
         stats = await _overview_stats(tenant_id=tenant_id)
         health_label, health_tone = _health_tone(
             pending_tasks=stats["pending_tasks"],
@@ -1310,16 +1353,19 @@ def make_dashboard_router(
             error_instances=stats["error_instances"],
         )
         recent_events = await _audit_rows(tenant_id=tenant_id, limit=10)
-        return _json(
-            {
-                "stats": stats,
-                "health": {
-                    "label": health_label,
-                    "tone": health_tone,
-                },
-                "recent_events": recent_events,
-            }
-        )
+        payload: dict[str, Any] = {
+            "stats": stats,
+            "health": {
+                "label": health_label,
+                "tone": health_tone,
+            },
+            "recent_events": recent_events,
+        }
+        if workflow_key:
+            payload["workflow"] = await _workflow_summary(
+                tenant_id=tenant_id, def_key=workflow_key
+            )
+        return _json(payload)
 
     @router.get("/api/health", response_class=JSONResponse)
     async def health_api(tenant_id: str = Depends(_tenant_dep)) -> JSONResponse:
