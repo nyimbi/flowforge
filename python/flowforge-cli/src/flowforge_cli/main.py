@@ -49,6 +49,7 @@ from .commands import (
 	status,
 	upgrade_deps,
 	validate,
+	verify,
 )
 
 app = typer.Typer(
@@ -122,6 +123,7 @@ jtbd_generate.register(app)
 regen_catalog.register(app)
 regen_explain.register(app)
 validate.register(app)
+verify.register(app)
 simulate.register(app)
 diff.register(app)
 replay.register(app)
