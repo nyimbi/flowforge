@@ -1,0 +1,1 @@
+["manual_review", "automatic", "parallel_fork", "parallel_join", "parallel_map", "hibernate", "timer", "signal_wait", "subworkflow", "terminal_success", "terminal_fail"]
