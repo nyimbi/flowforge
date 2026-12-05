@@ -178,10 +178,30 @@ class State(BaseModel):
 	timer_seconds: int | None = PField(default=None, ge=1)
 	# signal_wait: event name the instance waits for; outgoing transitions use it
 	signal_name: str | None = None
-	subworkflow_input: dict[str, Any] = PField(default_factory=dict)
-	subworkflow_output: dict[str, Any] = PField(default_factory=dict)
-	subworkflow_close: Literal["request_cancel", "allow", "force"] = "request_cancel"
-	subworkflow_timeout_seconds: int | None = None
+	subworkflow_input: dict[str, str] = PField(default_factory=dict)
+	subworkflow_output: dict[str, str] = PField(default_factory=dict)
+	subworkflow_close: Literal["terminate", "abandon", "request_cancel"] = "request_cancel"
+	subworkflow_timeout_seconds: int | None = PField(default=None, ge=1)
+
+	@model_validator(mode="after")
+	def _subworkflow_mapping_valid(self) -> "State":
+		import re
+		in_re = re.compile(r"^context(\.[A-Za-z_][A-Za-z0-9_]*)+$")
+		out_key_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+		for k, v in (self.subworkflow_input or {}).items():
+			if not in_re.match(v or ""):
+				raise ValueError(f"invalid mapping path: {v}")
+		for k, v in (self.subworkflow_output or {}).items():
+			if not out_key_re.match(k or ""):
+				raise ValueError(f"invalid mapping path: {k}")
+			if not in_re.match(v or ""):
+				raise ValueError(f"invalid mapping path: {v}")
+		has_mapping = bool(self.subworkflow_input) or bool(self.subworkflow_output)
+		if has_mapping and self.kind != "subworkflow":
+			raise ValueError(f"subworkflow mapping on non-subworkflow state: {self.name}")
+		if self.kind == "subworkflow" and not self.subworkflow_key:
+			raise ValueError(f"subworkflow_key required for state {self.name}")
+		return self
 
 
 class Transition(BaseModel):

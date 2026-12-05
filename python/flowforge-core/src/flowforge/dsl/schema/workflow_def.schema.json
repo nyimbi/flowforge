@@ -129,9 +129,9 @@
         "subworkflow_close": {
           "type": "string",
           "enum": [
-            "request_cancel",
-            "allow",
-            "force"
+            "terminate",
+            "abandon",
+            "request_cancel"
           ],
           "default": "request_cancel"
         },
