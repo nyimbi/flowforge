@@ -62,7 +62,8 @@ def _build_app() -> FastAPI:
 	return app
 
 
-CLIENT = TestClient(_build_app(), raise_server_exceptions=False)
+CLIENT = TestClient(_build_app())
+CLIENT.raise_server_exceptions = False
 
 
 class Handler(BaseHTTPRequestHandler):
