@@ -476,8 +476,16 @@ async def fire(
 			if _m is not None and hasattr(_m, "record_histogram"):
 				try:
 					_m.record_histogram(
-						FIRE_DURATION_HISTOGRAM, _dur,
-						{"event": event, "tenant_id": tenant_id},
+						FIRE_DURATION_HISTOGRAM,
+						_dur,
+						{
+							"event": event,
+							"tenant_id": tenant_id,
+							"def_key": wd.key,
+							"state": result.new_state if "result" in locals() and result is not None else instance.state,
+							"jtbd_id": jtbd_id or "",
+							"jtbd_version": jtbd_version or "",
+						},
 					)
 				except Exception as _exc:
 					_log.debug("metrics record_histogram failed (fire_duration): %s", _exc)

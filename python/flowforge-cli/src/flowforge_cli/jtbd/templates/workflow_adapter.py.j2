@@ -171,6 +171,8 @@ async def fire_event(
 				payload=payload or {},
 				principal=principal,
 				tenant_id=tenant_id,
+				jtbd_id=WORKFLOW_KEY,
+				jtbd_version=wd.version,
 			)
 		else:
 			store = SqlAlchemySnapshotStore(
