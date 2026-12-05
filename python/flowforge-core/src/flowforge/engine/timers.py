@@ -95,7 +95,7 @@ class TimerScheduler:
 		principal: Any = None,
 		dispatch_ports: bool = True,
 	) -> list[TimerResult]:
-		from .fire import fire
+		from .request import FireRequest, fire_request
 
 		now = now or datetime.now(timezone.utc)
 		results: list[TimerResult] = []
@@ -103,12 +103,15 @@ class TimerScheduler:
 			if not timer_due(cand.instance, now=now):
 				continue
 			try:
-				result = await fire(
+				result = await fire_request(
 					cand.wd,
 					cand.instance,
-					TIMER_ELAPSED_EVENT,
-					tenant_id=tenant_id,
-					principal=principal,
+					FireRequest(
+						event=TIMER_ELAPSED_EVENT,
+						tenant_id=tenant_id,
+						idempotency_key=f"timer:{cand.instance.id}:{cand.instance.seq}",
+						principal=principal,
+					),
 					dispatch_ports=dispatch_ports,
 				)
 				results.append(TimerResult(cand.instance.id, cand.instance.state, True, result))

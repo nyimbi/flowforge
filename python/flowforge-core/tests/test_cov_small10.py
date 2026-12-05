@@ -20,7 +20,7 @@ async def test_wake_scheduler_exception_path(monkeypatch):
 	from flowforge.engine import hibernate as hmod
 	async def boom(*a, **k):
 		raise RuntimeError("boom")
-	monkeypatch.setattr(hmod, "fire", boom)
+	monkeypatch.setattr("flowforge.engine.request.fire", boom)
 	class Cand:
 		pass
 	c = Cand()
@@ -40,7 +40,7 @@ async def test_sla_exception_path(monkeypatch):
 	from flowforge.engine import sla_scheduler as smod
 	async def boom(*a, **k):
 		raise RuntimeError("boom")
-	monkeypatch.setattr(smod, "fire", boom)
+	monkeypatch.setattr("flowforge.engine.request.fire", boom)
 	res = await check_sla_breaches([cand], now=now+timedelta(seconds=20), tenant_id="t1")
 	assert res[0].fired is False
 	assert "boom" in (res[0].error or "")

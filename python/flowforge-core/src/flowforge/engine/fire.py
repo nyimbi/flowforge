@@ -172,6 +172,7 @@ class FireResult:
 	audit_events: list[AuditEvent] = field(default_factory=list)
 	outbox_envelopes: list[OutboxEnvelope] = field(default_factory=list)
 	blocked: FireBlocked | None = None
+	duplicate: bool = False
 
 
 def new_instance(

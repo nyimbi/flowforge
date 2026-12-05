@@ -22,6 +22,7 @@ from typing import Any
 
 from ..dsl.workflow_def import WorkflowDef
 from ..engine.fire import fire, FireResult, Instance
+from ..engine.request import FireRequest, fire_request
 from .timers import elapsed_seconds
 
 _log = logging.getLogger(__name__)
@@ -108,13 +109,16 @@ async def check_sla_breaches(
 		assert breach_s is not None
 
 		try:
-			result = await fire(
+			result = await fire_request(
 				candidate.wd,
 				candidate.instance,
-				"sla_breach",
-				payload={"elapsed_seconds": elapsed, "breach_seconds": breach_s},
-				tenant_id=tenant_id,
-				principal=principal,
+				FireRequest(
+					event="sla_breach",
+					tenant_id=tenant_id,
+					idempotency_key=f"sla:{candidate.instance.id}:{candidate.instance.seq}",
+					payload={"elapsed_seconds": elapsed, "breach_seconds": breach_s},
+					principal=principal,
+				),
 				dispatch_ports=dispatch_ports,
 			)
 			_log.info(

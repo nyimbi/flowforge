@@ -43,6 +43,7 @@ from typing import Any
 
 from ..dsl.workflow_def import State, WorkflowDef
 from ..engine.fire import Instance, FireResult, fire
+from ..engine.request import FireRequest, fire_request
 
 _log = logging.getLogger(__name__)
 
@@ -210,13 +211,16 @@ class WakeScheduler:
 				continue
 
 			try:
-				result = await fire(
+				result = await fire_request(
 					cand.wd,
 					cand.instance,
-					"wake",
-					payload={"woken_at": now.isoformat()},
-					tenant_id=tenant_id,
-					principal=principal,
+					FireRequest(
+						event="wake",
+						tenant_id=tenant_id,
+						idempotency_key=f"wake:{cand.instance.id}:{cand.instance.seq}",
+						payload={"woken_at": now.isoformat()},
+						principal=principal,
+					),
 					dispatch_ports=dispatch_ports,
 				)
 				# Compact history on successful wake
