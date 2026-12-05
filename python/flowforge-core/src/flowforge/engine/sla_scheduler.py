@@ -151,5 +151,21 @@ async def check_sla_breaches(
 
 
 def escalation_tick(now, instances=None):
-    """Compute due escalation runs (M1 U1-9). Pure planning hook."""
-    return []
+    """Compute due escalation runs (M1 U1-9). Pure planning hook.
+
+    instances: list of dicts with keys: escalations, trigger_kind, breach_due_at, runs.
+    Returns list of planned-run dicts.
+    """
+    from .escalation import plan_escalations
+    out = []
+    for inst in (instances or []):
+        runs = plan_escalations(
+            inst.get("escalations", []),
+            trigger_kind=inst.get("trigger_kind", "sla_breach"),
+            breach_due_at=inst["breach_due_at"],
+            now=now,
+            runs=inst.get("runs", []),
+        )
+        for r in runs:
+            out.append({"instance_id": inst.get("instance_id"), "run": r})
+    return out
