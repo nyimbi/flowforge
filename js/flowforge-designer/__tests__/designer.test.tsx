@@ -536,3 +536,17 @@ describe("Diff viewer actions", () => {
 		expect(screen.getByRole("button", { name: "Unaccept" })).toBeInTheDocument();
 	});
 });
+
+describe("Simulation scenarios", () => {
+	it("reports pass and fail per scenario line and flags malformed lines", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+		fireEvent.click(screen.getByTestId("tab-simulation"));
+		fireEvent.change(screen.getByTestId("scenario-input"), {
+			target: { value: "ok | begin_review | in_review\nbad | begin_review | draft\nmalformed" },
+		});
+		expect(screen.getByTestId("scenario-row-0")).toHaveAttribute("data-passed", "true");
+		expect(screen.getByTestId("scenario-row-1")).toHaveAttribute("data-passed", "false");
+		expect(screen.getByRole("alert")).toHaveTextContent("line 3");
+	});
+});

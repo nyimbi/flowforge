@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type JSX } from "react";
 
+import { parseScenarios, runScenarios } from "./scenarios.js";
 import { simulate } from "./simulation.js";
 import type { DesignerStore } from "./store.js";
 
@@ -64,6 +65,12 @@ export const SimulationPanel = ({ store, onResult }: SimulationPanelProps): JSX.
 		});
 	}, [result, onResult]);
 
+	const [scenarioText, setScenarioText] = useState("");
+	const scenarioRun = useMemo(() => {
+		const parsed = parseScenarios(scenarioText);
+		return { ...parsed, outcomes: runScenarios(workflow, parsed.scenarios) };
+	}, [scenarioText, workflow]);
+
 	const appendEvent = (ev: string): void => {
 		setEventsText((prev) => (prev.trim() ? `${prev.trim()} ${ev}` : ev));
 	};
@@ -94,6 +101,31 @@ export const SimulationPanel = ({ store, onResult }: SimulationPanelProps): JSX.
 					))}
 				</div>
 			) : null}
+			<details data-testid="simulation-scenarios" open={scenarioText.trim() !== ""}>
+				<summary>Scenarios ({scenarioRun.outcomes.filter((o) => o.passed).length}/{scenarioRun.outcomes.length} passing)</summary>
+				<p style={{ margin: "6px 0", fontSize: 12, color: "#475569" }}>
+					One per line: <code>name | events | expected state</code>, or <code>terminated</code> to require a terminal state.
+				</p>
+				<textarea
+					data-testid="scenario-input"
+					aria-label="Scenarios"
+					value={scenarioText}
+					onChange={(e) => setScenarioText(e.target.value)}
+					rows={4}
+					placeholder={"happy path | begin_review approve | terminated"}
+					style={{ width: "100%" }}
+				/>
+				{scenarioRun.errors.map((err) => (
+					<div key={err} role="alert" style={{ color: "#b91c1c", fontSize: 12 }}>{err}</div>
+				))}
+				<ul data-testid="scenario-results" style={{ margin: "6px 0", paddingLeft: 20 }}>
+					{scenarioRun.outcomes.map((o, idx) => (
+						<li key={`${o.name}-${idx}`} data-testid={`scenario-row-${idx}`} data-passed={o.passed}>
+							<strong>{o.passed ? "pass" : "fail"}</strong> {o.name}: expected <code>{o.expected}</code>, got <code>{o.actual ?? "(none)"}</code>
+						</li>
+					))}
+				</ul>
+			</details>
 			<dl style={{ display: "grid", gridTemplateColumns: "max-content 1fr", gap: "4px 12px", margin: 0 }}>
 				<dt>Initial state</dt>
 				<dd data-testid="simulation-initial">{workflow.initial_state || "(unset)"}</dd>
