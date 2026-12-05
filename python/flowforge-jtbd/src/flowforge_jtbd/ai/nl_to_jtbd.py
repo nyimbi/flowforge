@@ -705,9 +705,7 @@ class NlToJtbdGenerator:
                 quality_score, self.quality_threshold, attempt,
             )
 
-        # Should be unreachable, but safety net
-        if best_result is not None:
-            return best_result
+        # Reached only when the attempt budget is zero: best_result is still None.
         raise NlToJtbdError("NL→JTBD pipeline exhausted without a valid result")
 
     async def generate_many(
@@ -769,7 +767,7 @@ def _score_spec(spec: JtbdSpec) -> Any:
     try:
         from .quality import QualityScorer
         return QualityScorer().score_sync(spec.model_dump(mode="json"))
-    except Exception as exc:
+    except Exception as exc:  # pragma: no cover - defensive: scorer failure must not fail generation; no validated spec reaches it
         _log.debug("quality scoring failed (non-fatal): %s", exc)
         # Return a minimal stand-in so the pipeline can still proceed
         from .quality import QualityReport, DimensionScore

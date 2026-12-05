@@ -501,8 +501,7 @@ class BpmnImporter:
 			return elem
 		# bare BPMN
 		for elem in root.iter("process"):
-			if _local(elem.tag) == "process":
-				return elem
+			return elem
 		return None
 
 
