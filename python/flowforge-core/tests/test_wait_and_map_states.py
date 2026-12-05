@@ -389,3 +389,128 @@ def test_subworkflow_validator_requires_key_and_completion_event():
 	raw = _sub_wd().model_dump(mode="json", exclude_none=True)
 	raw["transitions"][1]["event"] = "finished"
 	assert any("subworkflow_complete" in e for e in validate(raw).errors)
+
+
+# ---------------------------------------------------------------- validator coverage
+
+
+@pytest.mark.parametrize("build", [_map_wd, _timer_wd, _signal_wd, _sub_wd])
+def test_valid_definitions_of_each_kind_pass_validation(build):
+	assert validate(build().model_dump(mode="json", exclude_none=True)).errors == []
+
+
+def test_hibernate_state_is_still_rejected():
+	raw = _timer_wd().model_dump(mode="json", exclude_none=True)
+	raw["states"][1]["kind"] = "hibernate"
+	raw["states"][1].pop("timer_seconds", None)
+	errors = validate(raw).errors
+	assert any("'hibernate' which is declared but not implemented" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+	"build, state_name",
+	[(_timer_wd, "cool"), (_signal_wd, "wait"), (_sub_wd, "call")],
+)
+def test_wait_state_without_outgoing_transition_is_rejected(build, state_name):
+	raw = build().model_dump(mode="json", exclude_none=True)
+	raw["transitions"] = [t for t in raw["transitions"] if t["from_state"] != state_name]
+	errors = validate(raw).errors
+	assert any(f"{state_name!r} has no outgoing transitions" in e for e in errors)
+
+
+def test_parallel_join_without_outgoing_transition_is_rejected():
+	raw = _map_wd().model_dump(mode="json", exclude_none=True)
+	raw["transitions"] = [t for t in raw["transitions"] if t["from_state"] != "gather"]
+	errors = validate(raw).errors
+	assert any("must have an outgoing transition" in e for e in errors)
+
+
+# ---------------------------------------------------------------- engine edge cases
+
+
+async def test_map_items_path_missing_completes_like_empty_list(monkeypatch):
+	ff.reset_to_fakes()
+	monkeypatch.setenv("FLOWFORGE_FORKS_ENABLED", "1")
+	wd = _map_wd()
+	inst = new_instance(wd, initial_context={})
+	res = await fire(wd, inst, "go", tenant_id="t")
+	assert inst.tokens.list() == []
+	assert inst.state == "done"
+	assert res.terminal is True
+
+
+async def test_empty_map_runs_effects_on_join_exit(monkeypatch):
+	ff.reset_to_fakes()
+	monkeypatch.setenv("FLOWFORGE_FORKS_ENABLED", "1")
+	wd = WorkflowDef.model_validate({
+		"key": "empty_effects",
+		"version": "1",
+		"subject_kind": "order",
+		"initial_state": "a",
+		"states": [
+			{"name": "a", "kind": "manual_review"},
+			{"name": "fan", "kind": "parallel_map", "fork_items_expr": "items"},
+			{"name": "work", "kind": "manual_review"},
+			{"name": "gather", "kind": "parallel_join"},
+			{"name": "done", "kind": "terminal_success"},
+		],
+		"transitions": [
+			{"id": "go", "event": "go", "from_state": "a", "to_state": "fan"},
+			{"id": "branch", "event": "map_item", "from_state": "fan", "to_state": "work"},
+			{"id": "item_done", "event": "item_done", "from_state": "work", "to_state": "gather"},
+			{
+				"id": "finish",
+				"event": "finish",
+				"from_state": "gather",
+				"to_state": "done",
+				"effects": [{"kind": "audit", "template": "map.finished"}],
+			},
+		],
+	})
+	inst = new_instance(wd, initial_context={"items": []})
+	res = await fire(wd, inst, "go", tenant_id="t")
+	assert inst.state == "done"
+	assert any(evt.kind == "map.finished" for evt in res.audit_events)
+
+
+def test_timer_due_is_false_without_a_timer_record():
+	from flowforge.engine.timers import timer_due
+
+	inst = new_instance(_timer_wd())
+	inst.state = "cool"
+	assert timer_due(inst) is False
+
+
+async def test_timer_scheduler_records_failed_fire_without_raising():
+	ff.reset_to_fakes()
+	wd = WorkflowDef.model_validate({
+		"key": "broken_timer",
+		"version": "1",
+		"subject_kind": "order",
+		"initial_state": "a",
+		"states": [
+			{"name": "a", "kind": "manual_review"},
+			{"name": "cool", "kind": "timer", "timer_seconds": 60},
+			{"name": "done", "kind": "terminal_success"},
+		],
+		"transitions": [
+			{"id": "go", "event": "go", "from_state": "a", "to_state": "cool"},
+			{
+				"id": "elapsed",
+				"event": "timer_elapsed",
+				"from_state": "cool",
+				"to_state": "done",
+				# An unknown operator fails at evaluation time in strict mode.
+				"effects": [{"kind": "set", "target": "x", "expr": {"no_such_op": [1]}}],
+			},
+		],
+	})
+	inst = new_instance(wd)
+	await fire(wd, inst, "go", tenant_id="t")
+	inst.context["__timer__"]["fire_at"] = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+
+	results = await TimerScheduler().check_timers([TimerCandidate(wd=wd, instance=inst)], tenant_id="t")
+	assert len(results) == 1
+	assert results[0].fired is False
+	assert results[0].error
+	assert inst.state == "cool"

@@ -1132,19 +1132,18 @@ def _enter_map_state(
 		instance.state = join_state
 		instance.history.append(f"map_empty:{state_def.name}->{join_state}")
 		instance.seq += 1
-		outgoing = sorted(
+		# The validator requires every parallel_join to have an outgoing transition.
+		after_join = max(
 			(t for t in wd.transitions if t.from_state == join_state),
-			key=lambda t: -t.priority,
+			key=lambda t: t.priority,
 		)
-		if outgoing:
-			after_join = outgoing[0]
-			instance.state = after_join.to_state
-			instance.history.append(f"join_collapsed:({after_join.id})->{after_join.to_state}")
-			instance.seq += 1
-			for effect in after_join.effects:
-				a, o = _apply_effect(effect, instance, eval_ctx)
-				audits.extend(a)
-				outboxes.extend(o)
+		instance.state = after_join.to_state
+		instance.history.append(f"join_collapsed:({after_join.id})->{after_join.to_state}")
+		instance.seq += 1
+		for effect in after_join.effects:
+			a, o = _apply_effect(effect, instance, eval_ctx)
+			audits.extend(a)
+			outboxes.extend(o)
 	else:
 		for tok in tokens:
 			instance.tokens.add(tok)

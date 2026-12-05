@@ -144,6 +144,10 @@ def _check_wait_and_map_states(wd: WorkflowDef, report: ValidationReport) -> Non
 				report.errors.append(
 					f"parallel_map branch target {branch.to_state!r} must lead to a single parallel_join state"
 				)
+			else:
+				(join,) = targets
+				if not any(t.from_state == join for t in wd.transitions):
+					report.errors.append(f"parallel_join state {join!r} must have an outgoing transition")
 
 
 def _check_state_topology(wd: WorkflowDef, report: ValidationReport) -> None:
