@@ -133,7 +133,7 @@ def _check_subworkflow_cycle(wd: WorkflowDef, report: ValidationReport) -> None:
 			report.errors.append(f"subworkflow cycle: {s.name!r} -> {wd.key!r}")
 
 
-_UNIMPLEMENTED_EFFECT_KINDS = {"fork_items", "hibernate"}
+_UNIMPLEMENTED_EFFECT_KINDS = {"hibernate"}
 
 
 def _check_effects(wd: WorkflowDef, report: ValidationReport) -> None:

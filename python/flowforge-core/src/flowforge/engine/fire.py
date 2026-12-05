@@ -269,6 +269,42 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 				correlation_id=instance.id,
 			)
 		)
+	elif effect.kind == "fork_items":
+		items = evaluate(effect.expr, ctx, strict_ops=True) if effect.expr is not None else []
+		if not isinstance(items, list):
+			raise ValueError(f"fork_items expression must evaluate to list, got {type(items).__name__}")
+		for idx, item in enumerate(items):
+			body: dict[str, Any] = {
+				"instance_id": instance.id,
+				"index": idx,
+				"total": len(items),
+				"item": _json_safe(item),
+				"target_state": effect.target,
+			}
+			if ctx.get("__jtbd_id__") is not None:
+				body["jtbd_id"] = ctx["__jtbd_id__"]
+			if ctx.get("__jtbd_version__") is not None:
+				body["jtbd_version"] = ctx["__jtbd_version__"]
+			if ctx.get("__execution__") is not None:
+				body["execution"] = ctx["__execution__"]
+			outboxes.append(
+				OutboxEnvelope(
+					kind="wf.map_item",
+					tenant_id=ctx.get("__tenant_id__", ""),
+					body=body,
+					correlation_id=instance.id,
+				)
+			)
+		audits.append(
+			AuditEvent(
+				kind=f"wf.{instance.def_key}.map_fanout",
+				subject_kind=instance.def_key,
+				subject_id=instance.id,
+				tenant_id=ctx.get("__tenant_id__", ""),
+				actor_user_id=ctx.get("__actor__"),
+				payload={"count": len(items), "target_state": effect.target},
+			)
+		)
 	elif effect.kind == "audit":
 		audits.append(
 			AuditEvent(
@@ -329,7 +365,7 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 				correlation_id=instance.id,
 			)
 		)
-	elif effect.kind in {"fork_items", "hibernate"}:
+	elif effect.kind == "hibernate":
 		raise ValueError(
 			f"effect kind {effect.kind!r} is declared but not implemented by the engine; "
 			"reject at validation or wire an engine handler"
