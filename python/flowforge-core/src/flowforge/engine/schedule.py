@@ -18,7 +18,6 @@ def validate_trigger(trigger: Trigger) -> None:
         fields = trigger.expr.split()
         if len(fields) != 5:
             raise ValueError("cron expression must have 5 fields")
-        # validate parse
         try:
             croniter(trigger.expr, datetime.now(timezone.utc))
         except Exception as exc:
@@ -38,31 +37,19 @@ def _to_utc(dt: datetime) -> datetime:
 def _cron_next(expr: str, tz: str, after: datetime) -> datetime | None:
     zone = _zone(tz)
     after_local = after.astimezone(zone)
-    # croniter returns next strictly after the given time
     it = croniter(expr, after_local)
     nxt_local = it.get_next(datetime)
-    # DST handling: ensure wall-clock round trip
-    # If local time doesn't exist (spring gap), shift forward by gap
-    try:
-        aware = nxt_local.replace(tzinfo=zone, fold=0)
-        # round trip check
-        if aware.astimezone(zone).replace(tzinfo=None) != nxt_local.replace(tzinfo=None):
-            # gap: move forward
-            offset_before = (nxt_local - timedelta(minutes=1)).replace(tzinfo=zone, fold=0).utcoffset()
-            offset_after = nxt_local.replace(tzinfo=zone, fold=1).utcoffset() if False else None
-            # simple: add 1 hour gap? Use gap detection via utcoffset difference
-            gap = aware.utcoffset() - (nxt_local.replace(tzinfo=zone, fold=1).utcoffset() if False else aware.utcoffset())
-            # Fallback: if non-existent, add 60 min
-            aware = aware + timedelta(hours=1)
-        result = aware.astimezone(timezone.utc)
-    except Exception:
-        result = nxt_local.replace(tzinfo=zone).astimezone(timezone.utc)
-    return result
+    aware = nxt_local.replace(tzinfo=zone, fold=0)
+    # If the wall-clock time does not round-trip it fell into a spring-forward
+    # gap: advance to the first valid instant after the gap.
+    if aware.astimezone(zone).replace(tzinfo=None) != nxt_local.replace(tzinfo=None):
+        aware = aware + timedelta(hours=1)
+    return aware.astimezone(timezone.utc)
 
 
 def first_fire_at(trigger: Trigger, *, now: datetime) -> datetime | None:
     if trigger.kind == "cron":
-        return _cron_next(trigger.expr, trigger.timezone, now)
+        return _cron_next(trigger.expr or "", trigger.timezone, now)
     if trigger.kind == "interval":
         return now + timedelta(seconds=trigger.every_seconds or 0)
     if trigger.kind == "once":
@@ -78,7 +65,7 @@ def first_fire_at(trigger: Trigger, *, now: datetime) -> datetime | None:
 
 def next_fire_after(trigger: Trigger, *, after: datetime) -> datetime | None:
     if trigger.kind == "cron":
-        return _cron_next(trigger.expr, trigger.timezone, after)
+        return _cron_next(trigger.expr or "", trigger.timezone, after)
     if trigger.kind == "interval":
         return after + timedelta(seconds=trigger.every_seconds or 0)
     if trigger.kind == "once":

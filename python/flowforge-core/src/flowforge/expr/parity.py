@@ -21,7 +21,7 @@ class ExpressionParityError(RuntimeError):
 
 @cache
 def shipped_operator_names() -> frozenset[str]:
-	text = resources.files(__package__).joinpath("operators.json").read_text(encoding="utf-8")
+	text = resources.files("flowforge.expr").joinpath("operators.json").read_text(encoding="utf-8")
 	return frozenset(json.loads(text)["operators"])
 
 
