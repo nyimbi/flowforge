@@ -1007,6 +1007,16 @@ async def _fire_locked(
 	prev_state = instance.state
 	if _cur_def is not None and _cur_def.kind == "subworkflow" and SUBWORKFLOW_KEY in instance.context:
 		instance.context[SUBWORKFLOW_KEY]["status"] = "complete"
+		_close_policy = getattr(_cur_def, "subworkflow_close", "request_cancel")
+		if _close_policy == "terminate":
+			outboxes.append(
+				OutboxEnvelope(
+					kind="wf.subworkflow.cancel",
+					tenant_id=tenant_id,
+					body={"parent_instance_id": instance.id, "close_policy": _close_policy},
+					correlation_id=instance.id,
+				)
+			)
 	instance.state = chosen.to_state
 	instance.history.append(f"{prev_state}-({chosen.id}:{event})->{chosen.to_state}")
 	instance.seq += 1
