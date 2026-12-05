@@ -27,6 +27,7 @@ import "reactflow/dist/style.css";
 
 import { DiffViewer } from "./DiffViewer.js";
 import { RuntimeOverview } from "./RuntimeOverview.js";
+import { permissionsForRole, type RolePermissions } from "./roles.js";
 import { revertEntry } from "./diff.js";
 import { FormBuilder } from "./FormBuilder.js";
 import { PropertyPanel } from "./PropertyPanel.js";
@@ -96,6 +97,10 @@ export interface DesignerProps {
 	readOnly?: boolean;
 	/** Role-based limits. See DesignerPermissions. */
 	permissions?: DesignerPermissions;
+	/** Name of the signed-in role. Resolved through `roles`; unknown roles are viewers. */
+	role?: string;
+	/** Role name to permissions, supplied by the host. See permissionsForRole. */
+	roles?: RolePermissions;
 	/** Runtime figures for the overview tab. The tab is hidden when this is omitted. */
 	runtimeSummary?: WorkflowRuntimeSummary;
 	form?: FormSpec | null;
@@ -930,9 +935,12 @@ export const Designer = ({
 	className,
 	style,
 	readOnly: readOnlyProp = false,
-	permissions,
+	permissions: permissionsProp,
+	role,
+	roles,
 	runtimeSummary,
 }: DesignerProps): JSX.Element => {
+	const permissions = roles ? permissionsForRole(roles, role) : permissionsProp;
 	const readOnly = readOnlyProp || permissions?.edit === false;
 	const canManageVersions = permissions?.manageVersions !== false;
 	const canSimulate = permissions?.simulate !== false;

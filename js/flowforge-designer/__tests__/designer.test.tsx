@@ -673,3 +673,16 @@ describe("Role permissions and runtime overview", () => {
 		expect(screen.queryByTestId("diff-bump-version")).toBeNull();
 	});
 });
+
+describe("Role resolution", () => {
+	it("applies the signed-in role's permissions and treats an unknown role as read-only", () => {
+		const roles = { editor: { edit: true, manageVersions: false, simulate: true } };
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		const { unmount } = render(<Designer store={store} withReactFlow={false} roles={roles} role="editor" />);
+		expect(screen.queryByTestId("designer-readonly")).toBeNull();
+		unmount();
+
+		render(<Designer store={store} withReactFlow={false} roles={roles} role="stranger" />);
+		expect(screen.getByTestId("designer-readonly")).toBeInTheDocument();
+	});
+});
