@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field as PField
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field as PField, model_validator
 
 
 # audit-2026 C-11: shape-validate Guard.expr at parse time. The expression
@@ -88,6 +88,10 @@ EffectKind = Literal[
 	"ai_call",
 ]
 
+TriggerKind = Literal["cron", "interval", "once"]
+MisfirePolicy = Literal["fire_once", "skip"]
+SlaClock = Literal["calendar", "business"]
+
 
 class Guard(BaseModel):
 	model_config = ConfigDict(extra="forbid")
@@ -148,6 +152,12 @@ class Sla(BaseModel):
 	clock: Literal["calendar", "business"] = "calendar"
 	calendar_key: str | None = None
 
+	@model_validator(mode="after")
+	def _business_needs_calendar(self) -> "Sla":
+		if self.clock == "business" and not self.calendar_key:
+			raise ValueError("business clock needs calendar_key")
+		return self
+
 
 class State(BaseModel):
 	model_config = ConfigDict(extra="forbid")
@@ -189,7 +199,7 @@ class Transition(BaseModel):
 class EscalationTrigger(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
-	kind: Literal["sla_breach", "manual"]
+	kind: Literal["sla_warn", "sla_breach", "manual"]
 	state: str | None = None
 
 
@@ -230,6 +240,45 @@ class ExecutionPolicy(BaseModel):
 	jitter: float = PField(default=0.0, ge=0.0, le=1.0)
 
 
+class Trigger(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	id: str = PField(min_length=1, max_length=128, pattern=r"^[a-z][a-z0-9_]*$")
+	kind: TriggerKind
+	expr: str | None = None
+	every_seconds: int | None = PField(default=None, ge=60, le=31536000)
+	at: Any = None
+	timezone: str = "UTC"
+	misfire: MisfirePolicy = "fire_once"
+	misfire_grace_seconds: int = PField(default=300, ge=0, le=86400)
+	enabled: bool = True
+	event: str = "scheduled"
+	payload: dict[str, Any] = PField(default_factory=dict)
+
+	@model_validator(mode="after")
+	def _check_kind(self) -> "Trigger":
+		if self.kind == "cron":
+			if self.expr is None or self.every_seconds is not None or self.at is not None:
+				raise ValueError("cron trigger needs expr only")
+			if self.expr is not None:
+				fields = self.expr.split()
+				if len(fields) != 5:
+					raise ValueError("cron trigger needs expr only")
+		elif self.kind == "interval":
+			if self.every_seconds is None or self.expr is not None or self.at is not None:
+				raise ValueError("interval trigger needs every_seconds only")
+		elif self.kind == "once":
+			if self.at is None or self.expr is not None or self.every_seconds is not None:
+				raise ValueError("once trigger needs at only")
+			if getattr(self.at, "tzinfo", None) is None:
+				raise ValueError("once trigger needs tz-aware at")
+		try:
+			from zoneinfo import ZoneInfo
+			ZoneInfo(self.timezone)
+		except Exception:
+			raise ValueError(f"unknown timezone: {self.timezone}")
+		return self
+
 class WorkflowDef(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
@@ -242,4 +291,24 @@ class WorkflowDef(BaseModel):
 	states: list[State]
 	transitions: list[Transition] = PField(default_factory=list)
 	escalations: list[Escalation] = PField(default_factory=list)
-	triggers: list[dict[str, Any]] = PField(default_factory=list)
+	triggers: list[Trigger] = PField(default_factory=list)
+
+	@model_validator(mode="after")
+	def _unique_trigger_ids(self) -> "WorkflowDef":
+		ids = [t.id for t in self.triggers]
+		seen = set()
+		for tid in ids:
+			if tid in seen:
+				raise ValueError(f"duplicate trigger id: {tid}")
+			seen.add(tid)
+		# escalation uniqueness per state
+		by_state: dict[str, set[int]] = {}
+		for esc in self.escalations:
+			st = esc.trigger.state
+			if st is None:
+				continue
+			by_state.setdefault(st, set())
+			if esc.level in by_state[st]:
+				raise ValueError(f"duplicate escalation level {esc.level} on state {st}")
+			by_state[st].add(esc.level)
+		return self

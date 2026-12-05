@@ -54,7 +54,7 @@
     "triggers": {
       "type": "array",
       "items": {
-        "type": "object"
+        "$ref": "#/$defs/trigger"
       },
       "default": []
     }
@@ -424,6 +424,7 @@
           "properties": {
             "kind": {
               "enum": [
+                "sla_warn",
                 "sla_breach",
                 "manual"
               ]
@@ -491,6 +492,74 @@
         "repeat": {
           "type": "boolean",
           "default": false
+        }
+      }
+    },
+    "trigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "kind": {
+          "enum": [
+            "cron",
+            "interval",
+            "once"
+          ]
+        },
+        "expr": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "every_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "timezone": {
+          "type": "string",
+          "default": "UTC"
+        },
+        "misfire": {
+          "enum": [
+            "fire_once",
+            "skip"
+          ],
+          "default": "fire_once"
+        },
+        "misfire_grace_seconds": {
+          "type": "integer",
+          "default": 300
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "event": {
+          "type": "string",
+          "default": "scheduled"
+        },
+        "payload": {
+          "type": "object",
+          "default": {}
         }
       }
     }
