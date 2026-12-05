@@ -10,6 +10,7 @@ set) verify the policies install + drop cleanly.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -121,24 +122,49 @@ def test_full_downgrade_to_base_clears_everything(tmp_path: Path) -> None:
 	not os.environ.get("FLOWFORGE_TEST_PG_URL"),
 	reason="postgres URL not provided (set FLOWFORGE_TEST_PG_URL to enable)",
 )
+def _scratch_database_url(admin_url: str) -> Iterator[str]:
+	"""Yield the URL of a fresh database that is dropped afterwards.
+
+	The round trip ends with a downgrade to base. Run against a database the
+	developer also uses, that would drop its tables, so each run gets its own.
+	"""
+	import uuid
+
+	import psycopg2
+
+	name = f"ff_jtbd_rls_{uuid.uuid4().hex[:12]}"
+	base, _, _ = admin_url.rpartition("/")
+	admin = psycopg2.connect(base.replace("postgresql+psycopg2://", "postgresql://") + "/postgres")
+	admin.autocommit = True
+	try:
+		with admin.cursor() as cur:
+			cur.execute(f'CREATE DATABASE "{name}"')
+		yield f"{base}/{name}"
+	finally:
+		with admin.cursor() as cur:
+			cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+		admin.close()
+
+
 def test_postgres_upgrade_installs_rls() -> None:
 	from sqlalchemy import text
 
-	url = os.environ["FLOWFORGE_TEST_PG_URL"]
-	cfg = _alembic_cfg(url)
-	command.upgrade(cfg, "r2_jtbd")
+	admin_url = os.environ["FLOWFORGE_TEST_PG_URL"]
+	for url in _scratch_database_url(admin_url):
+		cfg = _alembic_cfg(url)
+		command.upgrade(cfg, "r2_jtbd")
 
-	engine = create_engine(url)
-	with engine.connect() as conn:
-		# RLS enabled on every JTBD table.
-		for table in EXPECTED_JTBD_TABLES:
-			row = conn.execute(
-				text(
-					"SELECT relrowsecurity FROM pg_class"
-					" WHERE relname = :name AND relnamespace = 'public'::regnamespace"
-				),
-				{"name": table},
-			).scalar()
-			assert row is True, f"RLS not enabled on {table}"
-	engine.dispose()
-	command.downgrade(cfg, "base")
+		engine = create_engine(url)
+		with engine.connect() as conn:
+			# RLS enabled on every JTBD table.
+			for table in EXPECTED_JTBD_TABLES:
+				row = conn.execute(
+					text(
+						"SELECT relrowsecurity FROM pg_class"
+						" WHERE relname = :name AND relnamespace = 'public'::regnamespace"
+					),
+					{"name": table},
+				).scalar()
+				assert row is True, f"RLS not enabled on {table}"
+		engine.dispose()
+		command.downgrade(cfg, "base")

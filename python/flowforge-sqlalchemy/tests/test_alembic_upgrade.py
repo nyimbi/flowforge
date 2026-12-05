@@ -208,13 +208,40 @@ def test_sqlite_upgrade_then_downgrade_roundtrip(tmp_path: Path) -> None:
 	not os.environ.get("FLOWFORGE_TEST_PG_URL"),
 	reason="postgres URL not provided (set FLOWFORGE_TEST_PG_URL to enable)",
 )
+@contextmanager
+def _scratch_database(admin_url: str):
+	"""Create an empty, uniquely named database and drop it afterwards.
+
+	The round trip ends with a downgrade to base, which drops every table it
+	created. Running it in a database the developer also uses would delete that
+	data, so the test always gets its own database.
+	"""
+	import uuid
+
+	import psycopg2
+
+	name = f"ff_alembic_{uuid.uuid4().hex[:12]}"
+	base, _, _ = admin_url.rpartition("/")
+	admin = psycopg2.connect(base.replace("postgresql+psycopg2://", "postgresql://") + "/postgres")
+	admin.autocommit = True
+	try:
+		with admin.cursor() as cur:
+			cur.execute(f'CREATE DATABASE "{name}"')
+		yield f"{base}/{name}"
+	finally:
+		with admin.cursor() as cur:
+			cur.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+		admin.close()
+
+
 def test_postgres_upgrade_roundtrip() -> None:
-	url = os.environ["FLOWFORGE_TEST_PG_URL"]
-	cfg = _alembic_cfg(url)
-	command.upgrade(cfg, "r1_initial")
-	engine = create_engine(url)
-	insp = inspect(engine)
-	tables = set(insp.get_table_names())
-	assert EXPECTED_TABLES.issubset(tables)
-	engine.dispose()
-	command.downgrade(cfg, "base")
+	admin_url = os.environ["FLOWFORGE_TEST_PG_URL"]
+	with _scratch_database(admin_url) as url:
+		cfg = _alembic_cfg(url)
+		command.upgrade(cfg, "r1_initial")
+		engine = create_engine(url)
+		insp = inspect(engine)
+		tables = set(insp.get_table_names())
+		assert EXPECTED_TABLES.issubset(tables)
+		engine.dispose()
+		command.downgrade(cfg, "base")
