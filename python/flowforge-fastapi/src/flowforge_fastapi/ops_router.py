@@ -15,3 +15,8 @@ async def health():
 @router.get("/instances")
 async def list_instances():
     return {"items": []}
+
+
+@router.get("/stuck")
+async def list_stuck():
+    return {"items": []}
