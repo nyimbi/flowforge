@@ -11,6 +11,7 @@
     "subject_kind": { "type": "string" },
     "initial_state": { "type": "string" },
     "metadata": { "type": "object", "additionalProperties": true },
+    "execution": { "$ref": "#/$defs/execution_policy" },
     "states": {
       "type": "array",
       "minItems": 1,
@@ -35,7 +36,7 @@
         "kind": {
           "enum": [
             "manual_review", "automatic", "parallel_fork", "parallel_join",
-            "timer", "signal_wait", "subworkflow",
+            "parallel_map", "hibernate", "timer", "signal_wait", "subworkflow",
             "terminal_success", "terminal_fail"
           ]
         },
@@ -43,7 +44,9 @@
         "form_spec_id": { "type": "string" },
         "documents": { "type": "array", "items": { "type": "object" } },
         "sla": { "$ref": "#/$defs/sla" },
-        "subworkflow_key": { "type": "string" }
+        "subworkflow_key": { "type": "string" },
+        "fork_items_expr": { "type": "string" },
+        "hibernate_seconds": { "type": "integer", "minimum": 0 }
       }
     },
     "sla": {
@@ -93,7 +96,12 @@
         },
         "permission": { "type": "string" },
         "policy": { "type": "string" },
-        "tier": { "type": "integer" }
+        "tier": { "type": "integer" },
+        "expr": {},
+        "subject_kind": { "type": "string" },
+        "subject_id": { "type": "string" },
+        "task_kind": { "type": "string" },
+        "ref": { "type": "string" }
       }
     },
     "effect": {
@@ -104,7 +112,8 @@
         "kind": {
           "enum": [
             "create_entity", "update_entity", "set", "notify", "audit",
-            "emit_signal", "start_subworkflow", "compensate", "http_call"
+            "emit_signal", "start_subworkflow", "compensate", "http_call",
+            "fork_items", "hibernate"
           ]
         },
         "entity": { "type": "string" },
@@ -115,7 +124,28 @@
         "signal": { "type": "string" },
         "subworkflow_key": { "type": "string" },
         "compensation_kind": { "type": "string" },
-        "url": { "type": "string" }
+        "url": { "type": "string" },
+        "retry": { "$ref": "#/$defs/retry_policy" }
+      }
+    },
+    "retry_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": { "type": "integer", "default": 3 },
+        "backoff_seconds": { "type": "integer", "default": 60 },
+        "backoff_multiplier": { "type": "number", "default": 2.0 },
+        "max_backoff_seconds": { "type": "integer", "default": 3600 }
+      }
+    },
+    "execution_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_attempts": { "type": "integer", "minimum": 1, "maximum": 100, "default": 3 },
+        "backoff_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 5 },
+        "timeout_seconds": { "type": ["integer", "null"], "minimum": 1, "maximum": 86400 },
+        "delay_seconds": { "type": "integer", "minimum": 0, "maximum": 86400, "default": 0 }
       }
     },
     "escalation": {

@@ -9,12 +9,19 @@ export interface WorkflowDef {
   metadata?: {
     [k: string]: unknown;
   };
+  execution?: ExecutionPolicy;
   /**
    * @minItems 1
    */
   states: [State, ...State[]];
   transitions?: Transition[];
   escalations?: Escalation[];
+}
+export interface ExecutionPolicy {
+  max_attempts?: number;
+  backoff_seconds?: number;
+  timeout_seconds?: number | null;
+  delay_seconds?: number;
 }
 export interface State {
   name: string;
@@ -23,6 +30,8 @@ export interface State {
     | "automatic"
     | "parallel_fork"
     | "parallel_join"
+    | "parallel_map"
+    | "hibernate"
     | "timer"
     | "signal_wait"
     | "subworkflow"
@@ -33,6 +42,8 @@ export interface State {
   documents?: {}[];
   sla?: Sla;
   subworkflow_key?: string;
+  fork_items_expr?: string;
+  hibernate_seconds?: number;
 }
 export interface Sla {
   warn_pct?: number;
@@ -66,6 +77,11 @@ export interface Gate {
   permission?: string;
   policy?: string;
   tier?: number;
+  expr?: unknown;
+  subject_kind?: string;
+  subject_id?: string;
+  task_kind?: string;
+  ref?: string;
 }
 export interface Effect {
   kind:
@@ -77,7 +93,9 @@ export interface Effect {
     | "emit_signal"
     | "start_subworkflow"
     | "compensate"
-    | "http_call";
+    | "http_call"
+    | "fork_items"
+    | "hibernate";
   entity?: string;
   target?: string;
   expr?: unknown;
@@ -89,6 +107,13 @@ export interface Effect {
   subworkflow_key?: string;
   compensation_kind?: string;
   url?: string;
+  retry?: RetryPolicy;
+}
+export interface RetryPolicy {
+  max_attempts?: number;
+  backoff_seconds?: number;
+  backoff_multiplier?: number;
+  max_backoff_seconds?: number;
 }
 export interface Escalation {
   trigger: {
