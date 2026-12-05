@@ -63,6 +63,7 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
+from flowforge.engine.backoff import compute_backoff_seconds
 from flowforge.ports.types import OutboxEnvelope
 
 from .registry import DispatchError, HandlerRegistry, PermanentDispatchError
@@ -580,9 +581,14 @@ class DrainWorker:
             max_retries = max(0, max_attempts - 1)
             backoff_seconds = int(policy.get("backoff_seconds", 0))
             delay_seconds = int(policy.get("delay_seconds", 0))
-            # simple linear backoff fallback; policy can set explicit base
             if backoff_seconds > 0:
-                backoff_seconds = min(backoff_seconds * (row.retries + 1), 3600)
+                backoff_seconds = compute_backoff_seconds(
+                    base=backoff_seconds,
+                    attempt=row.retries + 1,
+                    multiplier=policy.get("backoff_multiplier"),
+                    cap=int(policy.get("max_backoff_seconds", 3600)),
+                    jitter=float(policy.get("jitter", 0.0)),
+                )
             elif delay_seconds > 0 and row.retries == 0:
                 backoff_seconds = delay_seconds
             if row.retries + 1 > max_retries or age > self._dlq_after_seconds:
