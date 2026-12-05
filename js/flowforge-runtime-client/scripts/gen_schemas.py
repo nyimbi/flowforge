@@ -21,6 +21,8 @@ TARGETS: tuple[tuple[str, str], ...] = (
 	("InstanceView", "instanceViewSchema"),
 	("FireBlockedView", "fireBlockedViewSchema"),
 	("FireResultView", "fireResultViewSchema"),
+	("NextTransitionView", "nextTransitionViewSchema"),
+	("NextEventsView", "nextEventsViewSchema"),
 	("ValidateResponse", "validateResponseSchema"),
 )
 

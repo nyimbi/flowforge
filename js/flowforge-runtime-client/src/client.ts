@@ -16,12 +16,14 @@ import {
   fireResultViewSchema,
   instanceViewSchema,
   listDefsResponseSchema,
+  nextEventsViewSchema,
   validateResponseSchema,
 } from "./generated/schemas.js";
 import type {
   DefSummary,
   FireResultView,
   InstanceView,
+  NextEventsView,
   ValidateResponse,
 } from "./generated/schemas.js";
 
@@ -30,6 +32,7 @@ export {
   fireResultViewSchema,
   instanceViewSchema,
   listDefsResponseSchema,
+  nextEventsViewSchema,
   validateResponseSchema,
 } from "./generated/schemas.js";
 export type {
@@ -37,6 +40,7 @@ export type {
   FireResultView,
   InstanceView,
   ListDefsResponse,
+  NextEventsView,
   ValidateResponse,
 } from "./generated/schemas.js";
 
@@ -312,6 +316,17 @@ export class FlowforgeClient {
       "GET",
       `/instances/${encodeURIComponent(instanceId)}`,
       instanceViewSchema,
+    );
+  }
+
+  /**
+   * Explain what events/transitions are currently available for an instance.
+   */
+  getNextEvents(instanceId: string): Promise<NextEventsView> {
+    return this.fetch(
+      "GET",
+      `/instances/${encodeURIComponent(instanceId)}/next`,
+      nextEventsViewSchema,
     );
   }
 }

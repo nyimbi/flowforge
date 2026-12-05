@@ -189,6 +189,26 @@ class FireBlockedView(BaseModel):
 	gate_denials: list[dict[str, Any]] = []
 
 
+class NextTransitionView(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	id: str
+	event: str
+	from_state: str
+	to_state: str
+	gates: list[dict[str, Any]] = []
+
+
+class NextEventsView(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	instance_id: str
+	state: str
+	terminal: bool
+	available_events: list[str]
+	transitions: list[NextTransitionView]
+
+
 class FireResultView(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
@@ -481,6 +501,47 @@ def build_runtime_router(
 			)
 		return _to_view(instance)
 
+	@router.get("/instances/{instance_id}/next", response_model=NextEventsView)
+	async def next_events(
+		instance_id: str,
+		store: InstanceStore = Depends(get_instance_store),
+		registry: WorkflowDefRegistry = Depends(get_registry),
+		_: Principal = Depends(_principal),
+		tenant_id: str = Depends(_tenant_id),
+	) -> NextEventsView:
+		instance = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
+		if instance is None:
+			raise HTTPException(
+				status_code=status.HTTP_404_NOT_FOUND,
+				detail=f"unknown instance: {instance_id}",
+			)
+		defn = registry.get(instance.def_key, instance.def_version)
+		if defn is None:
+			raise HTTPException(
+				status_code=status.HTTP_404_NOT_FOUND,
+				detail=f"workflow def not found: {instance.def_key}",
+			)
+		transitions = [t for t in defn.transitions if t.from_state == instance.state]
+		available = sorted({t.event for t in transitions})
+		terminal_names = {s.name for s in defn.states if str(s.kind).startswith("terminal")}
+		terminal = instance.state in terminal_names or instance.state.startswith("terminal_")
+		return NextEventsView(
+			instance_id=instance.id,
+			state=instance.state,
+			terminal=terminal,
+			available_events=available,
+			transitions=[
+				NextTransitionView(
+					id=t.id,
+					event=t.event,
+					from_state=t.from_state,
+					to_state=t.to_state,
+					gates=[g.model_dump(mode="json", exclude_none=True) for g in (t.gates or [])],
+				)
+				for t in transitions
+			],
+		)
+
 	return router
 
 
@@ -489,5 +550,7 @@ __all__ = [
 	"FireEventRequest",
 	"FireResultView",
 	"InstanceView",
+	"NextEventsView",
+	"NextTransitionView",
 	"build_runtime_router",
 ]
