@@ -127,19 +127,35 @@ export const BACK_EDGE_LANE_STEP = 16;
 
 /**
  * Gives each back-edge a lane on its side so that edges whose vertical spans
- * overlap do not run on top of each other. Edges on the same side are placed
+ * overlap do not run on top of each other, and a handle slot so that edges on
+ * one node do not share an exit point. Edges on the same side are placed
  * greedily, in declaration order, into the lowest lane that has no overlapping
  * edge. The offset is the distance from the nodes in pixels.
  */
-export const backEdgeOffsets = (
+export const BACK_EDGE_SLOTS = 4;
+
+export interface BackEdgeRoute {
+	/** Distance from the node sides, in pixels. */
+	offset: number;
+	/** Exit slot on the source node side. Each lane gets its own exit point. */
+	slot: number;
+	/**
+	 * Entry slot on the target node side. It runs in the opposite order to the
+	 * exit slot, so the outer loop enters above the inner one and their paths do
+	 * not cross where they meet the target.
+	 */
+	targetSlot: number;
+}
+
+export const backEdgeRoutes = (
 	positions: Record<string, FlowchartPosition>,
 	transitions: ReadonlyArray<{ id: string; from: string; to: string }>,
-): Record<string, number> => {
+): Record<string, BackEdgeRoute> => {
 	const lanes: Record<"left" | "right", Array<{ top: number; bottom: number; lane: number }>> = {
 		left: [],
 		right: [],
 	};
-	const offsets: Record<string, number> = {};
+	const routes: Record<string, BackEdgeRoute> = {};
 	for (const t of transitions) {
 		if (!isBackEdge(positions, t.from, t.to)) continue;
 		const side = backEdgeSide(positions, t.from, t.to);
@@ -151,7 +167,11 @@ export const backEdgeOffsets = (
 		let lane = 0;
 		while (used.has(lane)) lane += 1;
 		lanes[side].push({ top, bottom, lane });
-		offsets[t.id] = BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP;
+		routes[t.id] = {
+			offset: BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP,
+			slot: lane % BACK_EDGE_SLOTS,
+			targetSlot: (BACK_EDGE_SLOTS - 1 - lane) % BACK_EDGE_SLOTS,
+		};
 	}
-	return offsets;
+	return routes;
 };

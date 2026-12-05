@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BACK_EDGE_BASE_OFFSET, backEdgeOffsets, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { BACK_EDGE_BASE_OFFSET, backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
 import { sampleWorkflow } from "../src/fixtures.js";
 import type { WorkflowDef } from "../src/types.js";
 
@@ -112,7 +112,7 @@ describe("backEdgeSide", () => {
 	});
 });
 
-describe("backEdgeOffsets", () => {
+describe("backEdgeRoutes", () => {
 	it("gives overlapping back-edges on the same side different lanes", () => {
 		// Two loops back to the start, from rows that overlap, on the same column.
 		const d = wf(
@@ -129,8 +129,9 @@ describe("backEdgeOffsets", () => {
 			],
 		);
 		const pos = layoutFlowchart(d);
-		const offsets = backEdgeOffsets(pos, d.transitions);
-		expect(Object.keys(offsets).sort()).toEqual(["ca", "cb"]);
+		const routes = backEdgeRoutes(pos, d.transitions);
+		const offsets = { ca: routes.ca?.offset, cb: routes.cb?.offset, ba: routes.ba?.offset };
+		expect(Object.keys(routes).sort()).toEqual(["ca", "cb"]);
 		expect(offsets.cb).not.toBe(offsets.ca);
 		expect(Math.min(offsets.ca, offsets.cb)).toBe(BACK_EDGE_BASE_OFFSET);
 	});
@@ -150,8 +151,33 @@ describe("backEdgeOffsets", () => {
 			],
 		);
 		const pos = layoutFlowchart(d);
-		const offsets = backEdgeOffsets(pos, d.transitions);
+		const routes = backEdgeRoutes(pos, d.transitions);
+		const offsets = { ca: routes.ca?.offset, cb: routes.cb?.offset, ba: routes.ba?.offset };
 		// c to b spans rows 1-2 and b to a spans rows 0-1; they share row 1, so they get separate lanes.
 		expect(offsets.cb).not.toBe(offsets.ba);
+	});
+
+	it("gives each lane on a node side its own handle slot", () => {
+		const d = wf(
+			[
+				{ id: "a", name: "a", kind: "manual_review" },
+				{ id: "b", name: "b", kind: "manual_review" },
+				{ id: "c", name: "c", kind: "manual_review" },
+			],
+			[
+				{ id: "ab", from: "a", to: "b", event: "x" },
+				{ id: "bc", from: "b", to: "c", event: "y" },
+				{ id: "cb", from: "c", to: "b", event: "loop_c" },
+				{ id: "ca", from: "c", to: "a", event: "loop_a" },
+			],
+		);
+		const routes = backEdgeRoutes(layoutFlowchart(d), d.transitions);
+		expect(routes.ca.slot).not.toBe(routes.cb.slot);
+		expect(routes.ca.targetSlot).not.toBe(routes.cb.targetSlot);
+		// The outer loop (larger offset) exits lower and enters higher than the inner one.
+		const outer = routes.ca.offset > routes.cb.offset ? routes.ca : routes.cb;
+		const inner = outer === routes.ca ? routes.cb : routes.ca;
+		expect(outer.slot).toBeGreaterThan(inner.slot);
+		expect(outer.targetSlot).toBeLessThan(inner.targetSlot);
 	});
 });

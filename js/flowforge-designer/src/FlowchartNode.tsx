@@ -43,10 +43,7 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 	return (
 		<div data-testid={`flowchart-node-${data.shape}`} style={{ position: "relative", width: WIDTH, height: HEIGHT }}>
 			<Handle id={HANDLE.in} type="target" position={Position.Top} />
-			<Handle id={HANDLE.backIn} type="target" position={Position.Left} style={{ top: "40%" }} />
-			<Handle id={HANDLE.backOut} type="source" position={Position.Left} style={{ top: "60%" }} />
-			<Handle id={HANDLE.rightBackIn} type="target" position={Position.Right} style={{ top: "40%" }} />
-			<Handle id={HANDLE.rightBackOut} type="source" position={Position.Right} style={{ top: "60%" }} />
+			{SIDE_HANDLES}
 			<svg width={WIDTH} height={HEIGHT} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
 				{shape.points ? (
 					<polygon points={shape.points} fill="var(--ff-designer-node-bg, #ffffff)" stroke={stroke} strokeWidth={strokeWidth} />
@@ -85,12 +82,28 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 
 export const flowchartNodeTypes = { flowchart: FlowchartNode };
 
+/** Vertical positions of the back-edge slots on a node side, in percent of its height. */
+const SLOT_TOP = [22, 40, 60, 78] as const;
+
+export const backHandle = (side: "left" | "right", direction: "in" | "out", slot: number): string =>
+	`fc-back-${side}-${direction}-${slot}`;
+
+const SIDE_HANDLES = (["left", "right"] as const).flatMap((side) =>
+	(["in", "out"] as const).flatMap((direction) =>
+		SLOT_TOP.map((top, slot) => (
+			<Handle
+				key={backHandle(side, direction, slot)}
+				id={backHandle(side, direction, slot)}
+				type={direction === "in" ? "target" : "source"}
+				position={side === "left" ? Position.Left : Position.Right}
+				style={{ top: `${top}%` }}
+			/>
+		)),
+	),
+);
+
 /** Handle ids. Forward edges use top and bottom; back-edges use the left side. */
 export const HANDLE = {
 	in: "fc-in",
 	out: "fc-out",
-	backIn: "fc-back-in",
-	backOut: "fc-back-out",
-	rightBackIn: "fc-right-back-in",
-	rightBackOut: "fc-right-back-out",
 } as const;
