@@ -16,6 +16,7 @@ export interface WorkflowDef {
   states: [State, ...State[]];
   transitions?: Transition[];
   escalations?: Escalation[];
+  triggers?: Trigger[];
 }
 export interface ExecutionPolicy {
   max_attempts?: number;
@@ -49,11 +50,17 @@ export interface State {
   hibernate_seconds?: number;
   timer_seconds?: number;
   signal_name?: string;
+  subworkflow_input?: {};
+  subworkflow_output?: {};
+  subworkflow_close?: "terminate" | "abandon" | "request_cancel";
+  subworkflow_timeout_seconds?: number | null;
 }
 export interface Sla {
   warn_pct?: number;
   breach_seconds?: number;
   pause_aware?: boolean;
+  clock?: "calendar" | "business";
+  calendar_key?: string | null;
 }
 export interface Transition {
   id: string;
@@ -100,7 +107,8 @@ export interface Effect {
     | "compensate"
     | "http_call"
     | "fork_items"
-    | "hibernate";
+    | "hibernate"
+    | "ai_call";
   entity?: string;
   target?: string;
   expr?: unknown;
@@ -113,6 +121,7 @@ export interface Effect {
   compensation_kind?: string;
   url?: string;
   retry?: RetryPolicy;
+  ai?: unknown;
 }
 export interface RetryPolicy {
   max_attempts?: number;
@@ -122,14 +131,33 @@ export interface RetryPolicy {
 }
 export interface Escalation {
   trigger: {
-    kind: "sla_breach" | "manual";
+    kind: "sla_warn" | "sla_breach" | "manual";
     state?: string;
   };
   actions?: {
-    kind: string;
+    kind: "notify" | "reassign" | "fire_event" | "create_ops_task";
     role?: string;
     template?: string;
+    level?: number;
+    after_seconds?: number;
+    repeat?: boolean;
     [k: string]: unknown;
   }[];
   cooldown_seconds?: number;
+  level?: number;
+  after_seconds?: number;
+  repeat?: boolean;
+}
+export interface Trigger {
+  id: string;
+  kind: "cron" | "interval" | "once";
+  expr?: string | null;
+  every_seconds?: number | null;
+  at?: string | null;
+  timezone?: string;
+  misfire?: "fire_once" | "skip";
+  misfire_grace_seconds?: number;
+  enabled?: boolean;
+  event?: string;
+  payload?: {};
 }
