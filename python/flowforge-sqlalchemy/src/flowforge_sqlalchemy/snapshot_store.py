@@ -285,6 +285,19 @@ class SqlAlchemySnapshotStore:
 				actual_seq=current,
 			)
 
+	async def _record_audits(self, session: AsyncSession, audit_events: list[Any]) -> None:
+		if self._audit_sink is None or not audit_events:
+			return
+		record_in_connection = getattr(self._audit_sink, "record_in_connection", None)
+		if record_in_connection is None:
+			raise TypeError(
+				"audit_sink must expose record_in_connection(conn, event) "
+				"for transactional fire commits"
+			)
+		conn = await session.connection()
+		for audit_event in audit_events:
+			await record_in_connection(conn, audit_event)
+
 	async def fire_and_commit(
 		self,
 		*,
@@ -331,6 +344,10 @@ class SqlAlchemySnapshotStore:
 			token_id=token_id,
 		)
 		if result.matched_transition_id is None:
+			if result.blocked is not None and self._audit_sink is not None:
+				async with self._sf() as session:
+					async with session.begin():
+						await self._record_audits(session, result.audit_events)
 			return result
 
 		try:
@@ -357,20 +374,7 @@ class SqlAlchemySnapshotStore:
 							payload=dict(payload or {}),
 						)
 					)
-					if self._audit_sink is not None:
-						record_in_connection = getattr(
-							self._audit_sink,
-							"record_in_connection",
-							None,
-						)
-						if record_in_connection is None:
-							raise TypeError(
-								"audit_sink must expose record_in_connection(conn, event) "
-								"for transactional fire commits"
-							)
-						conn = await session.connection()
-						for audit_event in result.audit_events:
-							await record_in_connection(conn, audit_event)
+					await self._record_audits(session, result.audit_events)
 					for envelope in result.outbox_envelopes:
 						session.add(
 							OutboxMessage(
