@@ -85,6 +85,7 @@ EffectKind = Literal[
 	"http_call",
 	"fork_items",
 	"hibernate",
+	"ai_call",
 ]
 
 
@@ -135,6 +136,7 @@ class Effect(BaseModel):
 	compensation_kind: str | None = None
 	url: str | None = None
 	retry: RetryPolicy | None = None
+	ai: Any = None
 
 
 class Sla(BaseModel):
@@ -143,6 +145,8 @@ class Sla(BaseModel):
 	warn_pct: int | None = None
 	breach_seconds: int | None = None
 	pause_aware: bool = True
+	clock: Literal["calendar", "business"] = "calendar"
+	calendar_key: str | None = None
 
 
 class State(BaseModel):
@@ -163,6 +167,10 @@ class State(BaseModel):
 	timer_seconds: int | None = PField(default=None, ge=1)
 	# signal_wait: event name the instance waits for; outgoing transitions use it
 	signal_name: str | None = None
+	subworkflow_input: dict[str, Any] = PField(default_factory=dict)
+	subworkflow_output: dict[str, Any] = PField(default_factory=dict)
+	subworkflow_close: Literal["request_cancel", "allow", "force"] = "request_cancel"
+	subworkflow_timeout_seconds: int | None = None
 
 
 class Transition(BaseModel):
@@ -188,9 +196,12 @@ class EscalationTrigger(BaseModel):
 class EscalationAction(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
-	kind: str
+	kind: Literal["notify", "reassign", "fire_event", "create_ops_task"]
 	role: str | None = None
 	template: str | None = None
+	level: int = PField(default=1, ge=1)
+	after_seconds: int = PField(default=0, ge=0)
+	repeat: bool = False
 
 
 class Escalation(BaseModel):
@@ -199,6 +210,9 @@ class Escalation(BaseModel):
 	trigger: EscalationTrigger
 	actions: list[EscalationAction] = PField(default_factory=list)
 	cooldown_seconds: int = 600
+	level: int = PField(default=1, ge=1)
+	after_seconds: int = PField(default=0, ge=0)
+	repeat: bool = False
 
 
 class ExecutionPolicy(BaseModel):
@@ -228,3 +242,4 @@ class WorkflowDef(BaseModel):
 	states: list[State]
 	transitions: list[Transition] = PField(default_factory=list)
 	escalations: list[Escalation] = PField(default_factory=list)
+	triggers: list[dict[str, Any]] = PField(default_factory=list)

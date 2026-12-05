@@ -51,6 +51,7 @@ export interface WorkflowState {
 	escalation?: EscalationPolicy;
 	delegation?: DelegationPolicy;
 	sla?: { due_in: string };
+	extensions?: Record<string, unknown>;
 }
 
 export interface ChecklistItem {
