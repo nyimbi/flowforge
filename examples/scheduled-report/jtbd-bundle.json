@@ -1,0 +1,17 @@
+{
+  "id": "scheduled-report",
+  "name": "Scheduled report",
+  "version": "1.0.0",
+  "subject_kind": "report",
+  "triggers": [
+    {"id": "nightly", "kind": "cron", "expr": "0 2 * * *", "timezone": "UTC", "misfire": "fire_once", "event": "scheduled"}
+  ],
+  "initial_state": "draft",
+  "states": [
+    {"name": "draft", "kind": "automatic"},
+    {"name": "generated", "kind": "terminal_success"}
+  ],
+  "transitions": [
+    {"id": "t1", "from_state": "draft", "to_state": "generated", "event": "scheduled"}
+  ]
+}
