@@ -76,7 +76,30 @@ const deepLoops = (): WorkflowDef => {
 	return { id: "deep", name: "Deep loops", version: 1, initial_state: "draft", terminal_states: ["done"], states, transitions } as unknown as WorkflowDef;
 };
 
-const fixtures: Record<string, () => WorkflowDef> = { loop: reviewLoop, wide: wideBranch, deep: deepLoops };
+// Two loops back to the start from overlapping heights, on the same side.
+const stackedLoops = (): WorkflowDef => ({
+	id: "stacked",
+	name: "Stacked loops",
+	version: 1,
+	initial_state: "draft",
+	terminal_states: ["done"],
+	states: [
+		{ id: "draft", name: "Draft", kind: "manual_review" },
+		{ id: "review", name: "Review", kind: "manual_review" },
+		{ id: "fix", name: "Fix", kind: "manual_review" },
+		{ id: "done", name: "Done", kind: "terminal_success" },
+	],
+	transitions: [
+		{ id: "s1", from: "draft", to: "review", event: "submit" },
+		{ id: "s2", from: "review", to: "fix", event: "needs_work" },
+		{ id: "s3", from: "fix", to: "review", event: "resubmit" },
+		{ id: "s4", from: "review", to: "draft", event: "reject" },
+		{ id: "s5", from: "fix", to: "draft", event: "abandon" },
+		{ id: "s6", from: "review", to: "done", event: "approve" },
+	],
+} as unknown as WorkflowDef);
+
+const fixtures: Record<string, () => WorkflowDef> = { loop: reviewLoop, wide: wideBranch, deep: deepLoops, stacked: stackedLoops };
 const workflow = fixtures[params.get("fixture") ?? ""]?.() ?? sampleWorkflow();
 const store = createDesignerStore({ workflow, form: sampleForm() });
 const summary = params.get("overview") === "1"

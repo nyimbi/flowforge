@@ -53,7 +53,7 @@ import type {
 	WorkflowTransition,
 } from "./types.js";
 import { validateWorkflow } from "./validation.js";
-import { backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
+import { backEdgeOffsets, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
 import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, HANDLE, flowchartNodeTypes } from "./FlowchartNode.js";
 
 export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff" | "overview";
@@ -548,12 +548,14 @@ const EditableCanvas = ({
 	const displayEdges = useMemo(() => {
 		if (layoutMode === "free") return edges;
 		const positions = layoutFlowchart(workflow);
+		const offsets = backEdgeOffsets(positions, workflow.transitions);
 		return edges.map((edge) => {
 			if (isBackEdge(positions, edge.source, edge.target)) {
 				const right = backEdgeSide(positions, edge.source, edge.target) === "right";
 				return {
 					...edge,
 					type: "smoothstep",
+					pathOptions: { offset: offsets[edge.id] },
 					sourceHandle: right ? HANDLE.rightBackOut : HANDLE.backOut,
 					targetHandle: right ? HANDLE.rightBackIn : HANDLE.backIn,
 				};

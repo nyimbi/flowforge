@@ -121,3 +121,37 @@ export const backEdgeSide = (
 	if (!source || !target) return "left";
 	return source.x > target.x ? "right" : "left";
 };
+
+export const BACK_EDGE_BASE_OFFSET = 20;
+export const BACK_EDGE_LANE_STEP = 16;
+
+/**
+ * Gives each back-edge a lane on its side so that edges whose vertical spans
+ * overlap do not run on top of each other. Edges on the same side are placed
+ * greedily, in declaration order, into the lowest lane that has no overlapping
+ * edge. The offset is the distance from the nodes in pixels.
+ */
+export const backEdgeOffsets = (
+	positions: Record<string, FlowchartPosition>,
+	transitions: ReadonlyArray<{ id: string; from: string; to: string }>,
+): Record<string, number> => {
+	const lanes: Record<"left" | "right", Array<{ top: number; bottom: number; lane: number }>> = {
+		left: [],
+		right: [],
+	};
+	const offsets: Record<string, number> = {};
+	for (const t of transitions) {
+		if (!isBackEdge(positions, t.from, t.to)) continue;
+		const side = backEdgeSide(positions, t.from, t.to);
+		const top = Math.min(positions[t.from].y, positions[t.to].y);
+		const bottom = Math.max(positions[t.from].y, positions[t.to].y);
+		const used = new Set(
+			lanes[side].filter((other) => other.top <= bottom && top <= other.bottom).map((other) => other.lane),
+		);
+		let lane = 0;
+		while (used.has(lane)) lane += 1;
+		lanes[side].push({ top, bottom, lane });
+		offsets[t.id] = BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP;
+	}
+	return offsets;
+};

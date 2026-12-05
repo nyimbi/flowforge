@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { BACK_EDGE_BASE_OFFSET, backEdgeOffsets, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
 import { sampleWorkflow } from "../src/fixtures.js";
 import type { WorkflowDef } from "../src/types.js";
 
@@ -109,5 +109,49 @@ describe("backEdgeSide", () => {
 		// c sits in column 1 of row 1, so a back-edge from c to a column-0 target leaves from the right.
 		expect(pos.c.x).toBeGreaterThan(pos.a.x);
 		expect(backEdgeSide(pos, "c", "a")).toBe("right");
+	});
+});
+
+describe("backEdgeOffsets", () => {
+	it("gives overlapping back-edges on the same side different lanes", () => {
+		// Two loops back to the start, from rows that overlap, on the same column.
+		const d = wf(
+			[
+				{ id: "a", name: "a", kind: "manual_review" },
+				{ id: "b", name: "b", kind: "manual_review" },
+				{ id: "c", name: "c", kind: "manual_review" },
+			],
+			[
+				{ id: "ab", from: "a", to: "b", event: "x" },
+				{ id: "bc", from: "b", to: "c", event: "y" },
+				{ id: "cb", from: "c", to: "b", event: "loop_c" },
+				{ id: "ca", from: "c", to: "a", event: "loop_a" },
+			],
+		);
+		const pos = layoutFlowchart(d);
+		const offsets = backEdgeOffsets(pos, d.transitions);
+		expect(Object.keys(offsets).sort()).toEqual(["ca", "cb"]);
+		expect(offsets.cb).not.toBe(offsets.ca);
+		expect(Math.min(offsets.ca, offsets.cb)).toBe(BACK_EDGE_BASE_OFFSET);
+	});
+
+	it("reuses the first lane for back-edges whose spans do not overlap", () => {
+		const d = wf(
+			[
+				{ id: "a", name: "a", kind: "manual_review" },
+				{ id: "b", name: "b", kind: "manual_review" },
+				{ id: "c", name: "c", kind: "manual_review" },
+			],
+			[
+				{ id: "ab", from: "a", to: "b", event: "x" },
+				{ id: "bc", from: "b", to: "c", event: "y" },
+				{ id: "cb", from: "c", to: "b", event: "back_one" },
+				{ id: "ba", from: "b", to: "a", event: "back_two" },
+			],
+		);
+		const pos = layoutFlowchart(d);
+		const offsets = backEdgeOffsets(pos, d.transitions);
+		// c to b spans rows 1-2 and b to a spans rows 0-1; they share row 1, so they get separate lanes.
+		expect(offsets.cb).not.toBe(offsets.ba);
 	});
 });
