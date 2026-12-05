@@ -46,3 +46,17 @@ async def test_fire_guard_blocked_reports_reason():
 	res=await fire(wd, inst, "go", tenant_id="t1")
 	assert res.blocked is not None
 	assert res.blocked.reason == "guard_blocked"
+
+async def test_fire_gate_blocked_reports_gate_denial():
+	from flowforge import config as ff
+	ff.reset_to_fakes()
+	wd = WorkflowDef.model_validate({
+		"key":"explain3","version":"1.0.0","subject_kind":"thing","initial_state":"draft",
+		"states":[{"name":"draft","kind":"manual_review"},{"name":"done","kind":"terminal_success"}],
+		"transitions":[{"id":"t1","from_state":"draft","to_state":"done","event":"go","gates":[{"kind":"expr","expr":False}]}],
+	})
+	inst=new_instance(wd)
+	res=await fire(wd, inst, "go", tenant_id="t1")
+	assert res.blocked is not None
+	assert res.blocked.reason == "gate_blocked"
+	assert res.blocked.gate_denials and res.blocked.gate_denials[0]["transition_id"] == "t1"

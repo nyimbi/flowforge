@@ -24,13 +24,12 @@ def record_map_item_result(
 	)
 	if index < 0 or index >= total:
 		raise IndexError(f"map item index {index} out of range for total {total}")
-	if state["results"][index] is None and state.get("_seen", [False] * total)[index] is False:
-		state["completed"] += 1
 	seen = state.setdefault("_seen", [False] * total)
-	if len(seen) != total:
-		seen[:] = [False] * total
-		state["completed"] = 0
+	if len(seen) != total or len(state.get("results", [])) != total:
 		state["results"] = [None] * total
+		state["_seen"] = [False] * total
+		seen = state["_seen"]
+		state["completed"] = 0
 	if not seen[index]:
 		seen[index] = True
 		state["completed"] = sum(1 for x in seen if x)
