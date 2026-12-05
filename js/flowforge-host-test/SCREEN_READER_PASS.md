@@ -35,7 +35,7 @@ For each check, record the spoken output in the Result column. Mark Pass, Fail, 
 ## Known limits to note in the result
 
 - Flowchart routing is checked visually only. A screen reader announces the nodes and edges, not the geometry.
-- Four loops per node side is the most the routing supports. Loops that cross other nodes are not handled.
+- Eight loops per node side is the most the routing supports. Loops that cross other nodes are not handled.
 
 ## Result
 

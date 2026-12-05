@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BACK_EDGE_BASE_OFFSET, backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { BACK_EDGE_BASE_OFFSET, BACK_EDGE_SLOTS, backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
 import { sampleWorkflow } from "../src/fixtures.js";
 import type { WorkflowDef } from "../src/types.js";
 
@@ -179,5 +179,24 @@ describe("backEdgeRoutes", () => {
 		const inner = outer === routes.ca ? routes.cb : routes.ca;
 		expect(outer.slot).toBeGreaterThan(inner.slot);
 		expect(outer.targetSlot).toBeLessThan(inner.targetSlot);
+	});
+});
+
+describe("backEdgeRoutes capacity", () => {
+	it("gives six overlapping loops on one side six distinct exit and entry slots", () => {
+		const loops = Array.from({ length: 6 }, (_, i) => ({ id: `loop${i}`, from: "end", to: "start", event: `retry_${i}` }));
+		const d = wf(
+			[
+				{ id: "start", name: "start", kind: "manual_review" },
+				{ id: "end", name: "end", kind: "manual_review" },
+			],
+			[{ id: "fwd", from: "start", to: "end", event: "go" }, ...loops],
+		);
+		const routes = backEdgeRoutes(layoutFlowchart(d), d.transitions);
+		const picked = loops.map((t) => routes[t.id]);
+		expect(picked.every(Boolean)).toBe(true);
+		expect(new Set(picked.map((r) => r.slot)).size).toBe(6);
+		expect(new Set(picked.map((r) => r.targetSlot)).size).toBe(6);
+		expect(Math.max(...picked.map((r) => r.slot))).toBeLessThan(BACK_EDGE_SLOTS);
 	});
 });

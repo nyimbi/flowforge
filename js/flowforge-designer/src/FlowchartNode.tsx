@@ -1,7 +1,7 @@
 import { Handle, Position, type NodeProps } from "reactflow";
 import type { JSX } from "react";
 
-import type { FlowchartShape } from "./flowchart.js";
+import { BACK_EDGE_SLOTS, type FlowchartShape } from "./flowchart.js";
 
 export interface FlowchartNodeData {
 	label: string;
@@ -83,7 +83,9 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 export const flowchartNodeTypes = { flowchart: FlowchartNode };
 
 /** Vertical positions of the back-edge slots on a node side, in percent of its height. */
-const SLOT_TOP = [22, 40, 60, 78] as const;
+const SLOT_TOP = Array.from({ length: BACK_EDGE_SLOTS }, (_, i) =>
+	Math.round(((i + 1) / (BACK_EDGE_SLOTS + 1)) * 100),
+);
 
 export const backHandle = (side: "left" | "right", direction: "in" | "out", slot: number): string =>
 	`fc-back-${side}-${direction}-${slot}`;

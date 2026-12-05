@@ -132,7 +132,7 @@ export const BACK_EDGE_LANE_STEP = 16;
  * greedily, in declaration order, into the lowest lane that has no overlapping
  * edge. The offset is the distance from the nodes in pixels.
  */
-export const BACK_EDGE_SLOTS = 4;
+export const BACK_EDGE_SLOTS = 8;
 
 export interface BackEdgeRoute {
 	/** Distance from the node sides, in pixels. */
