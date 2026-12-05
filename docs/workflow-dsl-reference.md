@@ -44,6 +44,8 @@ Status values used below:
 | `subworkflow_key` | Child workflow key. Used only by `subworkflow` states. |
 | `fork_items_expr` | Dot-path into the instance context that holds the list to fan out over. Used by `parallel_map` states. |
 | `hibernate_seconds` | Seconds before auto-wake. `0` means wake by manual action only. Used by `hibernate` states. |
+| `timer_seconds` | Required for `timer` states. Seconds to wait, at least 1. |
+| `signal_name` | Required for `signal_wait` states. The event that releases the wait. |
 
 ### State kinds
 
@@ -55,14 +57,100 @@ Status values used below:
 | `parallel_join` | Executes | Joins parallel regions. |
 | `terminal_success` | Executes | Final state, successful. |
 | `terminal_fail` | Executes | Final state, failed. |
-| `parallel_map` | Rejected | Dynamic fan-out over a list in context. The helper in `engine/dynamic_fork.py` exists, but the validator blocks the state kind. |
-| `hibernate` | Rejected | Long-running suspension. The helper in `engine/hibernate.py` exists, but the validator blocks the state kind. |
-| `timer` | Rejected | Time-based wait. Helpers exist in `engine/timers.py`. |
-| `signal_wait` | Rejected | Waits for an external signal. Helpers exist in `engine/signals.py`. |
-| `subworkflow` | Rejected | Runs a child workflow. Helpers exist in `engine/subworkflow.py`. A workflow cannot name itself as its child. |
+| `parallel_map` | Executes | Fans out one token per item in a list. See [Wait and fan-out states](#wait-and-fan-out-states). |
+| `timer` | Executes | Waits until a deadline, then accepts `timer_elapsed`. See [Wait and fan-out states](#wait-and-fan-out-states). |
+| `signal_wait` | Executes | Waits for an external event named by `signal_name`. See [Wait and fan-out states](#wait-and-fan-out-states). |
+| `subworkflow` | Executes | Waits for a child workflow named by `subworkflow_key`. See [Wait and fan-out states](#wait-and-fan-out-states). |
+| `hibernate` | Rejected | Long-running suspension. The helper in `engine/hibernate.py` is not wired into the fire path. |
 
-Use the `start_subworkflow` effect for child workflows. The `subworkflow`
-state kind is not yet accepted.
+The `start_subworkflow` effect is a separate, fire-and-forget request to start
+a child. Use the `subworkflow` state kind when the parent must wait for the
+child's result.
+
+## Wait and fan-out states
+
+These kinds park the instance until something outside the transition arrives.
+The validator checks each kind's shape so an instance cannot wait on an event
+that no transition accepts.
+
+### `parallel_map`
+
+```json
+{ "name": "review_lines", "kind": "parallel_map", "fork_items_expr": "order.lines" }
+```
+
+- `fork_items_expr` is a dot-path into the instance context. It must resolve
+  to a list, or the fire fails and the state does not change.
+- The state must have exactly one outgoing transition, the **branch template**.
+  Its target is where each item's token starts. The template cannot declare
+  guards, gates, or effects. Its event is never fired, so name it for
+  readability.
+- The branch target must lead to a single `parallel_join` state.
+- On entry, the engine creates one token per item. Each token's context holds
+  `index`, `item`, and `total`. Guards on the branch target's transitions can
+  read them as `{"var": "token.item"}`.
+- Advance each token with `fire(..., token_id=...)`. A primary fire is blocked
+  while any token is outstanding. When the last token reaches the join, the
+  instance moves to the join and takes its outgoing transition.
+- An empty list skips the branches and runs the join's outgoing transition
+  at once.
+- Retries are per token. A failed token leaves its siblings alone, and the host
+  re-fires that token. Engine-side aggregation of item results is not provided.
+- Requires parallel-fork support. Entering the state with
+  `FLOWFORGE_FORKS_ENABLED=0` fails.
+
+### `timer`
+
+```json
+{ "name": "cooling_off", "kind": "timer", "timer_seconds": 86400 }
+```
+
+- `timer_seconds` is required, at least 1.
+- Entering the state records a deadline in `context.__timer__.fire_at` (ISO
+  8601). The deadline is stored, so a reloaded or replayed instance keeps the
+  original deadline.
+- Every outgoing transition must use event `timer_elapsed`.
+- Until the deadline passes, any fire is blocked with `timer_pending`.
+- The host runs `TimerScheduler.check_timers(...)` on its own schedule. It fires
+  `timer_elapsed` on each due instance and skips the rest.
+- Deadlines use wall-clock time. Pause-aware timing (as used by `sla`) does not
+  apply here.
+
+### `signal_wait`
+
+```json
+{ "name": "await_approval", "kind": "signal_wait", "signal_name": "approved" }
+```
+
+- `signal_name` is required.
+- Every outgoing transition must use event `signal_name`.
+- While waiting, other events are blocked with `awaiting_signal`, and
+  `available_events` lists the signal.
+- The host routes an external signal to the instance by its id and fires
+  `signal_name` with the signal's payload. The engine does not buffer a signal
+  that arrives before the instance reaches the state. The host must retry it
+  or store it.
+
+### `subworkflow`
+
+```json
+{ "name": "run_check", "kind": "subworkflow", "subworkflow_key": "background_check" }
+```
+
+- `subworkflow_key` is required. A workflow cannot name itself.
+- Every outgoing transition must use event `subworkflow_complete`.
+- Entering the state records `context.__subworkflow__` with `status: running`
+  and emits a `wf.subworkflow.start` outbox envelope. The envelope body carries
+  `parent_instance_id`, `parent_def_key`, `subworkflow_key`, and `return_state`.
+- The host starts the child, because it owns definition lookup and child
+  storage. The engine does not start children itself.
+- Other events are blocked with `awaiting_subworkflow`.
+- The host fires `subworkflow_complete` on the parent when the child reaches a
+  terminal state. The payload should include the child's instance id and
+  output. The engine marks `__subworkflow__.status` as `complete` when the
+  parent leaves the state. It does not check that the child id matches.
+- Hosts must register a handler for `wf.subworkflow.start`. Otherwise the
+  outbox dead-letters it.
 
 ### SLA
 
@@ -189,7 +277,10 @@ Escalations are run by `engine/sla_scheduler.py`.
 
 When a fire is blocked, the engine returns a `FireBlocked` value with:
 
-- `reason`: `gate_blocked`, `guard_blocked`, or `no_matching_transition`.
+- `reason`: one of `gate_blocked`, `guard_blocked`, `no_matching_transition`,
+  `timer_pending`, `awaiting_timer`, `awaiting_signal`, or
+  `awaiting_subworkflow`. The three `awaiting_*` reasons mean the instance is
+  in a wait state and the event is not the one it waits for.
 - `event`, `state`: the event attempted and the current state.
 - `available_events`: events that would be accepted from this state.
 - `gate_denials`: the gate kind and detail for each denied gate.

@@ -128,7 +128,7 @@ check it.
 
 | # | Recommendation | Status | Where |
 |---|---|---|---|
-| 1 | Fan-out (`fork_items`, parallel map) | Partial | `fork_items` effect emits one outbox row per item with `index` and `total` (`engine/fire.py`). Ordered aggregation helper exists (`engine/map_items.py`) but the engine never calls it. `parallel_map` state kind is rejected by the validator (`compiler/validator.py`). |
+| 1 | Fan-out (`fork_items`, parallel map) | Partial | `parallel_map` state runs: one token per item, advanced by `token_id`, joined by a `parallel_join` (`engine/fire.py`). The `fork_items` effect emits one outbox row per item with `index` and `total`. Ordered aggregation helper exists (`engine/map_items.py`) but the engine never calls it. |
 | 2 | Declarative execution policy | Partial | Top-level `execution` block, enforced by the outbox worker for `notify`, `fork_items`, and `emit_signal` (`flowforge-outbox-pg/worker.py`). Effect-level `retry` is accepted but not read. No jitter. Timeouts apply only to outbox dispatch. |
 | 3 | Startup definition verification | Done, drift depth not assessed | `flowforge verify` (`flowforge-cli/commands/verify.py`) and the `verify_on_startup` option of the FastAPI mount (`flowforge_fastapi/__init__.py`). |
 | 4 | SQL-first observability | Partial | `docs/sql/flowforge_observability_views.sql` exists. Coverage against the list above is not assessed. |

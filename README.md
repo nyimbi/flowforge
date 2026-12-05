@@ -490,9 +490,9 @@ uv run flowforge simulate --def workflows/claim_intake/definition.json --events 
 ```
 
 The full reference covers every state kind, gate, effect, the execution policy,
-and escalations, with each kind's status. Some kinds (`parallel_map`, `timer`,
-`signal_wait`, `subworkflow`, `hibernate`, and the `co_signature`, `compliance`,
-and `custom_webhook` gates) are accepted by the schema but rejected by the
+and escalations, with each kind's status. Some kinds (the `hibernate` state,
+the `hibernate` effect, and the `co_signature`, `compliance`, and
+`custom_webhook` gates) are accepted by the schema but rejected by the
 validator. See [docs/workflow-dsl-reference.md](docs/workflow-dsl-reference.md).
 
 ## Visual Workflow Editor
