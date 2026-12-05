@@ -9,7 +9,12 @@ def _get(obj: Any, path: str) -> Any:
     cur = obj
     for part in path.split("."):
         if isinstance(cur, dict):
-            cur = cur.get(part)
+            if part in cur:
+                cur = cur.get(part)
+            elif "context" in cur and isinstance(cur["context"], dict) and part in cur["context"]:
+                cur = cur["context"].get(part)
+            else:
+                cur = None
         else:
             cur = getattr(cur, part, None)
     return cur
@@ -24,25 +29,29 @@ def _set(obj: dict, path: str, value: Any) -> None:
 
 
 def apply_input_mapping(mapping: dict[str, str], parent_context: dict[str, Any]) -> dict[str, Any]:
-    """Resolve input mapping: keys become child context paths, values are parent context paths."""
     out: dict[str, Any] = {}
+    if "context" in parent_context:
+        out["context"] = {}
     for child_key, parent_path in (mapping or {}).items():
-        # parent_path like "context.foo"
         src = parent_path
         if src.startswith("context."):
             src = src[len("context."):]
-        val = _get(parent_context, src) if src else parent_context
-        # child_key like "context.bar" or "bar"
+        val = _get(parent_context, src)
         dst = child_key
         if dst.startswith("context."):
             dst = dst[len("context."):]
-        _set(out, dst, val)
+            if "context" not in out:
+                out["context"] = {}
+            _set(out["context"], dst, val)
+        else:
+            _set(out, dst, val)
     return out
 
 
 def apply_output_mapping(mapping: dict[str, str], child_context: dict[str, Any], parent_context: dict[str, Any]) -> dict[str, Any]:
-    """Apply output mapping: keys are parent targets, values are child source paths."""
     out = dict(parent_context)
+    if "context" not in out:
+        out["context"] = {}
     for parent_key, child_path in (mapping or {}).items():
         src = child_path
         if src.startswith("context."):
@@ -51,5 +60,7 @@ def apply_output_mapping(mapping: dict[str, str], child_context: dict[str, Any],
         dst = parent_key
         if dst.startswith("context."):
             dst = dst[len("context."):]
-        _set(out, dst, val)
+            _set(out["context"], dst, val)
+        else:
+            _set(out, dst, val)
     return out
