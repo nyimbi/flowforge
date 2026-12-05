@@ -242,8 +242,8 @@ def test_property_fire_atomic_or_rolled_back(
 
 	When the engine cannot match a transition (no candidate or all
 	guards fail) it returns a ``FireResult`` with
-	``matched_transition_id=None`` and an empty ``audit_events`` list
-	without touching the snapshot. When a transition matches, the
+	``matched_transition_id=None`` and a single ``wf.<key>.blocked`` audit
+	event that records the reason, without touching the snapshot. When a transition matches, the
 	snapshot has already been committed before the simulator records
 	the result, so the post-fire state (``new_state``) is one of the
 	workflow's declared states.
@@ -252,10 +252,10 @@ def test_property_fire_atomic_or_rolled_back(
 	result = _run(events, context)
 	for fr in result.fire_results:
 		if fr.matched_transition_id is None:
-			# No-op fire: audit must be empty (engine didn't emit
-			# anything) and the state must still be a known one.
-			assert list(fr.audit_events) == [], (
-				"no-op fire emitted audit events: " + repr(fr.audit_events)
+			# No-op fire: the only audit event allowed is the blocked
+			# record, and the state must still be a known one.
+			assert all(a.kind.endswith(".blocked") for a in fr.audit_events), (
+				"no-op fire emitted non-blocked audit events: " + repr(fr.audit_events)
 			)
 			assert fr.new_state in KNOWN_STATES, (
 				"no-op fire landed on unknown state: " + repr(fr.new_state)
