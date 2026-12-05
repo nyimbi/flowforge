@@ -557,8 +557,14 @@ class DrainWorker:
             dedupe_key=row.dedupe_key,
         )
 
+        policy = (envelope.body or {}).get("execution") or {}
+        timeout_seconds = policy.get("timeout_seconds")
         try:
-            await self._registry.dispatch(envelope, backend=self._backend)
+            dispatch = self._registry.dispatch(envelope, backend=self._backend)
+            if timeout_seconds is not None:
+                await asyncio.wait_for(dispatch, timeout=float(timeout_seconds))
+            else:
+                await dispatch
         except DispatchError as exc:
             result.no_handler += 1
             await self._mark_dead(row.id, last_error=str(exc))
@@ -570,13 +576,15 @@ class DrainWorker:
         except Exception as exc:  # noqa: BLE001
             last_error = f"{type(exc).__name__}: {exc}"
             age = (datetime.now(UTC) - _ensure_aware(row.created_at)).total_seconds()
-            policy = (envelope.body or {}).get("execution") or {}
             max_attempts = int(policy.get("max_attempts", self._max_retries + 1))
             max_retries = max(0, max_attempts - 1)
             backoff_seconds = int(policy.get("backoff_seconds", 0))
+            delay_seconds = int(policy.get("delay_seconds", 0))
             # simple linear backoff fallback; policy can set explicit base
             if backoff_seconds > 0:
                 backoff_seconds = min(backoff_seconds * (row.retries + 1), 3600)
+            elif delay_seconds > 0 and row.retries == 0:
+                backoff_seconds = delay_seconds
             if row.retries + 1 > max_retries or age > self._dlq_after_seconds:
                 log.warning(
                     "row_dead id=%s kind=%r retries=%d age=%.0fs err=%s",
