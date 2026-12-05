@@ -26,6 +26,7 @@ import { useStore } from "zustand";
 import "reactflow/dist/style.css";
 
 import { DiffViewer } from "./DiffViewer.js";
+import { revertEntry } from "./diff.js";
 import { FormBuilder } from "./FormBuilder.js";
 import { PropertyPanel } from "./PropertyPanel.js";
 import { SimulationPanel, type SimulationSummary } from "./SimulationPanel.js";
@@ -1165,7 +1166,11 @@ export const Designer = ({
 				{tab === "simulation" ? <SimulationPanel store={store} onResult={setLastSimulation} /> : null}
 				{tab === "diff" ? (
 					compareTo ? (
-						<DiffViewer before={compareTo} after={currentWorkflow} />
+						<DiffViewer
+							before={compareTo}
+							after={currentWorkflow}
+							onRevert={(entry) => store.getState().setWorkflow(revertEntry(currentWorkflow, entry))}
+						/>
 					) : (
 						<p data-testid="diff-no-compare">
 							Pass a `compareTo` workflow to see version diffs.

@@ -95,3 +95,72 @@ export const diffWorkflows = (
 
 	return entries;
 };
+
+export type ChangeImpact = "breaking" | "additive" | "cosmetic";
+
+const TRANSITION_ROUTING_FIELDS = ["from", "to", "event"] as const;
+
+/**
+ * Says what a change does to running instances and to clients that fire
+ * events. Removing a state or transition, changing where a transition goes,
+ * or changing the initial state can strand instances or reject events that
+ * used to work, so those are breaking. Additions only widen what the workflow
+ * accepts. Names, versions, and other fields are cosmetic.
+ */
+export const classifyChange = (entry: DiffEntry): ChangeImpact => {
+	if (entry.kind === "added") return "additive";
+	if (entry.kind === "removed") return "breaking";
+	if (entry.path === "initial_state") return "breaking";
+	if (entry.path.startsWith("states/")) {
+		const before = entry.before as { kind?: unknown } | undefined;
+		const after = entry.after as { kind?: unknown } | undefined;
+		return before?.kind !== after?.kind ? "breaking" : "cosmetic";
+	}
+	if (entry.path.startsWith("transitions/")) {
+		const before = (entry.before ?? {}) as Record<string, unknown>;
+		const after = (entry.after ?? {}) as Record<string, unknown>;
+		const routingChanged = TRANSITION_ROUTING_FIELDS.some((f) => before[f] !== after[f]);
+		return routingChanged ? "breaking" : "cosmetic";
+	}
+	return "cosmetic";
+};
+
+const replaceOrInsert = <T extends { id: string }>(
+	items: T[],
+	id: string,
+	value: T | undefined,
+): T[] => {
+	const without = items.filter((item) => item.id !== id);
+	if (value === undefined) return without;
+	const index = items.findIndex((item) => item.id === id);
+	if (index === -1) return [...without, value];
+	return [...items.slice(0, index), value, ...items.slice(index + 1)];
+};
+
+/**
+ * Returns the workflow with one diff entry undone: the entry's baseline value is
+ * restored, and an added item is removed. Other entries are left as they are.
+ */
+export const revertEntry = (wf: WorkflowDef, entry: DiffEntry): WorkflowDef => {
+	const [collection, id] = entry.path.split("/", 2);
+	if (collection === "states") {
+		return {
+			...wf,
+			states: replaceOrInsert(wf.states, id, entry.kind === "added" ? undefined : (entry.before as WorkflowDef["states"][number])),
+		};
+	}
+	if (collection === "transitions") {
+		return {
+			...wf,
+			transitions: replaceOrInsert(
+				wf.transitions,
+				id,
+				entry.kind === "added" ? undefined : (entry.before as WorkflowDef["transitions"][number]),
+			),
+		};
+	}
+	if (entry.path === "name" || entry.path === "version" || entry.path === "initial_state") {
+		return { ...wf, [entry.path]: entry.before };
+	}
+	return wf;
+};

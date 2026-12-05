@@ -503,3 +503,36 @@ describe("Status bar simulation result", () => {
 		expect(screen.getByTestId("status-simulation")).not.toHaveTextContent("not run");
 	});
 });
+
+describe("Diff viewer actions", () => {
+	it("marks a state rename as cosmetic and reverts it to the baseline", () => {
+		const baseline = sampleWorkflow();
+		const edited = structuredClone(baseline);
+		edited.states[0].name = "Renamed state";
+		const store = createDesignerStore({ workflow: edited });
+		render(<Designer store={store} compareTo={baseline} withReactFlow={false} />);
+
+		fireEvent.click(screen.getByTestId("tab-diff"));
+		const row = document.querySelector(`li[data-path="states/${baseline.states[0].id}"]`) as HTMLElement;
+		expect(row).not.toBeNull();
+		expect(row.querySelector("[data-testid^='diff-impact-']")).toHaveTextContent("cosmetic");
+
+		fireEvent.click(within(row).getByRole("button", { name: "Revert" }));
+		expect(store.getState().workflow.states[0].name).toBe(baseline.states[0].name);
+	});
+
+	it("flags a removed transition as breaking and toggles Accept", () => {
+		const baseline = sampleWorkflow();
+		const edited = structuredClone(baseline);
+		edited.transitions = edited.transitions.slice(1);
+		const store = createDesignerStore({ workflow: edited });
+		render(<Designer store={store} compareTo={baseline} withReactFlow={false} />);
+
+		fireEvent.click(screen.getByTestId("tab-diff"));
+		expect(screen.getByTestId("diff-breaking-count")).toHaveTextContent("1 breaking");
+
+		const accept = screen.getAllByRole("button", { name: "Accept" })[0];
+		fireEvent.click(accept);
+		expect(screen.getByRole("button", { name: "Unaccept" })).toBeInTheDocument();
+	});
+});
