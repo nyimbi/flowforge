@@ -128,6 +128,9 @@ entity_registry: Any = None
 tracing: Any = None
 # v0.3.0 W2 / item 14 — analytics port (P2-11: was missing from wiring).
 analytics: Any = None
+# M2 / M6 — task inbox and AI ports.
+task_inbox: Any = None
+ai: Any = None
 
 # Tunables (see portability §7 customisation table)
 snapshot_interval: int = 100
