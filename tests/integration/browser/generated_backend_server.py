@@ -26,6 +26,12 @@ GENERATED_BACKEND_SRC = (
 sys.path.insert(0, str(GENERATED_BACKEND_SRC))
 
 from flowforge.ports.types import Principal  # noqa: E402
+from flowforge import config as ff_config
+
+class _AllowAllRbac:
+	async def has_permission(self, principal, permission, scope):
+		return True
+
 from insurance_claim_demo.adapters.claim_intake_adapter import (  # noqa: E402
 	reset_runtime_state,
 )
@@ -39,19 +45,24 @@ REQUEST_LOG: list[dict[str, Any]] = []
 
 
 async def _principal() -> Principal:
-	return Principal(user_id="browser-e2e", roles=("claims-officer",))
+	return Principal(
+		user_id="browser-e2e",
+		roles=("claims-officer",),
+		is_system=True,
+	)
 
 
 def _build_app() -> FastAPI:
 	reset_runtime_state()
 	reset_idempotency_store()
+	ff_config.current().rbac = _AllowAllRbac()
 	app = FastAPI(title="flowforge browser e2e generated backend")
 	app.include_router(claim_intake_router.router)
 	app.dependency_overrides[claim_intake_router.require_principal] = _principal
 	return app
 
 
-CLIENT = TestClient(_build_app())
+CLIENT = TestClient(_build_app(), raise_server_exceptions=False)
 
 
 class Handler(BaseHTTPRequestHandler):
