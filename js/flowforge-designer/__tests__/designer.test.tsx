@@ -468,6 +468,6 @@ describe("Property panel breadcrumbs", () => {
 		render(<Designer store={store} withReactFlow={false} />);
 
 		fireEvent.click(screen.getByTestId("canvas-state-in_review"));
-		expect(screen.getByTestId("property-breadcrumbs")).toHaveTextContent("Workflow / State: in_review");
+		expect(screen.getByTestId("property-breadcrumbs")).toHaveTextContent("Workflow / State: In review");
 	});
 });
