@@ -229,17 +229,17 @@ audit-2026-browser-e2e:
 audit-2026-ums-parity:
 	@if [ ! -d "$${BACKEND_ROOT:-$(BACKEND_ROOT)}" ]; then \
 		echo "audit-2026-ums-parity: SKIP (BACKEND_ROOT not found at $${BACKEND_ROOT:-$(BACKEND_ROOT)})"; \
-		exit 0; \
+	else \
+		cd "$${BACKEND_ROOT:-$(BACKEND_ROOT)}" && uv run pytest tests/test_workflow_def_parity.py -v --tb=short; \
 	fi
-	cd "$${BACKEND_ROOT:-$(BACKEND_ROOT)}" && uv run pytest tests/test_workflow_def_parity.py -v --tb=short
 
 .PHONY: audit-2026-live-postgres
 audit-2026-live-postgres:
 	@if [ -z "$${FLOWFORGE_TEST_PG_URL:-$${FLOWFORGE_LIVE_PG_URL:-}}" ]; then \
 		echo "audit-2026-live-postgres: SKIP (set FLOWFORGE_TEST_PG_URL to a disposable Postgres database)"; \
-		exit 0; \
+	else \
+		uv run --with asyncpg pytest -v --tb=short tests/integration/postgres/; \
 	fi
-	uv run --with asyncpg pytest -v --tb=short tests/integration/postgres/
 
 .PHONY: audit-2026-conformance
 audit-2026-conformance:
