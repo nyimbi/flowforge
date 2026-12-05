@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from flowforge import config as _ff_config
 from flowforge.ports.types import Principal
+from flowforge.testing import InMemoryRbac
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -85,6 +87,11 @@ async def test_generated_adapter_persists_runtime_state_with_sqlalchemy(
 
 	adapter = _import_generated_adapter()
 	adapter.configure_runtime_session_factory(session_factory)
+	_ff_config.reset_to_fakes()
+	class _AllowAllRbac(InMemoryRbac):
+		async def has_permission(self, principal, permission, scope):
+			return True
+	_ff_config.rbac = _AllowAllRbac()
 	principal = Principal(
 		user_id="claim-adjuster",
 		roles=("claims-officer",),
@@ -150,4 +157,5 @@ async def test_generated_adapter_persists_runtime_state_with_sqlalchemy(
 				(2, "approve", "done"),
 			]
 	finally:
+		_ff_config.reset_to_fakes()
 		await engine.dispose()
