@@ -267,10 +267,11 @@ async def test_effect_planning_covers_audit_update_compensate_signal_and_jtbd_me
 	assert result.audit_events[1].payload["context_snapshot"]["review"]["status"] == "ready"
 	effects = [env for env in result.outbox_envelopes if env.kind != "wf.state_changed"]
 	assert [env.kind for env in effects] == ["wf.signal", "wf.notify"]
-	assert effects[0].body == {
+	assert {k: effects[0].body[k] for k in ("signal", "instance_id")} == {
 		"signal": "case.completed",
 		"instance_id": inst.id,
 	}
+	assert effects[0].body["actor_user_id"] == "reviewer"
 	assert effects[1].body["jtbd_id"] == "case_completion"
 	assert effects[1].body["jtbd_version"] == "1.2.3"
 	assert config.audit.events == []

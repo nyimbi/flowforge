@@ -56,3 +56,26 @@ async def test_execution_context_exposes_actor_and_trace() -> None:
 	ctx = ExecutionContext.from_envelope(state_change)
 	assert ctx.actor_user_id == "bob"
 	assert ctx.trace_id == "trace-9"
+
+
+async def test_effect_envelopes_carry_the_actor_and_trace() -> None:
+	wd = WorkflowDef.model_validate({
+		"key": "claim",
+		"version": "1.0.0",
+		"subject_kind": "claim",
+		"initial_state": "draft",
+		"states": [
+			{"name": "draft", "kind": "manual_review"},
+			{"name": "done", "kind": "terminal_success"},
+		],
+		"transitions": [{
+			"id": "finish", "event": "finish", "from_state": "draft", "to_state": "done",
+			"effects": [{"kind": "notify", "template": "t"}],
+		}],
+	})
+	inst = new_instance(wd)
+	result = await fire(wd, inst, "finish", tenant_id="t1", trace_id="trace-e",
+		principal=Principal(user_id="carol"))
+	(notify,) = [e for e in result.outbox_envelopes if e.kind == "wf.notify"]
+	assert notify.body["actor_user_id"] == "carol"
+	assert notify.body["trace_id"] == "trace-e"

@@ -1096,6 +1096,11 @@ async def _fire_locked(
 			_restore_instance(instance, pre_snapshot)
 			raise
 
+	_actor = principal.user_id if principal else None
+	for env in outboxes:
+		env.body.setdefault("actor_user_id", _actor)
+		env.body.setdefault("trace_id", trace_id)
+
 	if dispatch_ports and cfg.outbox is not None:
 		for env in outboxes:
 			try:
