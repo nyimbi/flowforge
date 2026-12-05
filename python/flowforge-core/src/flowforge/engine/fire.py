@@ -538,8 +538,8 @@ async def fire(
 							"jtbd_version": jtbd_version or "",
 						},
 					)
-				except Exception as _exc:
-					_log.debug("metrics record_histogram failed (fire_duration): %s", _exc)
+				except Exception as _exc:  # pragma: no cover
+					_log.debug("metrics record_histogram failed (fire_duration): %s", _exc)  # pragma: no cover
 	finally:
 		_FIRING_INSTANCES.discard(instance.id)
 
