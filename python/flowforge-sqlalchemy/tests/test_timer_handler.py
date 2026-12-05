@@ -43,18 +43,42 @@ async def sf():
 async def test_timer_fire_stale_state(sf):
     inst = FakeInst("i1", "review", 5)
     store = FakeStore(inst)
-    handler = make_timer_fire_handler(session_factory=sf, instance_store=store, fire_fn=store.fire_event)
-    env = OutboxEnvelope(kind="wf.timer.fire", tenant_id="t1", body={"instance_id": "i1", "state": "approved", "seq": 5, "event": "timer_elapsed", "timer_id": None}, correlation_id="i1")
+    fired_calls = []
+
+    async def fire_fn(wd, inst, event, tenant_id="default"):
+        fired_calls.append((inst.id, event))
+
+    handler = make_timer_fire_handler(session_factory=sf, instance_store=store, fire_fn=fire_fn)
+    env = OutboxEnvelope(kind="wf.timer.fire", tenant_id="t1", body={"instance_id": "i1", "state": "approved", "seq": 5, "event": "timer_elapsed"}, correlation_id="i1")
     await handler(env)
-    assert store.fired == []  # stale, not fired
+    assert fired_calls == []  # stale, not fired
 
 
 @pytest.mark.asyncio
 async def test_timer_fire_fires_when_matching(sf):
     inst = FakeInst("i1", "review", 5)
     store = FakeStore(inst)
-    handler = make_timer_fire_handler(session_factory=sf, instance_store=store, fire_fn=store.fire_event)
-    env = OutboxEnvelope(kind="wf.timer.fire", tenant_id="t1", body={"instance_id": "i1", "state": "review", "seq": 5, "event": "timer_elapsed", "timer_id": None}, correlation_id="i1")
+    fired_calls = []
+
+    async def fire_fn(wd, inst, event, tenant_id="default"):
+        fired_calls.append((inst.id, event))
+
+    handler = make_timer_fire_handler(session_factory=sf, instance_store=store, fire_fn=fire_fn)
+    env = OutboxEnvelope(kind="wf.timer.fire", tenant_id="t1", body={"instance_id": "i1", "state": "review", "seq": 5, "event": "timer_elapsed"}, correlation_id="i1")
     await handler(env)
-    assert len(store.fired) == 1
-    assert store.fired[0][1] == "timer_elapsed"
+    assert len(fired_calls) == 1
+    assert fired_calls[0] == ("i1", "timer_elapsed")
+
+
+@pytest.mark.asyncio
+async def test_timer_fire_instance_gone(sf):
+    store = FakeStore(None)
+    fired_calls = []
+
+    async def fire_fn(wd, inst, event, tenant_id="default"):
+        fired_calls.append((inst.id, event))
+
+    handler = make_timer_fire_handler(session_factory=sf, instance_store=store, fire_fn=fire_fn)
+    env = OutboxEnvelope(kind="wf.timer.fire", tenant_id="t1", body={"instance_id": "i1", "state": "review", "seq": 5, "event": "timer_elapsed"}, correlation_id="i1")
+    await handler(env)
+    assert fired_calls == []
