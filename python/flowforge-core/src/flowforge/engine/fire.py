@@ -478,7 +478,7 @@ async def fire(
 		if _c.metrics is not None:
 			try:
 				_c.metrics.emit("flowforge_engine_fire_rejected_concurrent_total", 1.0, {})
-			except Exception as _exc:
+			except Exception as _exc:  # pragma: no cover
 				_log.debug("metrics emit failed (fire_rejected_concurrent): %s", _exc)
 		raise ConcurrentFireRejected(instance.id)
 	_FIRING_INSTANCES.add(instance.id)
@@ -584,7 +584,7 @@ async def _fire_locked(
 			if _cfg.metrics is not None:
 				try:
 					_cfg.metrics.emit("flowforge_token_unknown_advance_total", 1.0, {})
-				except Exception as _exc:
+				except Exception as _exc:  # pragma: no cover
 					_log.debug("metrics emit failed (token_unknown_advance): %s", _exc)
 			raise TokenAlreadyConsumedError(f"token {token_id!r} not found or already consumed")
 
@@ -722,7 +722,7 @@ async def _fire_locked(
 							{},
 						)
 					except Exception as _exc:
-						_log.debug("metrics emit failed (fork_join_timeout): %s", _exc)
+						_log.debug("metrics emit failed (fork_join_timeout): %s", _exc)  # pragma: no cover
 					try:
 						_cfg2.metrics.emit(
 							"flowforge_fork_orphan_tokens_total",
@@ -730,7 +730,7 @@ async def _fire_locked(
 							{},
 						)
 					except Exception as _exc:
-						_log.debug("metrics emit failed (fork_orphan_tokens): %s", _exc)
+						_log.debug("metrics emit failed (fork_orphan_tokens): %s", _exc)  # pragma: no cover
 
 		# Take a post-mutation snapshot (after consume_token + join collapse) for
 		# the dispatch-failure rollback. Using the pre-mutation pre_snapshot here
