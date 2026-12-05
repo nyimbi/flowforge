@@ -84,18 +84,20 @@ async def send_with_policy(
 	policy: HTTPRequestPolicy | None,
 	send: Callable[[], Awaitable[httpx.Response]],
 ) -> httpx.Response:
-	"""Run an HTTP request callback through retry/rate-limit policy."""
+	"""Run an HTTP request callback through retry/rate-limit policy.
 
+	Every attempt before the last is retried on a retryable status or, when
+	``retry_exceptions`` is set, on a transport error. The final attempt runs
+	outside the loop, so its status or exception is returned or raised as-is.
+	"""
 	resolved = policy or HTTPRequestPolicy()
-	last_exc: Exception | None = None
-	for attempt in range(1, resolved.retry.max_attempts + 1):
-		if resolved.rate_limit is not None:
-			await resolved.rate_limit.wait(resolved.sleep)
+	retry = resolved.retry
+	for attempt in range(1, retry.max_attempts):
+		await _throttle(resolved)
 		try:
 			response = await send()
 		except Exception as exc:
-			last_exc = exc
-			if attempt >= resolved.retry.max_attempts or not resolved.retry.retry_exceptions:
+			if not retry.retry_exceptions:
 				raise
 			await _retry_sleep(
 				resolved,
@@ -104,20 +106,21 @@ async def send_with_policy(
 				reason=type(exc).__name__,
 			)
 			continue
-		if (
-			response.status_code in resolved.retry.retry_status_codes
-			and attempt < resolved.retry.max_attempts
-		):
-			await _retry_sleep(
-				resolved,
-				connector_id=connector_id,
-				attempt=attempt,
-				reason=f"HTTP {response.status_code}",
-			)
-			continue
-		return response
-	assert last_exc is not None
-	raise last_exc
+		if response.status_code not in retry.retry_status_codes:
+			return response
+		await _retry_sleep(
+			resolved,
+			connector_id=connector_id,
+			attempt=attempt,
+			reason=f"HTTP {response.status_code}",
+		)
+	await _throttle(resolved)
+	return await send()
+
+
+async def _throttle(policy: HTTPRequestPolicy) -> None:
+	if policy.rate_limit is not None:
+		await policy.rate_limit.wait(policy.sleep)
 
 
 async def _retry_sleep(
