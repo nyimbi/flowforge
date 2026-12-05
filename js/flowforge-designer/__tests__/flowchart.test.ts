@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BACK_EDGE_BASE_OFFSET, BACK_EDGE_SLOTS, backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { BACK_EDGE_BASE_OFFSET, BACK_EDGE_CLEARANCE, BACK_EDGE_SLOTS, backEdgeClearance, backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
 import { sampleWorkflow } from "../src/fixtures.js";
 import type { WorkflowDef } from "../src/types.js";
 
@@ -198,5 +198,36 @@ describe("backEdgeRoutes capacity", () => {
 		expect(new Set(picked.map((r) => r.slot)).size).toBe(6);
 		expect(new Set(picked.map((r) => r.targetSlot)).size).toBe(6);
 		expect(Math.max(...picked.map((r) => r.slot))).toBeLessThan(BACK_EDGE_SLOTS);
+	});
+});
+
+describe("back-edge clearance", () => {
+	// A loop from c up to a on the left side, with b sitting between the rows and to the left.
+	const blocked = {
+		a: { x: 500, y: 0 },
+		b: { x: 200, y: 140 },
+		c: { x: 500, y: 280 },
+	} as unknown as Record<string, { x: number; y: number }>;
+
+	it("is zero when no node lies between the rows on that side", () => {
+		const open = { a: { x: 500, y: 0 }, c: { x: 500, y: 280 }, b: { x: 800, y: 140 } } as unknown as Record<string, { x: number; y: number }>;
+		expect(backEdgeClearance(open, "c", "a", "left")).toBe(0);
+	});
+
+	it("clears the nearest blocking node on the same side plus a gap", () => {
+		expect(backEdgeClearance(blocked, "c", "a", "left")).toBe(300 + BACK_EDGE_CLEARANCE);
+	});
+
+	it("pushes the route offset out past the blocker", () => {
+		const d = wf(
+			[
+				{ id: "a", name: "a", kind: "manual_review" },
+				{ id: "b", name: "b", kind: "manual_review" },
+				{ id: "c", name: "c", kind: "manual_review" },
+			],
+			[{ id: "loop", from: "c", to: "a", event: "retry" }],
+		);
+		const routes = backEdgeRoutes(blocked, d.transitions);
+		expect(routes.loop.offset).toBeGreaterThanOrEqual(300 + BACK_EDGE_CLEARANCE);
 	});
 });

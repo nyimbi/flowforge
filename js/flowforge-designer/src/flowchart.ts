@@ -123,6 +123,8 @@ export const backEdgeSide = (
 };
 
 export const BACK_EDGE_BASE_OFFSET = 20;
+/** Gap kept between a back-edge's vertical run and the nodes it passes. */
+export const BACK_EDGE_CLEARANCE = 24;
 export const BACK_EDGE_LANE_STEP = 16;
 
 /**
@@ -147,6 +149,30 @@ export interface BackEdgeRoute {
 	targetSlot: number;
 }
 
+/**
+ * Distance from the source node's side at which a back-edge's vertical run clears
+ * every node that lies between its two rows on that side. Nodes further out on
+ * the same side cannot be crossed, so they do not count. Returns 0 when nothing
+ * blocks the side.
+ */
+export const backEdgeClearance = (
+	positions: Record<string, FlowchartPosition>,
+	from: string,
+	to: string,
+	side: "left" | "right",
+): number => {
+	const source = positions[from];
+	const top = Math.min(source.y, positions[to].y);
+	const bottom = Math.max(source.y, positions[to].y);
+	const gaps: number[] = [];
+	for (const [id, p] of Object.entries(positions)) {
+		if (id === from || id === to || p.y < top || p.y > bottom) continue;
+		if (side === "left" && p.x < source.x) gaps.push(source.x - p.x);
+		if (side === "right" && p.x > source.x) gaps.push(p.x - source.x);
+	}
+	return gaps.length === 0 ? 0 : Math.max(...gaps) + BACK_EDGE_CLEARANCE;
+};
+
 export const backEdgeRoutes = (
 	positions: Record<string, FlowchartPosition>,
 	transitions: ReadonlyArray<{ id: string; from: string; to: string }>,
@@ -168,7 +194,10 @@ export const backEdgeRoutes = (
 		while (used.has(lane)) lane += 1;
 		lanes[side].push({ top, bottom, lane });
 		routes[t.id] = {
-			offset: BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP,
+			offset: Math.max(
+				BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP,
+				backEdgeClearance(positions, t.from, t.to, side),
+			),
 			slot: lane % BACK_EDGE_SLOTS,
 			targetSlot: (BACK_EDGE_SLOTS - 1 - lane) % BACK_EDGE_SLOTS,
 		};
