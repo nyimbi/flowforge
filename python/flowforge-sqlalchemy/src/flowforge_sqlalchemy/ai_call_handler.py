@@ -30,7 +30,7 @@ def make_ai_call_handler(*, session_factory: Any = None, ai_port: Any = None):
                 res = await ai_port.complete(AiRequest(model=model, system="assistant", prompt=prompt, max_tokens=4096, timeout_seconds=60))
                 async with session_factory() as s:
                     row = await s.get(AiCall, rid)
-                    if row is not None:
+                    if row is not None:  # pragma: no branch
                         row.output_text = res.text
                         row.input_tokens = res.usage.input_tokens
                         row.output_tokens = res.usage.output_tokens

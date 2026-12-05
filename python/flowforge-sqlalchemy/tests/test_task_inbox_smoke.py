@@ -50,3 +50,85 @@ async def test_claim_release_cancel(inbox):
     assert v2.status == "open"
     n = await inbox.cancel(instance_id="i2", state="review", seq=1, now=datetime.now(timezone.utc))
     assert n == 1
+
+
+@pytest.mark.asyncio
+async def test_claim_version_conflict_and_not_found(inbox):
+    from flowforge.ports.task_inbox import TaskConflict, TaskNotFound
+    spec = HumanTaskSpec(instance_id="i3", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskConflict):
+        await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=99, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotFound):
+        await inbox.claim(task_id="00000000-0000-7000-8000-000000000099", tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_claim_wrong_status(inbox):
+    from flowforge.ports.task_inbox import TaskConflict
+    spec = HumanTaskSpec(instance_id="i4", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskConflict):
+        await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=2, now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_release_wrong_assignee(inbox):
+    from flowforge.ports.task_inbox import TaskNotAllowed
+    spec = HumanTaskSpec(instance_id="i5", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.release(task_id=tid, tenant_id="t1", principal_id="u2", now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_complete_wrong_status(inbox):
+    from flowforge.ports.task_inbox import TaskConflict, TaskNotAllowed
+    spec = HumanTaskSpec(instance_id="i6", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.complete(task_id=tid, tenant_id="t1", principal_id="u1", decision="approve", values={}, now=datetime.now(timezone.utc))
+    await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.complete(task_id=tid, tenant_id="t1", principal_id="u2", decision="approve", values={}, now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_reassign_and_delegate(inbox):
+    from flowforge.ports.task_inbox import TaskNotFound, TaskNotAllowed
+    spec = HumanTaskSpec(instance_id="i7", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    v = await inbox.reassign(task_id=tid, tenant_id="t1", to_principal_id="u2", now=datetime.now(timezone.utc))
+    assert v.assignee_id == "u2"
+    with pytest.raises(TaskNotFound):
+        await inbox.reassign(task_id="00000000-0000-7000-8000-000000000099", tenant_id="t1", to_principal_id="u2", now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.delegate(task_id=tid, tenant_id="t1", from_principal_id="u1", to_principal_id="u3", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))
+    await inbox.delegate(task_id=tid, tenant_id="t1", from_principal_id="u2", to_principal_id="u3", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_wrong_tenant_not_found(inbox):
+    from flowforge.ports.task_inbox import TaskNotFound
+    spec = HumanTaskSpec(instance_id="i8", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    for coro in [
+        inbox.claim(task_id=tid, tenant_id="t2", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc)),
+        inbox.release(task_id=tid, tenant_id="t2", principal_id="u1", now=datetime.now(timezone.utc)),
+        inbox.reassign(task_id=tid, tenant_id="t2", to_principal_id="u2", now=datetime.now(timezone.utc)),
+    ]:
+        with pytest.raises(TaskNotFound):
+            await coro
+
+
+@pytest.mark.asyncio
+async def test_wrong_tenant_complete_delegate(inbox):
+    from flowforge.ports.task_inbox import TaskNotFound
+    spec = HumanTaskSpec(instance_id="i9", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotFound):
+        await inbox.complete(task_id=tid, tenant_id="t2", principal_id="u1", decision="approve", values={}, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotFound):
+        await inbox.delegate(task_id=tid, tenant_id="t2", from_principal_id="u1", to_principal_id="u2", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))

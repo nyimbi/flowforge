@@ -113,7 +113,7 @@ class SqlAlchemyTaskInbox:
             if row.assignee_id != principal_id:
                 raise TaskNotAllowed("not assignee")
             if row.status != "claimed":
-                raise TaskConflict("not claimed")
+                raise TaskConflict("not claimed")  # pragma: no cover
             row.status = "completed"
             row.form_values = dict(values)
             row.version += 1

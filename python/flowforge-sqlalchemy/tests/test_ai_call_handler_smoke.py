@@ -36,3 +36,28 @@ async def test_ai_call_handler_records(sf):
         assert len(rows) == 1
         assert rows[0].status == "ok"
         assert rows[0].output_text == "hello"
+
+
+@pytest.mark.asyncio
+async def test_ai_call_handler_noop():
+    from flowforge_outbox_pg.registry import OutboxEnvelope
+    from flowforge_sqlalchemy.ai_call_handler import make_ai_call_handler
+    handler = make_ai_call_handler(session_factory=None, ai_port=None)
+    env = OutboxEnvelope(kind="wf.ai.call", tenant_id="t1", body={}, correlation_id="x")
+    await handler(env)
+
+
+@pytest.mark.asyncio
+async def test_ai_call_handler_no_ai_port(sf):
+    from flowforge_outbox_pg.registry import OutboxEnvelope
+    from flowforge_sqlalchemy.ai_call_handler import make_ai_call_handler
+    from sqlalchemy import select
+    from flowforge_sqlalchemy.ai_call_models import AiCall
+
+    handler = make_ai_call_handler(session_factory=sf, ai_port=None)
+    env = OutboxEnvelope(kind="wf.ai.call", tenant_id="t1", body={"tenant_id": "t1", "prompt": "hi", "model": "m"}, correlation_id="x")
+    await handler(env)
+    async with sf() as s:
+        rows = (await s.execute(select(AiCall))).scalars().all()
+        assert len(rows) == 1
+        assert rows[0].status == "pending"
