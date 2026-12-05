@@ -538,6 +538,7 @@ async def fire(
 	dispatch_ports: bool = True,
 	trace_id: str | None = None,
 	token_id: str | None = None,  # E-80: if set, advance this token instead of primary state
+	calendars: dict | None = None,
 ) -> FireResult:
 	"""Plan + commit *event* against *instance* per *wd*.
 
@@ -609,6 +610,7 @@ async def fire(
 						payload=payload, principal=principal, tenant_id=tenant_id,
 						jtbd_id=jtbd_id, jtbd_version=jtbd_version,
 						dispatch_ports=dispatch_ports, token_id=token_id, trace_id=trace_id,
+						calendars=calendars,
 					)
 					_span.set_attribute("flowforge.state", result.new_state or "")  # pragma: no cover
 			else:
@@ -617,6 +619,7 @@ async def fire(
 					payload=payload, principal=principal, tenant_id=tenant_id,
 					jtbd_id=jtbd_id, jtbd_version=jtbd_version,
 					dispatch_ports=dispatch_ports, token_id=token_id, trace_id=trace_id,
+					calendars=calendars,
 				)
 			return result
 		finally:
@@ -655,6 +658,7 @@ async def _fire_locked(
 	dispatch_ports: bool,
 	token_id: str | None = None,
 	trace_id: str | None = None,
+	calendars: dict | None = None,
 ) -> FireResult:
 	"""Body of :func:`fire` after the per-instance gate has been claimed.
 
@@ -1096,12 +1100,29 @@ async def _fire_locked(
 		audits.extend(_entry_audits)
 		outboxes.extend(_entry_outboxes)
 
-	# SLA arming (S-16)
+	# SLA arming (S-16). Business clocks use host-supplied calendars (U1-9);
+	# fail closed before Phase 2 if the calendar is missing.
 	if _new_state_def is not None and getattr(_new_state_def, "sla", None) is not None:
 		_sla = _new_state_def.sla
 		_breach = getattr(_sla, "breach_seconds", None)
+		_clock = getattr(_sla, "clock", "calendar")
+		_cal_key = getattr(_sla, "calendar_key", None)
+		if _clock == "business":
+			if _cal_key is None or calendars is None or _cal_key not in calendars:
+				# Fail closed before any audit/outbox write (G-03).
+				_restore_instance(instance, pre_snapshot)
+				raise ValueError(f"calendar not provided: {_cal_key}")
+			from .business_time import business_deadline
+			_cal = calendars[_cal_key]
+		else:
+			_cal = None
+
+		def _sla_due(seconds):
+			if _cal is None:
+				return _now + timedelta(seconds=seconds)
+			return business_deadline(_now, seconds, _cal)
+
 		if _breach:
-			# sla_breach
 			outboxes.append(_timer_envelope(
 				"wf.timer.armed",
 				instance=instance,
@@ -1109,7 +1130,7 @@ async def _fire_locked(
 				state=instance.state,
 				timer_kind="sla_breach",
 				event="sla_breach",
-				due_at=_now + timedelta(seconds=_breach),
+				due_at=_sla_due(_breach),
 			))
 			_wp = getattr(_sla, "warn_pct", None)
 			if _wp is not None:
@@ -1121,7 +1142,7 @@ async def _fire_locked(
 					state=instance.state,
 					timer_kind="sla_warn",
 					event="sla_warn",
-					due_at=_now + timedelta(seconds=_warn),
+					due_at=_sla_due(_warn),
 				))
 
 	# Always audit the transition itself.  jtbd_id / jtbd_version are
