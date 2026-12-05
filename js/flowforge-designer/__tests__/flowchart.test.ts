@@ -231,3 +231,19 @@ describe("back-edge clearance", () => {
 		expect(routes.loop.offset).toBeGreaterThanOrEqual(300 + BACK_EDGE_CLEARANCE);
 	});
 });
+
+describe("back-edge offsets on a shared side", () => {
+	it("keeps overlapping loops on one side at distinct offsets even when clearance lands on a lane offset", () => {
+		// b sits 12px left of c, so the clearance for c to a is 12 + gap, which equals lane 1's offset.
+		const positions = {
+			a: { x: 500, y: 0 },
+			b: { x: 488, y: 140 },
+			c: { x: 500, y: 280 },
+		} as unknown as Record<string, { x: number; y: number }>;
+		const routes = backEdgeRoutes(positions, [
+			{ id: "ca", from: "c", to: "a" },
+			{ id: "cb", from: "c", to: "b" },
+		]);
+		expect(routes.ca.offset).not.toBe(routes.cb.offset);
+	});
+});

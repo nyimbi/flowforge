@@ -182,6 +182,7 @@ export const backEdgeRoutes = (
 		right: [],
 	};
 	const routes: Record<string, BackEdgeRoute> = {};
+	const placedOffsets: Array<{ side: string; top: number; bottom: number; offset: number }> = [];
 	for (const t of transitions) {
 		if (!isBackEdge(positions, t.from, t.to)) continue;
 		const side = backEdgeSide(positions, t.from, t.to);
@@ -193,11 +194,23 @@ export const backEdgeRoutes = (
 		let lane = 0;
 		while (used.has(lane)) lane += 1;
 		lanes[side].push({ top, bottom, lane });
+		let offset = Math.max(
+			BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP,
+			backEdgeClearance(positions, t.from, t.to, side),
+		);
+		// Clearance can land on another loop's lane offset. Overlapping runs on the same
+		// side must not share an offset, so step this one out until it is free.
+		while (
+			placedOffsets.some(
+				(other) =>
+					other.side === side && other.offset === offset && other.top <= bottom && top <= other.bottom,
+			)
+		) {
+			offset += BACK_EDGE_LANE_STEP;
+		}
+		placedOffsets.push({ side, top, bottom, offset });
 		routes[t.id] = {
-			offset: Math.max(
-				BACK_EDGE_BASE_OFFSET + lane * BACK_EDGE_LANE_STEP,
-				backEdgeClearance(positions, t.from, t.to, side),
-			),
+			offset,
 			slot: lane % BACK_EDGE_SLOTS,
 			targetSlot: (BACK_EDGE_SLOTS - 1 - lane) % BACK_EDGE_SLOTS,
 		};
