@@ -91,3 +91,8 @@ async def test_checklist_gate():
 async def test_documents_complete_template_ref():
 	cfg=_Cfg(); cfg.documents=_Docs([{'status':'complete'}])
 	await evaluate_gate(Gate(kind='documents_complete', subject_kind='k', subject_id='{{context.id}}'), defn=None, eval_ctx={'context':{'id':'abc'}}, config=cfg, principal=None, tenant_id='t', instance_id='i1')
+
+async def test_documents_complete_template_ref_missing_path():
+	cfg=_Cfg(); cfg.documents=_Docs([{'status':'complete'}])
+	# unresolved ref falls back to instance_id, so it passes
+	await evaluate_gate(Gate(kind='documents_complete', subject_kind='k', subject_id='{{context.missing.foo}}'), defn=None, eval_ctx={'context':{'missing': 1}}, config=cfg, principal=None, tenant_id='t', instance_id='i1')
