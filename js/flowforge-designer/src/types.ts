@@ -23,6 +23,8 @@ export type WorkflowStateKind =
 	| "timer"
 	| "signal_wait"
 	| "subworkflow"
+	| "parallel_map"
+	| "hibernate"
 	| "terminal_success"
 	| "terminal_fail";
 
@@ -50,7 +52,17 @@ export interface WorkflowState {
 	required_documents?: string[];
 	escalation?: EscalationPolicy;
 	delegation?: DelegationPolicy;
-	sla?: { due_in: string };
+	sla?: { due_in: string; clock?: string; calendar_key?: string | null; warn_pct?: number; breach_seconds?: number };
+	timer_seconds?: number;
+	subworkflow_key?: string;
+	signal_name?: string | null;
+	subworkflow_input?: Record<string, string>;
+	subworkflow_output?: Record<string, string>;
+	subworkflow_close?: "terminate" | "abandon" | "request_cancel";
+	subworkflow_timeout_seconds?: number;
+	hibernate_seconds?: number;
+	swimlane?: string;
+	triggers?: unknown[];
 	extensions?: Record<string, unknown>;
 }
 

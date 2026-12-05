@@ -24,6 +24,8 @@ const KIND_SHAPE: Record<WorkflowStateKind, FlowchartShape> = {
 	subworkflow: "subprocess",
 	terminal_success: "terminal",
 	terminal_fail: "terminal",
+	parallel_map: "parallel",
+	hibernate: "event",
 };
 
 export const flowchartShape = (

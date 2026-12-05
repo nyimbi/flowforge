@@ -23,6 +23,8 @@ const STATE_COLORS: Record<WorkflowState["kind"], string> = {
 	subworkflow: "var(--ff-designer-state-subworkflow, #475569)",
 	terminal_success: "var(--ff-designer-state-terminal-success, #16a34a)",
 	terminal_fail: "var(--ff-designer-state-terminal-fail, #dc2626)",
+	parallel_map: "var(--ff-designer-state-parallel, #0891b2)",
+	hibernate: "var(--ff-designer-state-hibernate, #6b7280)",
 };
 
 const layoutPosition = (index: number): { x: number; y: number } => ({
