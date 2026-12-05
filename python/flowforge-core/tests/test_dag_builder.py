@@ -62,3 +62,15 @@ def test_a_disconnected_node_is_rejected() -> None:
 def test_duplicate_node_names_are_rejected() -> None:
 	with pytest.raises(DagError, match="duplicate"):
 		compile_chain(key="k", version="1", subject_kind="x", nodes=_nodes("a", "a"))
+
+
+def test_an_edge_to_an_unknown_node_is_rejected() -> None:
+	with pytest.raises(DagError, match="unknown nodes"):
+		compile_chain(key="k", version="1", subject_kind="x",
+			nodes=_nodes("a", "b"), edges=[("a", "ghost")])
+
+
+def test_a_cycle_disconnected_from_the_start_is_rejected_as_not_a_chain() -> None:
+	with pytest.raises(DagError, match="not a chain.*reachable"):
+		compile_chain(key="k", version="1", subject_kind="x",
+			nodes=_nodes("s", "p", "q"), edges=[("p", "q"), ("q", "p")])

@@ -61,10 +61,7 @@ def compile_chain(
 
 	order = [starts[0]]
 	while order[-1] in successor:
-		nxt = successor[order[-1]]
-		if nxt in order:
-			raise DagError(f"cycle through {nxt!r}")
-		order.append(nxt)
+		order.append(successor[order[-1]])
 	if len(order) != len(names):
 		stranded = sorted(set(names) - set(order))
 		raise DagError(f"not a chain: nodes {stranded} are not reachable from {starts[0]!r}")
