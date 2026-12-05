@@ -610,6 +610,7 @@ describe("Version advice in the diff tab", () => {
 
 describe("Role permissions and runtime overview", () => {
 	const summary = {
+		scope: "workflow" as const,
 		activeInstances: 5,
 		failedFires: 2,
 		pendingTimers: 1,
@@ -629,6 +630,22 @@ describe("Role permissions and runtime overview", () => {
 		expect(screen.getByTestId("overview-state-in_review")).toHaveTextContent("3");
 		// A state id that is no longer in the workflow still appears, so no instances are hidden.
 		expect(screen.getByTestId("overview-state-retired_state")).toHaveTextContent("retired_state (not in this workflow)");
+	});
+
+	it("shows unreported figures as not reported and says when counts are tenant-wide", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(
+			<Designer
+				store={store}
+				withReactFlow={false}
+				runtimeSummary={{ scope: "tenant", activeInstances: 7, failedFires: 0, pendingTimers: null, instancesByState: null, asOf: "2026-12-05T10:00:00Z" }}
+			/>,
+		);
+		fireEvent.click(screen.getByTestId("tab-overview"));
+		expect(screen.getByTestId("overview-timers")).toHaveTextContent("not reported");
+		expect(screen.getByTestId("overview-failed")).toHaveTextContent("0");
+		expect(screen.queryByTestId("overview-by-state")).toBeNull();
+		expect(screen.getByTestId("overview-scope")).toHaveTextContent("every workflow in this tenant");
 	});
 
 	it("treats edit: false as read-only", () => {

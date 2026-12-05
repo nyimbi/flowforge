@@ -25,10 +25,38 @@ const reviewLoop = (): WorkflowDef => ({
 } as unknown as WorkflowDef);
 
 const params = new URLSearchParams(window.location.search);
-const workflow = params.get("fixture") === "loop" ? reviewLoop() : sampleWorkflow();
+// Wide branch: one state fans out to three, and one leads back to the start.
+const wideBranch = (): WorkflowDef => ({
+	id: "wide",
+	name: "Wide branch",
+	version: 1,
+	initial_state: "intake",
+	terminal_states: ["closed"],
+	states: [
+		{ id: "intake", name: "Intake", kind: "automatic" },
+		{ id: "triage", name: "Triage", kind: "manual_review" },
+		{ id: "fast", name: "Fast track", kind: "automatic" },
+		{ id: "standard", name: "Standard", kind: "manual_review" },
+		{ id: "escalate", name: "Escalate", kind: "subworkflow" },
+		{ id: "closed", name: "Closed", kind: "terminal_success" },
+	],
+	transitions: [
+		{ id: "a", from: "intake", to: "triage", event: "received" },
+		{ id: "b", from: "triage", to: "fast", event: "simple" },
+		{ id: "c", from: "triage", to: "standard", event: "normal" },
+		{ id: "d", from: "triage", to: "escalate", event: "complex" },
+		{ id: "e", from: "fast", to: "closed", event: "done" },
+		{ id: "f", from: "standard", to: "closed", event: "done" },
+		{ id: "g", from: "escalate", to: "triage", event: "returned" },
+	],
+} as unknown as WorkflowDef);
+
+const fixtures: Record<string, () => WorkflowDef> = { loop: reviewLoop, wide: wideBranch };
+const workflow = fixtures[params.get("fixture") ?? ""]?.() ?? sampleWorkflow();
 const store = createDesignerStore({ workflow, form: sampleForm() });
 const summary = params.get("overview") === "1"
 	? {
+			scope: "workflow" as const,
 			activeInstances: 5,
 			failedFires: 2,
 			pendingTimers: 1,

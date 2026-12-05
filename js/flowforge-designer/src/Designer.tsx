@@ -70,13 +70,18 @@ export interface DesignerPermissions {
 	simulate?: boolean;
 }
 
-/** Runtime figures the host supplies for the overview tab. The designer does not fetch them. */
+/**
+ * Runtime figures for the overview tab. The host supplies them, usually through
+ * `fetchOverviewSummary`. `scope` says what the counts cover. A field that the
+ * source does not report is null and is shown as "not reported", never as zero.
+ */
 export interface WorkflowRuntimeSummary {
-	activeInstances: number;
-	failedFires: number;
-	pendingTimers: number;
-	/** Instances currently in each state, keyed by state id. */
-	instancesByState: Record<string, number>;
+	scope: "workflow" | "tenant";
+	activeInstances: number | null;
+	failedFires: number | null;
+	pendingTimers: number | null;
+	/** Instances per state id. Null when the source does not break counts down by state. */
+	instancesByState: Record<string, number> | null;
 	/** When the host last refreshed these figures, as an ISO 8601 string. */
 	asOf: string;
 }
