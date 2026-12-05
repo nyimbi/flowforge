@@ -461,3 +461,13 @@ describe("Designer status bar", () => {
 		expect(screen.getByTestId("tab-validation")).toHaveAttribute("aria-pressed", "true");
 	});
 });
+
+describe("Property panel breadcrumbs", () => {
+	it("names the selected state, transition, or field as a path", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+
+		fireEvent.click(screen.getByTestId("canvas-state-in_review"));
+		expect(screen.getByTestId("property-breadcrumbs")).toHaveTextContent("Workflow / State: in_review");
+	});
+});

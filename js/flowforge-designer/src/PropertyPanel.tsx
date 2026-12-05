@@ -1,10 +1,11 @@
 import { useMemo, useState, type JSX } from "react";
 
-import type { DesignerStore } from "./store.js";
+import type { DesignerState, DesignerStore } from "./store.js";
 import type {
 	ChecklistItem,
 	DelegationPolicy,
 	EscalationPolicy,
+	WorkflowDef,
 	WorkflowState,
 	WorkflowStateKind,
 	WorkflowTransition,
@@ -386,7 +387,7 @@ export interface PropertyPanelProps {
 	store: DesignerStore;
 }
 
-export const PropertyPanel = ({ store }: PropertyPanelProps): JSX.Element => {
+const PropertyPanelBody = ({ store }: PropertyPanelProps): JSX.Element => {
 	const selection = store((s) => s.selection);
 	const workflow = store((s) => s.workflow);
 	const form = store((s) => s.form);
@@ -484,5 +485,46 @@ export const PropertyPanel = ({ store }: PropertyPanelProps): JSX.Element => {
 				/>
 			</label>
 		</aside>
+	);
+};
+
+/**
+ * Names the selection as a path (Workflow / State / ...) so the editor shows
+ * what the panel is editing before the user reads the fields.
+ */
+const selectionTrail = (
+	selection: DesignerState["selection"],
+	workflow: WorkflowDef,
+): string[] => {
+	if (selection.kind === "state") {
+		const state = workflow.states.find((st) => st.id === selection.id);
+		return ["Workflow", `State: ${state?.name || selection.id}`];
+	}
+	if (selection.kind === "transition") {
+		const t = workflow.transitions.find((tr) => tr.id === selection.id);
+		return ["Workflow", t ? `Transition: ${t.event} (${t.from} → ${t.to})` : `Transition: ${selection.id}`];
+	}
+	if (selection.kind === "field") {
+		return ["Workflow", `Field: ${selection.id}`];
+	}
+	return ["Workflow"];
+};
+
+export const PropertyPanel = ({ store }: PropertyPanelProps): JSX.Element => {
+	const selection = store((s) => s.selection);
+	const workflow = store((s) => s.workflow);
+	const trail = selectionTrail(selection, workflow);
+	return (
+		<div data-testid="property-panel-context">
+			<nav aria-label="Selection path" data-testid="property-breadcrumbs" style={{ fontSize: 12, color: "var(--ff-designer-muted, #475569)", padding: "4px 0" }}>
+				{trail.map((crumb, index) => (
+					<span key={`${index}-${crumb}`}>
+						{index > 0 ? " / " : null}
+						{index === trail.length - 1 ? <strong>{crumb}</strong> : crumb}
+					</span>
+				))}
+			</nav>
+			<PropertyPanelBody store={store} />
+		</div>
 	);
 };
