@@ -1,0 +1,33 @@
+{
+  "operators": [
+    "!=",
+    "%",
+    "*",
+    "+",
+    "-",
+    "/",
+    "<",
+    "<=",
+    "==",
+    ">",
+    ">=",
+    "and",
+    "between",
+    "coalesce",
+    "concat",
+    "contains",
+    "ends_with",
+    "if",
+    "in",
+    "is_empty",
+    "is_null",
+    "length",
+    "lower",
+    "not",
+    "not_null",
+    "or",
+    "starts_with",
+    "upper",
+    "var"
+  ]
+}

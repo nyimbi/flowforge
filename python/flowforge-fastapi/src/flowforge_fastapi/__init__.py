@@ -249,6 +249,9 @@ def mount_routers(
 		app.dependency_overrides[get_registry] = lambda: _injected_registry  # pragma: no cover
 
 	if verify_on_startup or expected_fingerprints is not None:
+		from flowforge.expr.parity import verify_expression_parity
+
+		verify_expression_parity()
 		_verify_deployed_definitions(registry or get_registry(), expected_fingerprints)
 
 	app.include_router(designer, prefix=prefix)
