@@ -81,6 +81,7 @@ def mount_routers(
 	idempotency_store: "Any | None" = None,
 	ws_fanout: "WorkflowEventsFanout | None" = None,
 	ws_max_queue_size: int = 256,
+	verify_on_startup: bool = False,
 ) -> None:
 	"""Attach designer + runtime + WS routers to *app*.
 
@@ -118,6 +119,8 @@ def mount_routers(
 	  adapters, or pass a custom object implementing ``WorkflowEventsFanout``.
 	* ``ws_max_queue_size`` — per-subscriber in-process queue size for the
 	  app-scoped :class:`WorkflowEventsHub`.
+	* ``verify_on_startup`` — when True, validate registered workflow
+	  definitions at mount time and fail fast on errors.
 	"""
 
 	from fastapi import FastAPI
@@ -204,6 +207,28 @@ def mount_routers(
 	if registry is not None:
 		_injected_registry = registry
 		app.dependency_overrides[get_registry] = lambda: _injected_registry
+
+	if verify_on_startup:
+		from flowforge.compiler.validator import validate as _validate_def
+		reg = registry
+		if reg is None:
+			# fall back to global registry if available
+			try:
+				from flowforge.compiler.registry import get_registry as _get_global_registry
+				reg = _get_global_registry()
+			except Exception:
+				reg = None
+		if reg is not None:
+			defs = []
+			if hasattr(reg, "list"):
+				try:
+					defs = list(reg.list())
+				except Exception:
+					defs = []
+			for wd in defs:
+				rep = _validate_def(wd)
+				if not rep.ok:
+					raise ConfigError(f"workflow definition {getattr(wd,'key','?')!r} invalid at startup: {rep.errors}")
 
 	app.include_router(designer, prefix=prefix)
 	app.include_router(runtime, prefix=prefix)
