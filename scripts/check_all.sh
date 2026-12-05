@@ -469,6 +469,9 @@ ok "ratchets: all passed"
 cd "$REPO_ROOT"
 uv run pytest tests/conformance -q
 ok "conformance: passed"
+step "20c  Startup definition verification (pgflow-style drift guard)"
+uv run flowforge verify --root examples
+ok "definition verify: passed"
 cd "$REPO_ROOT"
 uv run python scripts/ci/check_signoff.py
 ok "signoff: passed"
