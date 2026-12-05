@@ -98,6 +98,11 @@ export const SimulationPanel = ({ store }: SimulationPanelProps): JSX.Element =>
 				{result.trace.map((step, idx) => (
 					<li key={idx} data-testid={`simulation-step-${idx}`}>
 						{step.from} → <strong>{step.to}</strong> on <code>{step.event}</code>
+						{step.policies?.map((p) => (
+							<div key={p.kind} data-testid={`simulation-policy-${idx}-${p.kind}`} style={{ fontSize: 12, color: "#4b5563" }}>
+								{p.kind}: {p.execution ? JSON.stringify(p.execution) : "no retry policy"}
+							</div>
+						))}
 					</li>
 				))}
 			</ol>

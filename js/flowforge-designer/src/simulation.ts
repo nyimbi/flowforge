@@ -1,9 +1,35 @@
 import type {
+	DesignEffect,
+	ExecutionPolicy,
 	SimulationBlocked,
 	SimulationResult,
 	SimulationStep,
 	WorkflowDef,
 } from "./types.js";
+
+/** Effect kinds whose outbox envelope carries an execution policy. */
+const ENVELOPE_KINDS = new Set(["notify", "fork_items", "emit_signal", "http_call"]);
+
+/**
+ * Local copy of `resolveExecutionPolicy` from `@flowforge/types`. The designer
+ * keeps its own types until that package ships (see types.ts). The shared
+ * tests pin the same examples on both sides.
+ */
+export const resolvePolicy = (
+	workflow: ExecutionPolicy | undefined,
+	retry: Partial<ExecutionPolicy> | undefined,
+): ExecutionPolicy | null => {
+	const merged: Record<string, unknown> = { ...(workflow ?? {}) };
+	for (const [key, value] of Object.entries(retry ?? {})) {
+		if (value !== undefined) merged[key] = value;
+	}
+	return Object.keys(merged).length > 0 ? (merged as ExecutionPolicy) : null;
+};
+
+const policiesFor = (wf: WorkflowDef, effects: DesignEffect[] | undefined) =>
+	(effects ?? [])
+		.filter((effect) => ENVELOPE_KINDS.has(effect.kind))
+		.map((effect) => ({ kind: effect.kind, execution: resolvePolicy(wf.execution, effect.retry) }));
 
 export interface SimulationInput {
 	/** Ordered list of events to fire from the initial state. */
@@ -45,7 +71,7 @@ export const simulate = (
 			const reason: SimulationBlocked["reason"] = terminalSet.has(current) ? "terminal" : "no_matching_transition";
 			return { trace, terminated: terminalSet.has(current), final_state: current, blocked: { at: i, event, state: current, reason, availableEvents: available.map((t) => t.event) } };
 		}
-		trace.push({ from: current, to: next.to, event, at: i });
+		trace.push({ from: current, to: next.to, event, at: i, policies: policiesFor(wf, next.effects) });
 		current = next.to;
 		if (terminalSet.has(current)) {
 			return { trace, terminated: true, final_state: current, blocked: { at: i + 1, event: input.events[i + 1] ?? "", state: current, reason: "terminal", availableEvents: [] } };

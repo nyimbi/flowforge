@@ -73,12 +73,31 @@ export interface WorkflowTransition {
 	guard?: GateCondition;
 	required_role?: string;
 	emit_audit?: string;
+	effects?: DesignEffect[];
+}
+
+/** Retry and timing policy, as in the DSL `execution` block. */
+export interface ExecutionPolicy {
+	max_attempts?: number;
+	backoff_seconds?: number;
+	timeout_seconds?: number | null;
+	delay_seconds?: number;
+	backoff_multiplier?: number | null;
+	max_backoff_seconds?: number;
+	jitter?: number;
+}
+
+/** The subset of a DSL effect the simulator reads. */
+export interface DesignEffect {
+	kind: string;
+	retry?: Partial<ExecutionPolicy>;
 }
 
 export interface WorkflowDef {
 	id: string;
 	name: string;
 	version: number;
+	execution?: ExecutionPolicy;
 	description?: string;
 	states: WorkflowState[];
 	transitions: WorkflowTransition[];
@@ -155,6 +174,8 @@ export interface SimulationStep {
 	to: string;
 	event: string;
 	at: number;
+	/** Policy for each effect that writes an outbox envelope, in effect order. */
+	policies?: { kind: string; execution: ExecutionPolicy | null }[];
 }
 
 export interface SimulationBlocked {
