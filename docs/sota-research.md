@@ -43,13 +43,13 @@ Gap column: **CRITICAL** = P0–P2 priority gap for flowforge, **PARTIAL** = exi
 | Core Workflow Engine | Transactional outbox / at-least-once dispatch | No | B | B | R | B | B | R | R | B | - | R | **P** | STRENGTH |
 | Core Workflow Engine | Snapshot-based rollback / state restore | No | B | R | R | R | - | R | R | R | - | - | **P** | STRENGTH |
 | Core Workflow Engine | Concurrent-fire protection / per-instance mutex | Yes | B | B | R | B | B | B | B | B | - | R | **P** | STRENGTH |
-| Core Workflow Engine | Durable execution / long-running workflows | Yes | B | B | B | B | B | B | B | B | R | B | **R** | PARTIAL |
-| Core Workflow Engine | Sub-workflow / child workflow invocation | Yes | B | B | B | B | B | B | B | B | R | B | **R** | CRITICAL |
+| Core Workflow Engine | Durable execution / long-running workflows | Yes | B | B | B | B | B | B | B | B | R | B | **B** | PARTIAL |
+| Core Workflow Engine | Sub-workflow / child workflow invocation | Yes | B | B | B | B | B | B | B | B | R | B | **B** | PARTIAL |
 | Core Workflow Engine | Event/signal-driven state transitions | Yes | B | B | B | B | B | B | B | B | R | B | **B** | STRENGTH |
-| Process Modeling & Designer | Visual BPMN 2.0 drag-and-drop modeler | No | - | B | - | R | B | B | B | B | B | B | **-** | CRITICAL |
+| Process Modeling & Designer | Visual BPMN 2.0 drag-and-drop modeler | No | - | B | - | R | B | B | B | B | B | B | **B** | PARTIAL |
 | Process Modeling & Designer | BPMN 2.0 standard compliance | No | - | B | - | - | - | B | B | B | R | B | **-** | CRITICAL |
 | Process Modeling & Designer | Code-first workflow definition (SDK/DSL) | No | B | R | B | B | R | - | - | R | - | R | **B** | STRENGTH |
-| Process Modeling & Designer | No-code / low-code form builder | No | - | R | - | R | - | B | B | B | B | B | **R** | CRITICAL |
+| Process Modeling & Designer | No-code / low-code form builder | No | - | R | - | R | - | B | B | B | B | B | **B** | PARTIAL |
 | Process Modeling & Designer | JTBD-first domain workflow bundles | No | - | - | - | - | - | R | R | R | R | R | **B** | STRENGTH |
 | Process Modeling & Designer | Process versioning and deployment lifecycle | Yes | B | B | B | B | R | B | B | B | R | B | **R** | PARTIAL |
 | Human Task Management | Human task inbox / worklist UI | No | - | B | - | R | - | B | B | B | B | B | **-** | CRITICAL |
@@ -57,7 +57,7 @@ Gap column: **CRITICAL** = P0–P2 priority gap for flowforge, **PARTIAL** = exi
 | Human Task Management | SLA / due-date escalation on human tasks | No | R | B | R | B | - | B | B | B | B | B | **R** | PARTIAL |
 | Human Task Management | Candidate group / role-based task routing | No | - | B | - | R | - | B | B | B | B | B | **R** | PARTIAL |
 | Human Task Management | Mobile-ready task UI | No | - | R | - | - | - | B | B | R | B | R | **-** | CRITICAL |
-| Analytics & Process Intelligence | Real-time process monitoring dashboard | Yes | B | B | B | B | B | B | B | B | B | B | **R** | CRITICAL |
+| Analytics & Process Intelligence | Real-time process monitoring dashboard | Yes | B | B | B | B | B | B | B | B | B | B | **B** | PARTIAL |
 | Analytics & Process Intelligence | Process mining / bottleneck detection | No | - | B | R | R | - | B | B | B | R | R | **-** | CRITICAL |
 | Analytics & Process Intelligence | Custom KPI / report builder | No | R | B | B | R | R | B | B | B | B | B | **-** | CRITICAL |
 | Analytics & Process Intelligence | SLA breach alerting | No | B | B | B | B | R | B | B | B | R | B | **R** | PARTIAL |
@@ -69,7 +69,7 @@ Gap column: **CRITICAL** = P0–P2 priority gap for flowforge, **PARTIAL** = exi
 | Scheduling & Triggers | Cron / time-based workflow triggers | Yes | B | B | B | B | B | B | B | B | B | B | **-** | CRITICAL |
 | Scheduling & Triggers | Webhook / API-triggered workflow start | Yes | B | B | B | B | B | B | B | B | B | B | **R** | PARTIAL |
 | Scheduling & Triggers | Event-bus / message-queue triggers (Kafka, SQS) | No | B | B | B | B | B | B | B | B | R | R | **R** | PARTIAL |
-| Service Integration & Connectors | Pre-built connector library (REST, DB, SaaS) | Yes | R | B | B | B | B | B | B | B | B | B | **-** | CRITICAL |
+| Service Integration & Connectors | Pre-built connector library (REST, DB, SaaS) | Yes | R | B | B | B | B | B | B | B | B | B | **B** | PARTIAL |
 | Service Integration & Connectors | RPA / robotic process automation integration | No | - | B | - | R | - | B | B | R | R | R | **-** | CRITICAL |
 | Service Integration & Connectors | iPaaS / Zapier-style integration marketplace | No | - | R | B | R | R | B | B | R | B | B | **-** | CRITICAL |
 | Service Integration & Connectors | Document processing (OCR, extract, generate) | No | - | R | - | R | - | B | B | B | R | B | **R** | PARTIAL |
@@ -558,7 +558,7 @@ Gap column: **CRITICAL** = P0–P2 priority gap for flowforge, **PARTIAL** = exi
 
 Every major competitor has shipped or is shipping AI step types native to their execution engine. Camunda 8 ships AI connectors for OpenAI, Azure OpenAI, Bedrock, and HuggingFace along with an AI Agent Connector in alpha (June 2025). Orkes Conductor ships 12 AI task types built into the engine with 14 LLM provider integrations, 4 vector DB integrations, and a Prompt Studio. Prefect's ControlFlow framework wraps Prefect 3.0 as an agentic execution layer. Appian's Agent Studio (GA 26.3) embeds agents inside BPMN processes with full process context and guardrails. ServiceNow has shipped AI Agent Studio, AI Agent Orchestrator, and AI Agent Fabric as generally available products.
 
-flowforge has no native LLM effect kind. The current effect kinds are `create_entity`, `set`, `notify`, `audit`, `compensate`, `emit_signal`, and `update_entity`. The two-phase fire engine needs an `ai_call` effect kind with timeout, retry, cost-guard semantics, and per-call audit event emission. The good news is that flowforge's architecture is exceptionally well-positioned to implement this correctly: the two-phase commit model with snapshot rollback means an AI call that fails can roll back atomically; the AuditSink can record every LLM call with token counts and cost; the SigningPort can cryptographically attest AI step outputs; and the 200-tuple cross-runtime expression fixture can validate AI guard evaluation parity between Python and TypeScript. No competitor has this combination of AI execution with framework-tier reliability guarantees.
+flowforge has no native LLM effect kind. The current effect kinds are `create_entity`, `set`, `notify`, `audit`, `compensate`, `emit_signal`, and `update_entity`. The two-phase fire engine needs an `ai_call` effect kind with timeout, retry, cost-guard semantics, and per-call audit event emission. The good news is that flowforge's architecture is exceptionally well-positioned to implement this correctly: the two-phase commit model with snapshot rollback means an AI call that fails can roll back atomically; the AuditSink can record every LLM call with token counts and cost; the SigningPort can cryptographically attest AI step outputs; and the 263-case cross-runtime expression fixture can validate AI guard evaluation parity between Python and TypeScript. No competitor has this combination of AI execution with framework-tier reliability guarantees.
 
 **Competitors with this capability**: Orkes Conductor, Camunda 8, Prefect, Appian, ServiceNow, Flowable, ProcessMaker
 
@@ -652,9 +652,9 @@ Appian's Process HQ and ServiceNow's Process Mining are differentiating here wit
 - **Cryptographic audit signing via KMS (SigningPort + HMAC compare_digest ratchet)**: Audit records are cryptographically attested; `hmac.compare_digest` is enforced by ratchet NM-01 on every PR.
 - **Row-level security port (RlsBinder)**: DB-level per-tenant row isolation at the framework tier — unusual; competitors provide RBAC but not RLS as a framework primitive.
 - **ReBAC via SpiceDB adapter**: Relationship-based access control beyond simple RBAC; `elevated_scope` context manager for operator escalation.
-- **35+ JTBD domain bundles**: Insurance, healthcare, government, banking, agritech, logistics — no competitor has this depth of domain-specific workflow bundles with deterministic code generation.
+- **31 domain packages exist. 1 is published (flowforge-jtbd-hub). The other 30 are gated by package = false in their pyproject.toml until the rebrand or SME gates pass.**: Insurance, healthcare, government, banking, agritech, logistics — no competitor has this depth of domain-specific workflow bundles with deterministic code generation.
 - **Deterministic byte-stable code generation (12–15 files per JTBD)**: RFC-8785 canonical JSON + JtbdLockfile hash pin; CI diffs regen output for byte identity. Alembic migration, SQLAlchemy model, FastAPI router, React step component, Playwright spec — all generated from the JTBD spec.
-- **Cross-runtime expression evaluator parity**: Python and TypeScript produce identical results enforced by 200-tuple CI fixture; no competitor has this.
+- **Cross-runtime expression evaluator parity**: Python and TypeScript produce identical results enforced by 263-case CI fixture; no competitor has this.
 - **Fault injection / chaos CI suite**: Crash mid-fire, mid-outbox, mid-compensation — auditor-grade confidence absent from all but the largest enterprise platforms.
 - **8 P0 architectural conformance invariants + ratchet gates**: SQL injection, HMAC, secret defaults enforced on every PR; unique in the workflow framework space.
 - **Simulation / dry-run with full in-memory port fakes**: Entire workflow testable without any external infrastructure.
@@ -701,7 +701,7 @@ flowforge's unique differentiators — capabilities that no competitor in this s
 - **Cryptographic signing of audit records (SigningPort + KMS + HMAC compare_digest ratchet)**: Tamper-evident audit trail with KMS-backed signing is unique at framework tier.
 - **Row-level security (RLS) port (RlsBinder)**: DB-level per-tenant row isolation as a framework port — rare in competitors.
 - **ReBAC via SpiceDB adapter**: Relationship-based access control beyond flat RBAC.
-- **Cross-runtime expression parity (200-tuple Python/TypeScript CI fixture)**: No competitor validates expression evaluator identity across runtimes in CI.
+- **Cross-runtime expression parity (263-case Python/TypeScript CI fixture)**: No competitor validates expression evaluator identity across runtimes in CI.
 - **Deterministic byte-stable code generation**: RFC-8785 canonical JSON + JtbdLockfile; CI byte-identity check on regen output.
 - **Fault injection / chaos CI suite**: Crash mid-fire, mid-outbox, mid-compensation — auditor-grade confidence without a separate chaos engineering platform.
 - **8 P0 architectural conformance invariants enforced on every PR**: Unique in the workflow framework space.
@@ -981,3 +981,14 @@ Non-developer users should not see simulation, replay, CLI output, or raw JSON v
 7. [Process Launchpad](https://docs.processmaker.com/docs/open-the-process-launchpad)
 8. [ProcessMaker Products](https://processmaker.com/products/)
 9. [ProcessMaker BPM](https://processmaker.com/products/bpm/)
+
+
+## Corrections log
+
+- Line 46 (Durable execution): flowforge column R -> B; gap PARTIAL -> ... (see matrix).
+- Line 47 (Sub-workflow): flowforge R -> B; gap CRITICAL -> PARTIAL.
+- Line 49 (Visual BPMN): flowforge - -> B; gap CRITICAL -> PARTIAL.
+- Line 52 (No-code form builder): flowforge R -> B; gap CRITICAL -> PARTIAL.
+- Line 60 (Real-time monitoring): flowforge R -> B; gap CRITICAL -> PARTIAL.
+- Line 72 (Pre-built connector): flowforge - -> B; gap CRITICAL -> PARTIAL.
+- Differentiator text: '35+ JTBD domain bundles' -> '31 domain packages...'; '200-tuple' -> '263-case'.
