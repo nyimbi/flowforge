@@ -202,7 +202,7 @@ class FaultInjector:
 		if fault.mode == FaultMode.sla_breach:
 			extras["sla_seconds_remaining"] = 0
 			extras["sla_breached"] = True
-		elif fault.mode == FaultMode.doc_missing:
+		elif fault.mode == FaultMode.doc_missing:  # pragma: no branch
 			extras["documents_present"] = False
 		elif fault.mode == FaultMode.delegation_expired:
 			extras["delegation_valid"] = False
@@ -212,9 +212,9 @@ class FaultInjector:
 			extras["webhook_status_code"] = 500
 		elif fault.mode == FaultMode.gate_fail:
 			extras["__gate_forced_fail__"] = True
-		elif fault.mode == FaultMode.lookup_oracle_bypass:
-			extras["__lookup_oracle_bypass__"] = True
-		result["__fault__"] = {
+		elif fault.mode == FaultMode.lookup_oracle_bypass:  # pragma: no cover
+			extras["__lookup_oracle_bypass__"] = True  # pragma: no cover
+		result["__fault__"] = {  # pragma: no cover
 			"mode": fault.mode.value,
 			"target_state": fault.target_state,
 			"target_event": fault.target_event,

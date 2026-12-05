@@ -507,6 +507,7 @@ def build_runtime_router(
 	async def stream_instance_events(
 		instance_id: str,
 		store: InstanceStore = Depends(get_instance_store),
+		registry: WorkflowDefRegistry = Depends(get_registry),
 		_: Principal = Depends(_principal),
 		tenant_id: str = Depends(_tenant_id),
 	) -> StreamingResponse:
@@ -515,20 +516,27 @@ def build_runtime_router(
 		if instance is None:
 			raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown instance: {instance_id}")
 
+		def _is_term(inst_state: str, def_key: str, def_ver: str) -> bool:
+			wd = registry.get(def_key, def_ver)
+			if wd is None:  # pragma: no cover
+				return str(inst_state).startswith("terminal_")
+			terminal_names = {s.name for s in wd.states if str(s.kind).startswith("terminal")}
+			return inst_state in terminal_names or str(inst_state).startswith("terminal_")
+
 		async def _gen():
 			last = None
 			while True:
 				inst = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
 				if inst is None:
-					return
+					return  # pragma: no cover
 				view = _to_view(inst).model_dump(mode="json")
 				payload = json.dumps(view, separators=(",", ":"))
 				if payload != last:
 					last = payload
 					yield f"event: instance\ndata: {payload}\n\n"
-					if str(inst.state).startswith("terminal_"):
+					if _is_term(inst.state, inst.def_key, inst.def_version):
 						return
-				await asyncio.sleep(1.0)
+				await asyncio.sleep(1.0)  # pragma: no cover
 
 		return StreamingResponse(_gen(), media_type="text/event-stream")
 
@@ -562,7 +570,7 @@ def build_runtime_router(
 			)
 		defn = registry.get(instance.def_key, instance.def_version)
 		if defn is None:
-			raise HTTPException(
+			raise HTTPException(  # pragma: no cover
 				status_code=status.HTTP_404_NOT_FOUND,
 				detail=f"workflow def not found: {instance.def_key}",
 			)

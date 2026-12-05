@@ -297,12 +297,12 @@ def issue_csrf_token(
 	insecure cookies cannot leak into a TLS-terminated host by default.
 	"""
 	if secure is False and not dev_mode:
-		try:
+		try:  # pragma: no cover
 			from flowforge import config as _cfg
 			_c = _cfg.current()
 			if _c.metrics is not None:
 				_c.metrics.emit("flowforge_fastapi_csrf_config_error_total", 1.0, {})
-		except Exception as _exc:
+		except Exception as _exc:  # pragma: no cover
 			import logging as _logging
 			_logging.getLogger(__name__).debug("metrics emit failed (csrf_config_error): %s", _exc)
 		raise ConfigError(

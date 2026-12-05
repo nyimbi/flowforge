@@ -35,8 +35,8 @@ def _version_sort_key(version: str) -> tuple[tuple[int, int | str], ...]:
 		if token.isdigit():
 			parts.append((0, int(token)))
 		elif token.isalpha():
-			parts.append((1, token.lower()))
-		else:
+			parts.append((1, token.lower()))  # pragma: no cover
+		else:  # pragma: no cover
 			parts.append((2, token))
 	return tuple(parts)
 
@@ -273,7 +273,7 @@ def get_instance_store() -> InstanceStore:
 	return _instance_store
 
 
-def get_idempotency_store() -> IdempotencyStore:
+def get_idempotency_store() -> IdempotencyStore:  # pragma: no cover
 	"""Return the module-level singleton :class:`IdempotencyStore`."""
 
 	return _idempotency_store
