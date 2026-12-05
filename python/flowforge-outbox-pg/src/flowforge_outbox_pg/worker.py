@@ -396,19 +396,32 @@ class DrainWorker:
     # Drain
     # ------------------------------------------------------------------
 
-    async def run_once(self, batch_size: int | None = None) -> DrainResult:
+    async def run_once(
+        self,
+        batch_size: int | None = None,
+        *,
+        stop_event: asyncio.Event | None = None,
+    ) -> DrainResult:
         """Claim and process at most *batch_size* pending rows.
+
+        When *stop_event* is set, no new batch is claimed and the current row
+        finishes. Rows claimed but not yet started go back to ``pending`` at
+        once, so another worker takes them without waiting for the lease.
 
         Returns a ``DrainResult`` with per-outcome counters.
         """
         bs = batch_size if batch_size is not None else self._batch_size
         result = DrainResult()
+        if stop_event is not None and stop_event.is_set():
+            return result
 
         try:
             rows = await self._claim_batch(bs)
-            if rows:
-                for row in rows:
-                    await self._process_row(row, result)
+            for index, row in enumerate(rows):
+                if stop_event is not None and stop_event.is_set():
+                    await self._release_rows([r.id for r in rows[index:]])
+                    break
+                await self._process_row(row, result)
         except Exception as exc:
             self._run_errors += 1
             self._last_error = f"{type(exc).__name__}: {exc}"
@@ -447,7 +460,7 @@ class DrainWorker:
         """
         while stop_event is None or not stop_event.is_set():
             try:
-                result = await self.run_once()
+                result = await self.run_once(stop_event=stop_event)
                 if result.total > 0:
                     log.debug("drain_once result=%s", result.as_dict())
             except Exception as exc:  # noqa: BLE001
@@ -707,6 +720,15 @@ class DrainWorker:
             await self._exec(sql, retries, next_at.isoformat() if next_at else None, _truncate_utf8(last_error, 2000), row_id)
         else:
             await self._exec(sql, retries, next_at, _truncate_utf8(last_error, 2000), row_id)
+
+    async def _release_rows(self, row_ids: list[str]) -> None:
+        sql = (
+            "UPDATE " + self._table
+            + " SET status = 'pending', locked_until = NULL"
+            + " WHERE id = $1 AND status = 'in_flight'"
+        )
+        for row_id in row_ids:
+            await self._exec(sql, row_id)
 
     async def _mark_dead(self, row_id: str, *, last_error: str) -> None:
         sql = (
