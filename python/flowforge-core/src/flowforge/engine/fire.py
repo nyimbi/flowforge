@@ -1344,6 +1344,11 @@ def _enter_subworkflow(
 	and child storage. The host fires ``subworkflow_complete`` on the parent
 	when the child reaches a terminal state.
 	"""
+	# Depth limit (W-07): count existing subworkflow links in context
+	_depth = instance.context.get("__subworkflow_depth__", 0)
+	if _depth >= 10:
+		raise ValueError("subworkflow depth limit exceeded")
+	instance.context["__subworkflow_depth__"] = _depth + 1
 	instance.context[SUBWORKFLOW_KEY] = {
 		"key": state_def.subworkflow_key,
 		"state": state_def.name,
