@@ -58,12 +58,14 @@ import contextlib
 import json
 import logging
 import re
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any, Protocol, runtime_checkable
 
+from flowforge import config as _cfg
 from flowforge.engine.backoff import compute_backoff_seconds
 from flowforge.ports.types import OutboxEnvelope
 
@@ -545,9 +547,17 @@ class DrainWorker:
     # ------------------------------------------------------------------
 
     async def _process_row(self, row: OutboxRow, result: DrainResult) -> None:
+        started = time.monotonic()
+        await self._dispatch_row(row, result)
+        self._observe_histogram(
+            "flowforge_outbox_dispatch_seconds", row.tenant_id, time.monotonic() - started
+        )
+
+    async def _dispatch_row(self, row: OutboxRow, result: DrainResult) -> None:
         if not self._registry.has_handler(row.kind, self._backend):
             log.warning("no_handler kind=%r backend=%r row_id=%s", row.kind, self._backend, row.id)
             result.no_handler += 1
+            self._emit_outcome(row.tenant_id, "no_handler")
             await self._mark_dead(row.id, last_error=f"no handler for kind={row.kind!r}")
             return
 
@@ -569,10 +579,12 @@ class DrainWorker:
                 await self._run_with_lease(row.id, dispatch)
         except DispatchError as exc:
             result.no_handler += 1
+            self._emit_outcome(row.tenant_id, "no_handler")
             await self._mark_dead(row.id, last_error=str(exc))
             return
         except PermanentDispatchError as exc:
             result.dead += 1
+            self._emit_outcome(row.tenant_id, "dead")
             await self._mark_dead(row.id, last_error=f"PermanentDispatchError: {exc}")
             return
         except Exception as exc:  # noqa: BLE001
@@ -598,6 +610,7 @@ class DrainWorker:
                     row.id, row.kind, row.retries, age, last_error,
                 )
                 result.dead += 1
+                self._emit_outcome(row.tenant_id, "dead")
                 await self._mark_dead(row.id, last_error=last_error)
             else:
                 log.info(
@@ -605,15 +618,37 @@ class DrainWorker:
                     row.id, row.kind, row.retries + 1, backoff_seconds, last_error,
                 )
                 result.retried += 1
+                self._emit_outcome(row.tenant_id, "retried")
                 await self._mark_for_retry(row.id, row.retries + 1, last_error=last_error, backoff_seconds=backoff_seconds)
             return
 
         result.dispatched += 1
+        self._emit_outcome(row.tenant_id, "dispatched")
         await self._mark_dispatched(row.id)
 
     # ------------------------------------------------------------------
     # Internal: status updates
     # ------------------------------------------------------------------
+
+    def _emit_outcome(self, tenant_id: str, outcome: str) -> None:
+        """Count one row outcome as ``flowforge_outbox_<outcome>_total``."""
+        metrics = _cfg.current().metrics
+        if metrics is None:
+            return
+        try:
+            metrics.emit(f"flowforge_outbox_{outcome}_total", 1.0, {"tenant_id": tenant_id})
+        except Exception:  # noqa: BLE001 - metrics must never stall the drain
+            log.warning("outbox metric emit failed outcome=%s", outcome, exc_info=True)
+
+    def _observe_histogram(self, name: str, tenant_id: str, seconds: float) -> None:
+        metrics = _cfg.current().metrics
+        record = getattr(metrics, "record_histogram", None)
+        if record is None:
+            return
+        try:
+            record(name, seconds, {"tenant_id": tenant_id})
+        except Exception:  # noqa: BLE001 - metrics must never stall the drain
+            log.warning("outbox histogram record failed name=%s", name, exc_info=True)
 
     async def _run_with_lease(self, row_id: str, work: Awaitable[None]) -> None:
         """Await *work* while the row's lease is renewed in the background.
