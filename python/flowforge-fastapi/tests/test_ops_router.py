@@ -12,3 +12,23 @@ def test_ops_router_wired():
     r = c.get("/ops/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
+
+
+def test_ops_instances_endpoint():
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True)
+    c = TestClient(app)
+    r = c.get("/ops/instances")
+    assert r.status_code == 200
+    assert "items" in r.json()
+
+
+def test_ops_stuck_endpoint():
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True)
+    c = TestClient(app)
+    r = c.get("/ops/stuck")
+    assert r.status_code == 200
+    assert "items" in r.json()
