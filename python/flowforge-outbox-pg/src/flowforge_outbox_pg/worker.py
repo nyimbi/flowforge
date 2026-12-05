@@ -54,6 +54,7 @@ Audit-2026 hardening (E-42, findings OB-01..OB-04)
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
@@ -563,9 +564,9 @@ class DrainWorker:
         try:
             dispatch = self._registry.dispatch(envelope, backend=self._backend)
             if timeout_seconds is not None:
-                await asyncio.wait_for(dispatch, timeout=float(timeout_seconds))
+                await self._run_with_lease(row.id, asyncio.wait_for(dispatch, timeout=float(timeout_seconds)))
             else:
-                await dispatch
+                await self._run_with_lease(row.id, dispatch)
         except DispatchError as exc:
             result.no_handler += 1
             await self._mark_dead(row.id, last_error=str(exc))
@@ -613,6 +614,41 @@ class DrainWorker:
     # ------------------------------------------------------------------
     # Internal: status updates
     # ------------------------------------------------------------------
+
+    async def _run_with_lease(self, row_id: str, work: Awaitable[None]) -> None:
+        """Await *work* while the row's lease is renewed in the background.
+
+        A handler that outlives the lock window would otherwise lose its row
+        to another worker, which dispatches it a second time.
+        """
+        heartbeat = asyncio.create_task(self._heartbeat(row_id))
+        try:
+            await work
+        finally:
+            heartbeat.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await heartbeat
+
+    async def _heartbeat(self, row_id: str) -> None:
+        """Renew the lease every third of the lock window until cancelled."""
+        interval = self._lock_window_seconds / 3
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                await self._renew_lease(row_id)
+            except Exception:  # noqa: BLE001 - a missed renewal must not kill the dispatch
+                log.warning("lease_renew_failed id=%s", row_id, exc_info=True)
+
+    async def _renew_lease(self, row_id: str) -> None:
+        until = datetime.now(UTC) + timedelta(seconds=self._lock_window_seconds)
+        sql = (
+            "UPDATE " + self._table
+            + " SET locked_until = $1 WHERE id = $2 AND status = 'in_flight'"
+        )
+        if self._sqlite_compat:
+            await self._exec(sql, until.isoformat(), row_id)
+        else:
+            await self._exec(sql, until, row_id)
 
     async def _mark_dispatched(self, row_id: str) -> None:
         sql = (
