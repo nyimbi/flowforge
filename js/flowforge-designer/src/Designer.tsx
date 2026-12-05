@@ -260,6 +260,9 @@ const toEdge = (transition: WorkflowTransition, selected: boolean): Edge<FlowEdg
 	source: transition.from,
 	target: transition.to,
 	label: transition.event,
+	// The accessible name must match the visible label, or assistive tech announces
+	// something the sighted user does not see.
+	ariaLabel: transition.event,
 	data: { event: transition.event },
 	selected,
 	labelStyle: { fontSize: 11, fill: "var(--ff-designer-edge-label, #374151)" },
@@ -872,12 +875,12 @@ const ClickableValidationPanel = ({
 
 	return (
 		<section data-testid="validation-panel" aria-label="Validation panel">
-			<h4>
+			<h2>
 				Validation{" "}
 				<span data-testid="validation-counts">
 					({errors.length} errors, {warnings.length} warnings)
 				</span>
-			</h4>
+			</h2>
 			{issues.length === 0 ? (
 				<p data-testid="validation-clean">All checks passed.</p>
 			) : (
@@ -1200,7 +1203,7 @@ export const Designer = ({
 				<button type="button" className="ff-designer__redo" data-testid="redo" onClick={redo} disabled={futureSize === 0} title="Redo (Cmd/Ctrl+Shift+Z)">
 					Redo ({futureSize})
 				</button>
-				<button type="button" data-testid="command-palette-open" onClick={() => setCommandOpen(true)} title="Command palette (Cmd/Ctrl+K)" style={{ marginLeft: "auto" }}>
+				<button type="button" data-testid="command-palette-open" aria-label="Command palette ⌘K" onClick={() => setCommandOpen(true)} title="Command palette (Cmd/Ctrl+K)" style={{ marginLeft: "auto" }}>
 					⌘K
 				</button>
 			</header>
@@ -1233,7 +1236,7 @@ export const Designer = ({
 				disabled={readOnly && (tab === "canvas" || tab === "form")}
 				style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: "contents" }}
 			>
-			<main data-testid="designer-main" className="ff-designer__main">
+			<section data-testid="designer-main" aria-label="Workflow editor" className="ff-designer__main">
 				{tab === "canvas" ? (
 					<>
 						<EditableCanvas
@@ -1280,7 +1283,7 @@ export const Designer = ({
 						</p>
 					)
 				) : null}
-			</main>
+			</section>
 			</fieldset>
 
 			{commandOpen ? (

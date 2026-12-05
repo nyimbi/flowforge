@@ -28,7 +28,7 @@ export const RuntimeOverview = ({ workflow, summary }: RuntimeOverviewProps): JS
 
 	return (
 		<section data-testid="runtime-overview" aria-label="Runtime overview" style={{ display: "grid", gap: 10, padding: 12 }}>
-			<h4 style={{ margin: 0 }}>Runtime overview</h4>
+			<h2 style={{ margin: 0 }}>Runtime overview</h2>
 			<p data-testid="overview-scope" style={{ margin: 0, fontSize: 12, color: "#475569" }}>
 				{summary.scope === "tenant"
 					? "Counts cover every workflow in this tenant, not only this one."

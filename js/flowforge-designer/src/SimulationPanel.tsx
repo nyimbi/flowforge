@@ -77,7 +77,7 @@ export const SimulationPanel = ({ store, onResult }: SimulationPanelProps): JSX.
 
 	return (
 		<section data-testid="simulation-panel" aria-label="Simulation panel" style={{ display: "grid", gap: 10 }}>
-			<h4 style={{ margin: 0 }}>Simulation</h4>
+			<h2 style={{ margin: 0 }}>Simulation</h2>
 			<p style={{ margin: 0, color: "#475569", fontSize: 12 }}>
 				Test event sequences. The simulator shows the path taken and explains why it stopped.
 			</p>

@@ -15,12 +15,12 @@ export const ValidationPanel = ({ store }: ValidationPanelProps): JSX.Element =>
 
 	return (
 		<section data-testid="validation-panel" aria-label="Validation panel">
-			<h4>
+			<h2>
 				Validation{" "}
 				<span data-testid="validation-counts">
 					({errors.length} errors, {warnings.length} warnings)
 				</span>
-			</h4>
+			</h2>
 			{issues.length === 0 ? (
 				<p data-testid="validation-clean">All checks passed.</p>
 			) : (

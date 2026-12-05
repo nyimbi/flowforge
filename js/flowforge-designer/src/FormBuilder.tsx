@@ -271,7 +271,7 @@ export const FormBuilder = ({ store }: FormBuilderProps): JSX.Element => {
 	return (
 		<section data-testid="form-builder" aria-label="Form builder">
 			<div data-testid="field-palette" aria-label="Field palette">
-				<h4>Field palette</h4>
+				<h2>Field palette</h2>
 				{FIELD_PALETTE.map((item) => (
 					<button
 						type="button"
@@ -285,7 +285,7 @@ export const FormBuilder = ({ store }: FormBuilderProps): JSX.Element => {
 			</div>
 
 			<div data-testid="form-canvas" aria-label="Form canvas">
-				<h4>Form: {form?.name ?? "(none)"}</h4>
+				<h2>Form: {form?.name ?? "(none)"}</h2>
 				{fields.length === 0 ? (
 					<p data-testid="form-empty">Drop fields here.</p>
 				) : null}
@@ -332,7 +332,7 @@ export const FormBuilder = ({ store }: FormBuilderProps): JSX.Element => {
 				</ul>
 			) : null}
 			<div data-testid="form-preview" aria-label="Form preview">
-				<h4>Preview</h4>
+				<h2>Preview</h2>
 				{fields.map((f) => (
 					<div key={f.id} data-testid={`preview-${f.id}`}>
 						<label>
@@ -347,7 +347,7 @@ export const FormBuilder = ({ store }: FormBuilderProps): JSX.Element => {
 
 			{selectedField ? (
 				<div data-testid="form-property-panel" aria-label="Field property panel">
-					<h4>Field properties</h4>
+					<h2>Field properties</h2>
 					<label>
 						<span>Id</span>
 						<input

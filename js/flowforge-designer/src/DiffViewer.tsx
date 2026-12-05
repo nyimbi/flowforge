@@ -42,7 +42,7 @@ export const DiffViewer = ({ before, after, onRevert, onBumpVersion }: DiffViewe
 
 	return (
 		<section data-testid="diff-viewer" aria-label="Diff viewer">
-			<h4>
+			<h2>
 				Workflow diff{" "}
 				<span data-testid="diff-counts">
 					(+{counts.added} −{counts.removed} ~{counts.modified})
@@ -52,7 +52,7 @@ export const DiffViewer = ({ before, after, onRevert, onBumpVersion }: DiffViewe
 						{breakingCount} breaking
 					</span>
 				) : null}
-			</h4>
+			</h2>
 			{advice.message ? (
 				<p role="status" data-testid="diff-version-advice" style={{ color: advice.breaking > 0 ? "#b91c1c" : "#92400e", fontSize: 13 }}>
 					{advice.message}
