@@ -50,8 +50,8 @@ import type {
 	WorkflowTransition,
 } from "./types.js";
 import { validateWorkflow } from "./validation.js";
-import { flowchartShape, layoutFlowchart } from "./flowchart.js";
-import { flowchartNodeTypes } from "./FlowchartNode.js";
+import { flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
+import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, HANDLE, flowchartNodeTypes } from "./FlowchartNode.js";
 
 export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff";
 
@@ -409,6 +409,14 @@ const EditableCanvas = ({
 	const [layoutMode, setLayoutMode] = useState<CanvasLayoutMode>("free");
 	const [reactFlowInstance, setReactFlowInstance] =
 		useState<ReactFlowInstance<FlowNodeData, FlowEdgeData> | null>(null);
+	// Changing layout moves every node, so the viewport must be refitted or the
+	// new layout can sit outside the visible area.
+	useEffect(() => {
+		if (!reactFlowInstance) return undefined;
+		// Wait a frame so ReactFlow has applied the new node positions before fitting.
+		const frame = requestAnimationFrame(() => reactFlowInstance.fitView({ padding: 0.2 }));
+		return () => cancelAnimationFrame(frame);
+	}, [layoutMode, reactFlowInstance]);
 	const workflow = store((s) => s.workflow);
 	const nodeMeta = store((s) => s.nodes);
 	const select = store((s) => s.select);
@@ -461,6 +469,9 @@ const EditableCanvas = ({
 				...node,
 				type: "flowchart",
 				position: positions[node.id] ?? node.position,
+				// Declared sizes let fitView compute bounds before ReactFlow measures the DOM.
+				width: FLOWCHART_NODE_WIDTH,
+				height: FLOWCHART_NODE_HEIGHT,
 				draggable: false,
 				style: undefined,
 				data: {
@@ -479,6 +490,18 @@ const EditableCanvas = ({
 			),
 		[selectedTransitionSet, workflow.transitions],
 	);
+	// In flowchart layout, back-edges leave and enter on the left side and are
+	// routed around the nodes, so they do not overlap the forward edge.
+	const displayEdges = useMemo(() => {
+		if (layoutMode === "free") return edges;
+		const positions = layoutFlowchart(workflow);
+		return edges.map((edge) => {
+			if (isBackEdge(positions, edge.source, edge.target)) {
+				return { ...edge, type: "smoothstep", sourceHandle: HANDLE.backOut, targetHandle: HANDLE.backIn };
+			}
+			return { ...edge, sourceHandle: HANDLE.out, targetHandle: HANDLE.in };
+		});
+	}, [edges, layoutMode, workflow]);
 
 	const syncSelection = useCallback(
 		(nextNodeIds: string[], nextTransitionIds: string[]): void => {
@@ -735,7 +758,7 @@ const EditableCanvas = ({
 						nodeTypes={flowchartNodeTypes}
 						nodesDraggable={layoutMode === "free" && !readOnly}
 						nodesConnectable={!readOnly}
-						edges={edges}
+						edges={displayEdges}
 						onInit={setReactFlowInstance}
 						onNodesChange={onNodesChange}
 						onEdgesChange={onEdgesChange}

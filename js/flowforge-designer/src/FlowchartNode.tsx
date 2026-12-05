@@ -10,8 +10,10 @@ export interface FlowchartNodeData {
 	selected?: boolean;
 }
 
-const WIDTH = 180;
-const HEIGHT = 72;
+export const FLOWCHART_NODE_WIDTH = 180;
+export const FLOWCHART_NODE_HEIGHT = 72;
+const WIDTH = FLOWCHART_NODE_WIDTH;
+const HEIGHT = FLOWCHART_NODE_HEIGHT;
 
 const outline = (shape: FlowchartShape): { points?: string; rx?: number; double?: boolean; parallel?: boolean } => {
 	switch (shape) {
@@ -40,7 +42,9 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 	const strokeWidth = selected ? 3 : 2;
 	return (
 		<div data-testid={`flowchart-node-${data.shape}`} style={{ position: "relative", width: WIDTH, height: HEIGHT }}>
-			<Handle type="target" position={Position.Top} />
+			<Handle id={HANDLE.in} type="target" position={Position.Top} />
+			<Handle id={HANDLE.backIn} type="target" position={Position.Left} style={{ top: "40%" }} />
+			<Handle id={HANDLE.backOut} type="source" position={Position.Left} style={{ top: "60%" }} />
 			<svg width={WIDTH} height={HEIGHT} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
 				{shape.points ? (
 					<polygon points={shape.points} fill="var(--ff-designer-node-bg, #ffffff)" stroke={stroke} strokeWidth={strokeWidth} />
@@ -72,9 +76,17 @@ export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>):
 					{data.label}
 				</div>
 			)}
-			<Handle type="source" position={Position.Bottom} />
+			<Handle id={HANDLE.out} type="source" position={Position.Bottom} />
 		</div>
 	);
 };
 
 export const flowchartNodeTypes = { flowchart: FlowchartNode };
+
+/** Handle ids. Forward edges use top and bottom; back-edges use the left side. */
+export const HANDLE = {
+	in: "fc-in",
+	out: "fc-out",
+	backIn: "fc-back-in",
+	backOut: "fc-back-out",
+} as const;

@@ -89,3 +89,19 @@ export const layoutFlowchart = (wf: WorkflowDef): Record<string, FlowchartPositi
 	}
 	return positions;
 };
+
+/**
+ * A transition that points back up the layout (a loop or reject path). Such
+ * edges would run straight over the forward edge between the same two nodes,
+ * so they are routed around the side of the nodes instead.
+ */
+export const isBackEdge = (
+	positions: Record<string, FlowchartPosition>,
+	from: string,
+	to: string,
+): boolean => {
+	const source = positions[from];
+	const target = positions[to];
+	if (!source || !target) return false;
+	return target.y <= source.y;
+};

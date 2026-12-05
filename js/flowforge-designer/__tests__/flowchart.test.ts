@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { flowchartShape, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { flowchartShape, isBackEdge, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
 import { sampleWorkflow } from "../src/fixtures.js";
 import type { WorkflowDef } from "../src/types.js";
 
@@ -78,5 +78,18 @@ describe("layoutFlowchart", () => {
 		const d = sampleWorkflow();
 		const pos = layoutFlowchart(d);
 		expect(Object.keys(pos).sort()).toEqual(d.states.map((s) => s.id).sort());
+	});
+});
+
+describe("isBackEdge", () => {
+	it("marks transitions that point up the layout and leaves forward ones alone", () => {
+		const d = wf(
+			[{ id: "a", name: "a", kind: "manual_review" }, { id: "b", name: "b", kind: "manual_review" }],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "b", to: "a", event: "back" }],
+		);
+		const pos = layoutFlowchart(d);
+		expect(isBackEdge(pos, "a", "b")).toBe(false);
+		expect(isBackEdge(pos, "b", "a")).toBe(true);
+		expect(isBackEdge(pos, "a", "missing")).toBe(false);
 	});
 });
