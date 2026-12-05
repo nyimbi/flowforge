@@ -38,3 +38,6 @@ export type {
 
 // v0.4.0 E2 hand-authored summary types
 export type { JtbdSummary, JtbdBundle } from "./jtbd_summary.js";
+
+// Hand-written: resolves the policy an effect envelope carries.
+export { resolveExecutionPolicy } from "./execution_policy.js";

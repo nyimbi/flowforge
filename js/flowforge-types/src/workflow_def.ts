@@ -22,6 +22,9 @@ export interface ExecutionPolicy {
   backoff_seconds?: number;
   timeout_seconds?: number | null;
   delay_seconds?: number;
+  backoff_multiplier?: number | null;
+  max_backoff_seconds?: number;
+  jitter?: number;
 }
 export interface State {
   name: string;
