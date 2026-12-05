@@ -119,3 +119,28 @@ FlowForge is state-machine/gate/RBAC/audit-first and portable (Python+TS, hexago
 4. Observability pack (SQL views, CLI, dashboard).
 5. Definition verification command/startup check.
 6. Realtime event stream adapter.
+
+## Status against the code (2026-12-05)
+
+The recommendations above were written before these features landed. The table
+records what the repository does now. "Not assessed" means this pass did not
+check it.
+
+| # | Recommendation | Status | Where |
+|---|---|---|---|
+| 1 | Fan-out (`fork_items`, parallel map) | Partial | `fork_items` effect emits one outbox row per item with `index` and `total` (`engine/fire.py`). Ordered aggregation helper exists (`engine/map_items.py`) but the engine never calls it. `parallel_map` state kind is rejected by the validator (`compiler/validator.py`). |
+| 2 | Declarative execution policy | Partial | Top-level `execution` block, enforced by the outbox worker for `notify`, `fork_items`, and `emit_signal` (`flowforge-outbox-pg/worker.py`). Effect-level `retry` is accepted but not read. No jitter. Timeouts apply only to outbox dispatch. |
+| 3 | Startup definition verification | Done, drift depth not assessed | `flowforge verify` (`flowforge-cli/commands/verify.py`) and the `verify_on_startup` option of the FastAPI mount (`flowforge_fastapi/__init__.py`). |
+| 4 | SQL-first observability | Partial | `docs/sql/flowforge_observability_views.sql` exists. Coverage against the list above is not assessed. |
+| 5 | Why-blocked explainability | Done in engine and API | `FireBlocked` carries `reason`, `available_events`, `gate_denials`. The FastAPI fire response exposes it as `blocked`. The designer simulator uses different reason names (`simulation.ts`). |
+| 6 | Unified start and fire contract | Partial | Runtime idempotency keys are enforced (FastAPI). Cron, SQL, and webhook entry points are not assessed. |
+| 7 | Realtime progress stream | Partial | Instance SSE stream and JSON event snapshot endpoint (FastAPI). WebSocket fan-out adapters. Whether events come from the outbox or audit log is not assessed. |
+| 8 | Worker lifecycle hardening | Not assessed | |
+| 9 | DAG authoring view | Not started | |
+| 10 | Typed execution context | Not assessed | |
+| 11 | Cross-runtime startup verification | Not assessed | The expression parity fixture exists (`tests/cross_runtime`). Whether it runs at startup is not assessed. |
+
+Priority order from the list above, updated: items 1 and 2 are the ones with
+open gaps that block the DSL from being used as documented. The full DSL status,
+including kinds the validator still rejects, is in
+[workflow-dsl-reference.md](workflow-dsl-reference.md).

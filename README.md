@@ -73,7 +73,7 @@ post-sprint hardening state.
 | v0.4.0 | 2026-06-06 | AI draft/quality/compliance CLI, JobMap component, pre-commit hook + GH Action |
 | v0.3.0 | 2026-06-04 | `forks_enabled` default-on, `jtbd lint/lock/fork` CLI, E1 linter core |
 | v0.2.0 | 2026-06-01 | Parallel fork engine, JWT/RBAC, Instance.tokens, per-fix metrics, registries |
-| v0.1.0 | 2026-05-08 | audit-2026 hardening — 77 findings closed, SECURITY-BREAKING HMAC removal |
+| v0.1.0 | 2026-05-08 | audit-2026 hardening: 77 findings closed, SECURITY-BREAKING HMAC removal |
 
 > **v0.3.0+**: `FLOWFORGE_FORKS_ENABLED` is **on by default**. Set `=0` to disable parallel fork dispatch.
 > **v0.1.0 SECURITY-BREAKING**: HMAC default secrets were removed. Read
@@ -488,6 +488,12 @@ Simulate it:
 ```bash
 uv run flowforge simulate --def workflows/claim_intake/definition.json --events submit
 ```
+
+The full reference covers every state kind, gate, effect, the execution policy,
+and escalations, with each kind's status. Some kinds (`parallel_map`, `timer`,
+`signal_wait`, `subworkflow`, `hibernate`, and the `co_signature`, `compliance`,
+and `custom_webhook` gates) are accepted by the schema but rejected by the
+validator. See [docs/workflow-dsl-reference.md](docs/workflow-dsl-reference.md).
 
 ## Visual Workflow Editor
 
