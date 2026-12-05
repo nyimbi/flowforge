@@ -809,7 +809,7 @@ async def _fire_locked(
 		"__actor__": principal.user_id if principal else None,
 		"__jtbd_id__": jtbd_id,
 		"__jtbd_version__": jtbd_version,
-		"__execution__": (wd.execution.model_dump(mode="json") if getattr(wd, "execution", None) else None),
+		"__execution__": (wd.execution.model_dump(mode="json") if wd.execution is not None else None),
 		"event": {"name": event, "payload": payload or {}},
 	}
 	gate_denials: list[dict[str, Any]] = []
