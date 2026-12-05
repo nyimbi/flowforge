@@ -303,6 +303,21 @@ def _check_gates_enforceable(wd: WorkflowDef, report: ValidationReport) -> None:
 				)
 
 
+# Effect kinds whose outbox envelope carries the execution policy, so a
+# ``retry`` on them takes effect at runtime. Other kinds ignore it.
+_RETRY_CARRYING_EFFECTS = frozenset({"notify", "fork_items", "emit_signal", "http_call"})
+
+
+def _check_effect_retry(wd: WorkflowDef, report: ValidationReport) -> None:
+	for t in wd.transitions:
+		for e in t.effects:
+			if e.retry is not None and e.kind not in _RETRY_CARRYING_EFFECTS:
+				report.warnings.append(
+					f"transition {t.id!r}: retry on effect kind {e.kind!r} has no runtime "
+					f"effect; retry applies to {', '.join(sorted(_RETRY_CARRYING_EFFECTS))}"
+				)
+
+
 def _check_lookup_permission(wd: WorkflowDef, report: ValidationReport) -> None:
 	"""A transition that calls a ``lookup`` op (or ``http_call`` to a
 	``/lookup`` URL) must be paired with a permission gate.
@@ -363,6 +378,7 @@ def validate(data: dict[str, Any] | WorkflowDef, *, strict: bool = False) -> Val
 	_check_effects(wd, report)
 	_check_gates_enforceable(wd, report)
 	_check_lookup_permission(wd, report)
+	_check_effect_retry(wd, report)
 
 	if strict and report.errors:
 		raise ValidationError(report.errors[0])

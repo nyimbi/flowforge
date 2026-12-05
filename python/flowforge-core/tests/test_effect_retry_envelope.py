@@ -104,3 +104,58 @@ async def test_no_policy_anywhere_leaves_the_envelope_without_execution() -> Non
 def test_retry_bounds_are_enforced_at_definition_time(retry: dict) -> None:
 	with pytest.raises(ValidationError):
 		_wd(effect={"kind": "notify", "template": "t", "retry": retry})
+
+
+async def test_http_call_envelope_carries_the_effect_retry() -> None:
+	wd = _wd(effect={
+		"kind": "http_call",
+		"url": "https://hook.example/x",
+		"retry": {"max_attempts": 4, "backoff_seconds": 15},
+	})
+	inst = new_instance(wd)
+	result = await fire(wd, inst, "finish")
+	(envelope,) = [e for e in result.outbox_envelopes if e.kind == "wf.http_call"]
+	assert envelope.body["execution"]["max_attempts"] == 4
+	assert envelope.body["execution"]["backoff_seconds"] == 15
+
+
+def test_retry_on_an_effect_that_emits_no_envelope_is_warned() -> None:
+	from flowforge.compiler.validator import validate
+
+	raw = {
+		"key": "retry_demo",
+		"version": "1.0.0",
+		"subject_kind": "thing",
+		"initial_state": "open",
+		"states": [
+			{"name": "open", "kind": "manual_review"},
+			{"name": "done", "kind": "terminal_success"},
+		],
+		"transitions": [{
+			"id": "finish", "event": "finish", "from_state": "open", "to_state": "done",
+			"effects": [{"kind": "set", "target": "x", "expr": 1, "retry": {"max_attempts": 2}}],
+		}],
+	}
+	report = validate(raw)
+	assert any("retry" in w and "set" in w for w in report.warnings)
+
+
+def test_retry_on_an_envelope_effect_is_not_warned() -> None:
+	from flowforge.compiler.validator import validate
+
+	raw = {
+		"key": "retry_demo",
+		"version": "1.0.0",
+		"subject_kind": "thing",
+		"initial_state": "open",
+		"states": [
+			{"name": "open", "kind": "manual_review"},
+			{"name": "done", "kind": "terminal_success"},
+		],
+		"transitions": [{
+			"id": "finish", "event": "finish", "from_state": "open", "to_state": "done",
+			"effects": [{"kind": "notify", "template": "t", "retry": {"max_attempts": 2}}],
+		}],
+	}
+	report = validate(raw)
+	assert not any("retry" in w for w in report.warnings)

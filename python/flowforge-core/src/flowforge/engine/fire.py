@@ -373,16 +373,20 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 		pass
 	elif effect.kind == "http_call":
 		# Core is I/O-free: record intent for a host outbox worker/adapter.
+		body: dict[str, Any] = {
+			"url": effect.url,
+			"method": "POST",
+			"instance_id": instance.id,
+			"template": effect.template,
+		}
+		execution = _execution_for(effect, ctx)
+		if execution is not None:
+			body["execution"] = execution
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.http_call",
 				tenant_id=ctx.get("__tenant_id__", ""),
-				body={
-					"url": effect.url,
-					"method": "POST",
-					"instance_id": instance.id,
-					"template": effect.template,
-				},
+				body=body,
 				correlation_id=instance.id,
 			)
 		)
