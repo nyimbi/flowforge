@@ -5,7 +5,7 @@ produces the recorded expected output for every case. The TypeScript side
 runs the same fixture under vitest in
 ``framework/js/flowforge-integration-tests/expr-parity.test.ts``.
 
-The canonical fixture is ``expr_parity_v2.json`` (250 cases). The legacy
+The canonical fixture is ``expr_parity_v2.json`` (263 cases). The legacy
 ``expr_parity_200.json`` was retired in v0.3.0 W3 after fixture v2 stayed
 green across W1 + W2 (per ``docs/v0.3.0-engineering-plan.md`` §11.1 /
 §13 follow-ups). The 50 ``conditional``-tagged cases exercise
@@ -37,9 +37,9 @@ def _load_fixture() -> list[dict[str, Any]]:
 	return cases
 
 
-def test_fixture_has_250_cases() -> None:
+def test_fixture_has_263_cases() -> None:
 	cases = _load_fixture()
-	assert len(cases) == 250, f"expected 250 cases, got {len(cases)}"
+	assert len(cases) == 263, f"expected 263 cases, got {len(cases)}"
 
 
 def test_fixture_ids_are_unique() -> None:
