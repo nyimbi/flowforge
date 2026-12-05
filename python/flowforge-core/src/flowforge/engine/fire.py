@@ -621,6 +621,7 @@ async def _fire_locked(
 	rollback-on-failure path is unambiguously distinct from the gate's
 	cleanup.
 	"""
+	_run_started = time.monotonic()
 
 	# -----------------------------------------------------------------------
 	# E-80: Per-token advance path.
@@ -810,6 +811,7 @@ async def _fire_locked(
 		#   - caller retry: _has_token returns False → TokenAlreadyConsumedError
 		_post_mutation_snapshot = _snapshot_instance(instance)
 
+		_enforce_run_timeout(wd, _run_started, instance, pre_snapshot)
 		cfg = config.current()
 		if dispatch_ports and cfg.audit is not None:  # pragma: no branch
 			try:
@@ -1087,6 +1089,7 @@ async def _fire_locked(
 	# SQLAlchemy hosts use SqlAlchemySnapshotStore.fire_and_commit(), which
 	# calls fire(..., dispatch_ports=False) and writes audit/outbox rows in
 	# the same database transaction as the snapshot/event log.
+	_enforce_run_timeout(wd, _run_started, instance, pre_snapshot)
 	cfg = config.current()
 	if dispatch_ports and cfg.audit is not None:
 		try:
@@ -1283,6 +1286,38 @@ def _enter_subworkflow(
 	]
 
 
+class FireTimeoutError(RuntimeError):
+	"""A fire ran past its workflow ``execution.timeout_seconds``.
+
+	Raised before the first audit or outbox write, so no side effect was
+	recorded and the instance is restored to its state before the fire.
+	"""
+
+
+def _enforce_run_timeout(
+	wd: WorkflowDef,
+	started: float,
+	instance: Instance,
+	snapshot: dict[str, Any],
+) -> None:
+	"""Fail the fire if it has run past the workflow timeout.
+
+	The check sits before any external write. Cancelling a fire in the middle of
+	dispatch could leave some audit or outbox rows written and others not, so
+	the timeout is a deadline on the fire's own work, not a cancellation.
+	"""
+	limit = wd.execution.timeout_seconds if wd.execution is not None else None
+	if limit is None:
+		return
+	elapsed = time.monotonic() - started
+	if elapsed > limit:
+		_restore_instance(instance, snapshot)
+		raise FireTimeoutError(
+			f"fire on {wd.key!r} ran {elapsed:.3f}s, past timeout_seconds={limit}; "
+			"no audit or outbox row was written"
+		)
+
+
 def _snapshot_instance(instance: Instance) -> dict[str, Any]:
 	"""Capture a deep copy of every Instance field fire() may mutate.
 
@@ -1295,6 +1330,7 @@ def _snapshot_instance(instance: Instance) -> dict[str, Any]:
 		"created_entities": list(instance.created_entities),
 		"saga": copy.deepcopy(instance.saga),
 		"history": list(instance.history),
+		"seq": instance.seq,
 		"tokens": [(t.id, t.region, t.state, dict(t.context)) for t in instance.tokens.list()],
 	}
 
@@ -1307,6 +1343,7 @@ def _restore_instance(instance: Instance, snapshot: dict[str, Any]) -> None:
 	instance.created_entities = snapshot["created_entities"]
 	instance.saga = snapshot["saga"]
 	instance.history = snapshot["history"]
+	instance.seq = snapshot["seq"]
 	ts = TokenSet()
 	for (tid, region, state, ctx) in snapshot.get("tokens", []):
 		ts.add(Token(id=tid, region=region, state=state, context=ctx))
