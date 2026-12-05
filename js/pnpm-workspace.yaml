@@ -6,6 +6,7 @@ packages:
   - "flowforge-designer"
   - "flowforge-jtbd-editor"
   - "flowforge-integration-tests"
+  - "flowforge-host-test"
 allowBuilds:
   esbuild: true
   msw: true

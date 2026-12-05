@@ -10,7 +10,21 @@ export { ForkButton } from "./ForkButton.js";
 export type { ForkButtonProps } from "./ForkButton.js";
 export { ReviewPanel } from "./ReviewPanel.js";
 export type { ReviewDecision, ReviewPanelProps } from "./ReviewPanel.js";
-export type { DesignerNodePaletteItem, DesignerProps, DesignerTab } from "./Designer.js";
+export type {
+	DesignerNodePaletteItem,
+	DesignerPermissions,
+	DesignerProps,
+	DesignerTab,
+	WorkflowRuntimeSummary,
+} from "./Designer.js";
+export { RuntimeOverview } from "./RuntimeOverview.js";
+export type { RuntimeOverviewProps } from "./RuntimeOverview.js";
+export { fetchOverviewSummary, summaryFromOverview } from "./runtimeSummary.js";
+export type { OverviewPayload } from "./runtimeSummary.js";
+export { VIEWER, permissionsForRole } from "./roles.js";
+export type { RolePermissions } from "./roles.js";
+export { parseScenarios, runScenarios } from "./scenarios.js";
+export type { Scenario, ScenarioOutcome } from "./scenarios.js";
 export { DiffViewer } from "./DiffViewer.js";
 export type { DiffViewerProps } from "./DiffViewer.js";
 export { FormBuilder } from "./FormBuilder.js";
