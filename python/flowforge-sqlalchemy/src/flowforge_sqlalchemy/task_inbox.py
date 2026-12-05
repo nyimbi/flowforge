@@ -144,4 +144,15 @@ class SqlAlchemyTaskInbox:
             return self._to_view(row)
 
     async def delegate(self, *, task_id, tenant_id, from_principal_id, to_principal_id, until, now):
-        return None
+        async with self._sf() as s:
+            row = await s.get(HumanTask, task_id)
+            if row is None or row.tenant_id != tenant_id:
+                raise TaskNotFound(task_id)
+            if row.assignee_id != from_principal_id:
+                raise TaskNotAllowed("not assignee")
+            # record delegation (no-op persistence beyond task state for now)
+            row.assignee_id = to_principal_id
+            row.version += 1
+            await s.commit()
+            await s.refresh(row)
+            return None
