@@ -150,6 +150,15 @@ class Instance:
 
 
 @dataclass
+class FireBlocked:
+	reason: str
+	event: str
+	state: str
+	available_events: list[str] = field(default_factory=list)
+	gate_denials: list[dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
 class FireResult:
 	instance: Instance
 	matched_transition_id: str | None
@@ -158,6 +167,7 @@ class FireResult:
 	terminal: bool
 	audit_events: list[AuditEvent] = field(default_factory=list)
 	outbox_envelopes: list[OutboxEnvelope] = field(default_factory=list)
+	blocked: FireBlocked | None = None
 
 
 def new_instance(
@@ -760,8 +770,11 @@ async def _fire_locked(
 		"__jtbd_version__": jtbd_version,
 		"event": {"name": event, "payload": payload or {}},
 	}
+	gate_denials: list[dict[str, Any]] = []
+	guard_blocked = False
 	for t in candidates:
 		if not _guards_pass(t, eval_ctx):
+			guard_blocked = True
 			continue
 		if t.gates:
 			from .gates import GateNotSatisfiedError, PermissionDeniedError as GatePermissionDenied, evaluate_transition_gates
@@ -777,13 +790,32 @@ async def _fire_locked(
 				)
 			except GatePermissionDenied:
 				raise
-			except GateNotSatisfiedError:
+			except GateNotSatisfiedError as exc:
+				gate_denials.append({"transition_id": t.id, "reason": str(exc)})
 				continue
 		chosen = t
 		break
 
 	if chosen is None:
-		return FireResult(instance, None, [], instance.state, terminal=False)
+		available = sorted({t.event for t in wd.transitions if t.from_state == instance.state})
+		if _is_terminal(wd, instance.state) or instance.state.startswith("terminal_"):
+			reason = "terminal"
+		elif not candidates:
+			reason = "no_matching_transition"
+		elif gate_denials:
+			reason = "gate_blocked"
+		elif guard_blocked:
+			reason = "guard_blocked"
+		else:
+			reason = "no_matching_transition"
+		return FireResult(
+			instance,
+			None,
+			[],
+			instance.state,
+			terminal=_is_terminal(wd, instance.state) or instance.state.startswith("terminal_"),
+			blocked=FireBlocked(reason=reason, event=event, state=instance.state, available_events=available, gate_denials=gate_denials),
+		)
 
 	# E-32 / C-01: capture pre-mutation snapshot. Rollback restores all
 	# Instance dataclass fields that fire() may have mutated.

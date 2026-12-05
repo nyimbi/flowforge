@@ -19,6 +19,7 @@ TARGETS: tuple[tuple[str, str], ...] = (
 	("DefSummary", "defSummarySchema"),
 	("ListDefsResponse", "listDefsResponseSchema"),
 	("InstanceView", "instanceViewSchema"),
+	("FireBlockedView", "fireBlockedViewSchema"),
 	("FireResultView", "fireResultViewSchema"),
 	("ValidateResponse", "validateResponseSchema"),
 )

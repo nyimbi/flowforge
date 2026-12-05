@@ -26,8 +26,17 @@ export const instanceViewSchema = z.object({
   "state": z.string(),
 }).strict();
 
+export const fireBlockedViewSchema = z.object({
+  "available_events": z.array(z.string()).optional(),
+  "event": z.string(),
+  "gate_denials": z.array(z.record(z.string(), z.unknown())).optional(),
+  "reason": z.string(),
+  "state": z.string(),
+}).strict();
+
 export const fireResultViewSchema = z.object({
   "audit_event_kinds": z.array(z.string()),
+  "blocked": fireBlockedViewSchema.nullable().optional(),
   "instance": instanceViewSchema,
   "matched_transition_id": z.string().nullable(),
   "new_state": z.string(),
@@ -44,5 +53,6 @@ export const validateResponseSchema = z.object({
 export type DefSummary = z.infer<typeof defSummarySchema>;
 export type ListDefsResponse = z.infer<typeof listDefsResponseSchema>;
 export type InstanceView = z.infer<typeof instanceViewSchema>;
+export type FireBlockedView = z.infer<typeof fireBlockedViewSchema>;
 export type FireResultView = z.infer<typeof fireResultViewSchema>;
 export type ValidateResponse = z.infer<typeof validateResponseSchema>;

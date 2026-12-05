@@ -179,6 +179,16 @@ class InstanceView(BaseModel):
 	created_entities: list[tuple[str, dict[str, Any]]]
 
 
+class FireBlockedView(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+
+	reason: str
+	event: str
+	state: str
+	available_events: list[str] = []
+	gate_denials: list[dict[str, Any]] = []
+
+
 class FireResultView(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
@@ -188,6 +198,7 @@ class FireResultView(BaseModel):
 	terminal: bool
 	audit_event_kinds: list[str]
 	outbox_kinds: list[str]
+	blocked: FireBlockedView | None = None
 
 
 def _to_view(instance: Instance) -> InstanceView:
@@ -428,6 +439,15 @@ def build_runtime_router(
 				}
 			)
 
+		blocked = None
+		if result.blocked is not None:
+			blocked = FireBlockedView(
+				reason=result.blocked.reason,
+				event=result.blocked.event,
+				state=result.blocked.state,
+				available_events=list(result.blocked.available_events),
+				gate_denials=list(result.blocked.gate_denials),
+			)
 		view = FireResultView(
 			instance=_to_view(instance),
 			matched_transition_id=result.matched_transition_id,
@@ -435,6 +455,7 @@ def build_runtime_router(
 			terminal=result.terminal,
 			audit_event_kinds=[e.kind for e in result.audit_events],
 			outbox_kinds=[e.kind for e in result.outbox_envelopes],
+			blocked=blocked,
 		)
 		await idempotency.record(
 			tenant_id=tenant_id,
