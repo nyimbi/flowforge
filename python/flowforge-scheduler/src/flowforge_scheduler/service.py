@@ -30,10 +30,14 @@ class SchedulerService:
                     WorkflowEscalationRun.seq == seq,
                 )
             )
+            from datetime import timezone as _tz
             prior = []
             for r in res.scalars().all():
+                fired = r.fired_at
+                if fired is not None and fired.tzinfo is None:  # pragma: no branch
+                    fired = fired.replace(tzinfo=_tz.utc)
                 prior.append(__import__("flowforge.engine.escalation", fromlist=["EscalationRunRecord"]).EscalationRunRecord(
-                    escalation_id=r.escalation_id, run_no=r.run_no, fired_at=r.fired_at,
+                    escalation_id=r.escalation_id, run_no=r.run_no, fired_at=fired,
                 ))
             planned = plan_escalations(
                 escalations,

@@ -62,6 +62,7 @@ async def sweep_schedules_once(session, *, now, batch=100):
     emitted = 0
     for r in rows:
         fire_at = r.next_fire_at
+        trigger = None
         try:
             trigger = Trigger.model_validate(r.spec or {})
             nxt = next_fire_after(trigger, after=now)
