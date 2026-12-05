@@ -38,3 +38,33 @@ describe("fetchOverviewSummary", () => {
 		await expect(fetchOverviewSummary("https://ff.example", fetchStub)).rejects.toThrow("HTTP 503");
 	});
 });
+
+describe("workflow-scoped overview", () => {
+	const scoped = {
+		...payload,
+		workflow: { key: "claim", active_instances: 6, error_instances: 1, instances_by_state: { in_review: 3, closed: 1 } },
+	};
+
+	it("maps the workflow block as this workflow's figures, with the per-state breakdown", () => {
+		const summary = summaryFromOverview(scoped, "2026-12-05T10:00:00.000Z");
+		expect(summary).toEqual({
+			scope: "workflow",
+			activeInstances: 6,
+			failedFires: 1,
+			pendingTimers: null,
+			instancesByState: { in_review: 3, closed: 1 },
+			asOf: "2026-12-05T10:00:00.000Z",
+		});
+	});
+
+	it("requests the workflow_key filter when a workflow is named", async () => {
+		const seen: string[] = [];
+		const fetchStub = (async (url: string) => {
+			seen.push(url);
+			return new Response(JSON.stringify(scoped), { status: 200 });
+		}) as unknown as typeof fetch;
+		const summary = await fetchOverviewSummary("https://ff.example", fetchStub, () => new Date("2026-12-05T10:00:00Z"), "claim review");
+		expect(seen).toEqual(["https://ff.example/api/overview?workflow_key=claim%20review"]);
+		expect(summary.scope).toBe("workflow");
+	});
+});

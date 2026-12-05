@@ -8,30 +8,55 @@ export interface OverviewPayload {
 		pending_tasks?: number;
 		outbox_backlog?: number;
 	};
+	/** Present only when the request named a workflow_key. */
+	workflow?: {
+		key: string;
+		active_instances: number;
+		error_instances: number;
+		instances_by_state: Record<string, number>;
+	};
 }
 
 /**
- * Maps the host's `/api/overview` response to the overview tab's summary. That
- * endpoint is tenant-wide and reports no per-state or timer counts, so those
- * fields are null and the scope is "tenant". The designer must not present these
- * totals as one workflow's figures.
+ * Maps the host's `/api/overview` response to the overview tab's summary. With a
+ * `workflow` block the counts are that workflow's, and per-state counts are
+ * included. Without one, the figures are tenant-wide and the per-state breakdown
+ * is null. Pending timers are not reported by the API, so they are always null.
+ * The designer must not present tenant totals as one workflow's figures.
  */
-export const summaryFromOverview = (payload: OverviewPayload, asOf: string): WorkflowRuntimeSummary => ({
-	scope: "tenant",
-	activeInstances: payload.stats.active_instances,
-	failedFires: payload.stats.error_instances,
-	pendingTimers: null,
-	instancesByState: null,
-	asOf,
-});
+export const summaryFromOverview = (payload: OverviewPayload, asOf: string): WorkflowRuntimeSummary => {
+	if (payload.workflow) {
+		return {
+			scope: "workflow",
+			activeInstances: payload.workflow.active_instances,
+			failedFires: payload.workflow.error_instances,
+			pendingTimers: null,
+			instancesByState: payload.workflow.instances_by_state,
+			asOf,
+		};
+	}
+	return {
+		scope: "tenant",
+		activeInstances: payload.stats.active_instances,
+		failedFires: payload.stats.error_instances,
+		pendingTimers: null,
+		instancesByState: null,
+		asOf,
+	};
+};
 
-/** Fetches `/api/overview` from the host. The caller supplies the base URL and fetch implementation. */
+/**
+ * Fetches `/api/overview` from the host. Pass `workflowKey` to scope the counts to
+ * one workflow definition. The caller supplies the base URL and fetch implementation.
+ */
 export const fetchOverviewSummary = async (
 	baseUrl: string,
 	fetchImpl: typeof fetch = fetch,
 	now: () => Date = () => new Date(),
+	workflowKey?: string,
 ): Promise<WorkflowRuntimeSummary> => {
-	const response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/api/overview`, {
+	const query = workflowKey ? `?workflow_key=${encodeURIComponent(workflowKey)}` : "";
+	const response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/api/overview${query}`, {
 		headers: { accept: "application/json" },
 	});
 	if (!response.ok) {
