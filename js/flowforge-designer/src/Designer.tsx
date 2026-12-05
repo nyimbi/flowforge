@@ -54,8 +54,9 @@ import type {
 } from "./types.js";
 import { validateWorkflow } from "./validation.js";
 import { labelledEdgeTypes } from "./LabelledEdge.js";
-import { backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
-import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, HANDLE, backHandle, flowchartNodeTypes } from "./FlowchartNode.js";
+import { routeLayered, routeObstacleAware, type Point, type RouteStrategy } from "./routing.js";
+import { flowchartShape, layoutFlowchart } from "./flowchart.js";
+import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, flowchartNodeTypes } from "./FlowchartNode.js";
 
 export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff" | "overview";
 
@@ -144,6 +145,8 @@ type FlowNodeData = {
 
 type FlowEdgeData = {
 	event: string;
+	/** Orthogonal route in flowchart layout. Absent in free layout. */
+	points?: Point[];
 };
 
 export interface DesignerNodePaletteItem extends NodePaletteItem {
@@ -462,6 +465,7 @@ const EditableCanvas = ({
 }: EditableCanvasProps): JSX.Element => {
 	const wrapperRef = useRef<HTMLDivElement | null>(null);
 	const [layoutMode, setLayoutMode] = useState<CanvasLayoutMode>("free");
+	const [routeStrategy, setRouteStrategy] = useState<RouteStrategy>("obstacle");
 	const [reactFlowInstance, setReactFlowInstance] =
 		useState<ReactFlowInstance<FlowNodeData, FlowEdgeData> | null>(null);
 	// Changing layout moves every node, so the viewport must be refitted or the
@@ -545,26 +549,19 @@ const EditableCanvas = ({
 			),
 		[selectedTransitionSet, workflow.transitions],
 	);
-	// In flowchart layout, back-edges leave and enter on the left side and are
-	// routed around the nodes, so they do not overlap the forward edge.
+	// In flowchart layout each edge follows an orthogonal route chosen by the active
+	// strategy. Obstacle-aware routes avoid nodes and other routes. Layered routes
+	// send long edges through a corridor past the last column.
 	const displayEdges = useMemo(() => {
 		if (layoutMode === "free") return edges;
 		const positions = layoutFlowchart(workflow);
-		const routes = backEdgeRoutes(positions, workflow.transitions);
-		return edges.map((edge) => {
-			if (isBackEdge(positions, edge.source, edge.target)) {
-				const side = backEdgeSide(positions, edge.source, edge.target);
-				const route = routes[edge.id];
-				return {
-					...edge,
-					pathOptions: { offset: route.offset },
-					sourceHandle: backHandle(side, "out", route.slot),
-					targetHandle: backHandle(side, "in", route.targetSlot),
-				};
-			}
-			return { ...edge, sourceHandle: HANDLE.out, targetHandle: HANDLE.in };
-		});
-	}, [edges, layoutMode, workflow]);
+		const size = { width: FLOWCHART_NODE_WIDTH, height: FLOWCHART_NODE_HEIGHT };
+		const plan =
+			routeStrategy === "layered"
+				? routeLayered(positions, workflow.transitions, size)
+				: routeObstacleAware(positions, workflow.transitions, size);
+		return edges.map((edge) => ({ ...edge, data: { ...edge.data, points: plan[edge.id] } }));
+	}, [edges, layoutMode, routeStrategy, workflow]);
 
 	const syncSelection = useCallback(
 		(nextNodeIds: string[], nextTransitionIds: string[]): void => {
@@ -814,6 +811,22 @@ const EditableCanvas = ({
 							{mode === "free" ? "Free" : "Flowchart"}
 						</button>
 					))}
+					{layoutMode === "flowchart" ? (
+						<div role="group" aria-label="Edge routing" style={{ display: "flex", gap: 4 }}>
+							{(["obstacle", "layered"] as RouteStrategy[]).map((strategy) => (
+								<button
+									key={strategy}
+									type="button"
+									data-testid={`route-${strategy}`}
+									aria-pressed={routeStrategy === strategy}
+									onClick={() => setRouteStrategy(strategy)}
+									style={{ fontSize: 12, padding: "2px 8px", fontWeight: routeStrategy === strategy ? 700 : 400 }}
+								>
+									{strategy === "obstacle" ? "Avoid nodes" : "Layered"}
+								</button>
+							))}
+						</div>
+					) : null}
 				</div>
 				{withReactFlow ? (
 					<ReactFlow

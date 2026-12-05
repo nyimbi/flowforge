@@ -7,11 +7,14 @@ import {
 	type EdgeProps,
 } from "reactflow";
 
+import { polylineMidpoint, polylinePath, type Point } from "./routing.js";
+
 /**
  * Edge with its event label drawn in the HTML label layer, which sits above the
  * nodes. ReactFlow's own edge labels are SVG text under the nodes, so a label
- * crossing a node was hidden. A back-edge passes `pathOptions.offset` and gets a
- * smoothstep path; any other edge gets a bezier path.
+ * crossing a node was hidden. An edge with `data.points` follows that polyline.
+ * Otherwise a back-edge passes `pathOptions.offset` and gets a smoothstep path,
+ * and any other edge gets a bezier path.
  */
 export const LabelledEdge = ({
 	id,
@@ -26,8 +29,10 @@ export const LabelledEdge = ({
 	style,
 	selected,
 	pathOptions,
+	data,
 }: EdgeProps): JSX.Element => {
 	const offset = (pathOptions as { offset?: number } | undefined)?.offset;
+	const points = (data as { points?: Point[] } | undefined)?.points;
 	const geometry = {
 		sourceX,
 		sourceY,
@@ -36,10 +41,17 @@ export const LabelledEdge = ({
 		sourcePosition,
 		targetPosition,
 	};
-	const [path, labelX, labelY] =
-		offset === undefined
-			? getBezierPath(geometry)
-			: getSmoothStepPath({ ...geometry, borderRadius: 0, offset });
+	let path: string;
+	let labelX: number;
+	let labelY: number;
+	if (points && points.length >= 2) {
+		path = polylinePath(points);
+		({ x: labelX, y: labelY } = polylineMidpoint(points));
+	} else if (offset === undefined) {
+		[path, labelX, labelY] = getBezierPath(geometry);
+	} else {
+		[path, labelX, labelY] = getSmoothStepPath({ ...geometry, borderRadius: 0, offset });
+	}
 
 	return (
 		<>
