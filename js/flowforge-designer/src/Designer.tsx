@@ -53,6 +53,7 @@ import type {
 	WorkflowTransition,
 } from "./types.js";
 import { validateWorkflow } from "./validation.js";
+import { labelledEdgeTypes } from "./LabelledEdge.js";
 import { backEdgeRoutes, backEdgeSide, flowchartShape, isBackEdge, layoutFlowchart } from "./flowchart.js";
 import { FLOWCHART_NODE_HEIGHT, FLOWCHART_NODE_WIDTH, HANDLE, backHandle, flowchartNodeTypes } from "./FlowchartNode.js";
 
@@ -272,6 +273,7 @@ const toNode = (
 
 const toEdge = (transition: WorkflowTransition, selected: boolean): Edge<FlowEdgeData> => ({
 	id: transition.id,
+	type: "labelled",
 	source: transition.from,
 	target: transition.to,
 	label: transition.event,
@@ -555,7 +557,6 @@ const EditableCanvas = ({
 				const route = routes[edge.id];
 				return {
 					...edge,
-					type: "smoothstep",
 					pathOptions: { offset: route.offset },
 					sourceHandle: backHandle(side, "out", route.slot),
 					targetHandle: backHandle(side, "in", route.targetSlot),
@@ -818,6 +819,7 @@ const EditableCanvas = ({
 					<ReactFlow
 						nodes={displayNodes}
 						nodeTypes={flowchartNodeTypes}
+						edgeTypes={labelledEdgeTypes}
 						nodesDraggable={layoutMode === "free" && !readOnly}
 						nodesConnectable={!readOnly}
 						edges={displayEdges}
