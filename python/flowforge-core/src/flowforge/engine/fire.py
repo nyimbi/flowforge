@@ -38,6 +38,7 @@ from .. import config
 from .._uuid7 import uuid7str
 from ..dsl import Effect, State, Transition, WorkflowDef
 from . import _fork as _fork_mod
+from .map_items import record_map_item_result
 from .dynamic_fork import _resolve_path
 from .timers import begin_timer, timer_due
 from .tokens import Token, TokenSet
@@ -672,6 +673,17 @@ async def _fire_locked(
 			# the metrics in the else-branch reflect the pre-consume count
 			# (code-review finding C8: count_in_region is off-by-one after consume).
 			_outstanding_before = instance.tokens.count_in_region(_token.region)
+
+			# Record a parallel_map item's result at its index so the
+			# aggregate is in item order, whatever order the branches finish.
+			if "index" in _token.context:
+				record_map_item_result(
+					instance.context,
+					map_key=_token.region,
+					index=_token.context["index"],
+					total=_token.context["total"],
+					value=payload,
+				)
 
 			# Consume this token — removes it from the live set.
 			consume_token(instance.tokens, token_id)

@@ -514,3 +514,23 @@ async def test_timer_scheduler_records_failed_fire_without_raising():
 	assert results[0].fired is False
 	assert results[0].error
 	assert inst.state == "cool"
+
+
+async def test_map_results_aggregate_in_index_order_whatever_the_completion_order(monkeypatch):
+	ff.reset_to_fakes()
+	monkeypatch.setenv("FLOWFORGE_FORKS_ENABLED", "1")
+	wd, inst = _map_instance(["x", "y", "z"])
+	await fire(wd, inst, "go", tenant_id="t")
+	by_index = {t.context["index"]: t for t in inst.tokens.list()}
+
+	for index in (2, 0, 1):
+		await fire(
+			wd, inst, "item_done", tenant_id="t",
+			payload={"value": f"r{index}"}, token_id=by_index[index].id,
+		)
+
+	assert inst.state == "done"
+	aggregate = inst.context["__map__"]["fan"]
+	assert aggregate["results"] == [{"value": "r0"}, {"value": "r1"}, {"value": "r2"}]
+	assert aggregate["status"] == "completed"
+	assert aggregate["completed"] == aggregate["total"] == 3
