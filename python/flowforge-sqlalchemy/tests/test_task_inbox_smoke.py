@@ -38,3 +38,15 @@ async def test_claim_and_complete(inbox):
     assert v.status == "claimed"
     v2 = await inbox.complete(task_id=tid, tenant_id="t1", principal_id="u1", decision="approve", values={}, now=datetime.now(timezone.utc))
     assert v2.status == "completed"
+
+
+@pytest.mark.asyncio
+async def test_claim_release_cancel(inbox):
+    spec = HumanTaskSpec(instance_id="i2", tenant_id="t1", def_key="d", state="review", seq=1, title="Review", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    v = await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    assert v.status == "claimed"
+    v2 = await inbox.release(task_id=tid, tenant_id="t1", principal_id="u1", now=datetime.now(timezone.utc))
+    assert v2.status == "open"
+    n = await inbox.cancel(instance_id="i2", state="review", seq=1, now=datetime.now(timezone.utc))
+    assert n == 1
