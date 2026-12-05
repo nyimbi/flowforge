@@ -197,6 +197,17 @@ class Escalation(BaseModel):
 	cooldown_seconds: int = 600
 
 
+class ExecutionPolicy(BaseModel):
+	"""Declarative execution policy for retries/delays/timeouts (pgflow-inspired)."""
+
+	model_config = ConfigDict(extra="forbid")
+
+	max_attempts: int = PField(default=3, ge=1, le=100)
+	backoff_seconds: int = PField(default=5, ge=0, le=86400)
+	timeout_seconds: int | None = PField(default=None, ge=1, le=86400)
+	delay_seconds: int = PField(default=0, ge=0, le=86400)
+
+
 class WorkflowDef(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
@@ -205,6 +216,7 @@ class WorkflowDef(BaseModel):
 	subject_kind: str
 	initial_state: str
 	metadata: dict[str, Any] = PField(default_factory=dict)
+	execution: ExecutionPolicy | None = None
 	states: list[State]
 	transitions: list[Transition] = PField(default_factory=list)
 	escalations: list[Escalation] = PField(default_factory=list)

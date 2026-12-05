@@ -259,6 +259,8 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 			notify_body["jtbd_id"] = ctx["__jtbd_id__"]
 		if ctx.get("__jtbd_version__") is not None:
 			notify_body["jtbd_version"] = ctx["__jtbd_version__"]
+		if ctx.get("__execution__") is not None:
+			notify_body["execution"] = ctx["__execution__"]
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.notify",
@@ -281,11 +283,14 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 	elif effect.kind == "compensate":
 		instance.saga.append({"kind": effect.compensation_kind, "args": effect.values or {}})
 	elif effect.kind == "emit_signal":
+		signal_body: dict[str, Any] = {"signal": effect.signal, "instance_id": instance.id}
+		if ctx.get("__execution__") is not None:
+			signal_body["execution"] = ctx["__execution__"]
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.signal",
 				tenant_id=ctx.get("__tenant_id__", ""),
-				body={"signal": effect.signal, "instance_id": instance.id},
+				body=signal_body,
 			)
 		)
 	elif effect.kind == "update_entity":
@@ -768,6 +773,7 @@ async def _fire_locked(
 		"__actor__": principal.user_id if principal else None,
 		"__jtbd_id__": jtbd_id,
 		"__jtbd_version__": jtbd_version,
+		"__execution__": (wd.execution.model_dump(mode="json") if getattr(wd, "execution", None) else None),
 		"event": {"name": event, "payload": payload or {}},
 	}
 	gate_denials: list[dict[str, Any]] = []
