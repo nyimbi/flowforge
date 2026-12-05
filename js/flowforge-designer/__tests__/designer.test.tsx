@@ -705,3 +705,38 @@ describe("Tab keyboard pattern", () => {
 		expect(screen.getByTestId("tab-diff")).toHaveAttribute("aria-selected", "true");
 	});
 });
+
+describe("Runtime overview fetches from the host", () => {
+	it("fetches the workflow overview when the tab opens and shows the figures", async () => {
+		const seen: string[] = [];
+		const fetchStub = (async (url: string) => {
+			seen.push(url);
+			return new Response(
+				JSON.stringify({
+					stats: { active_instances: 9, error_instances: 0 },
+					workflow: { key: "claim", active_instances: 4, error_instances: 1, instances_by_state: { in_review: 4 } },
+				}),
+				{ status: 200 },
+			);
+		}) as unknown as typeof fetch;
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(
+			<Designer store={store} withReactFlow={false} runtime={{ baseUrl: "https://ff.example", workflowKey: "claim", fetch: fetchStub }} />,
+		);
+		expect(seen).toEqual([]);
+
+		fireEvent.click(screen.getByTestId("tab-overview"));
+		expect(await screen.findByTestId("overview-active")).toHaveTextContent("4");
+		expect(seen).toEqual(["https://ff.example/api/overview?workflow_key=claim"]);
+		expect(screen.getByTestId("overview-scope")).toHaveTextContent("Counts cover this workflow");
+	});
+
+	it("shows an alert, not empty figures, when the request fails", async () => {
+		const fetchStub = (async () => new Response("down", { status: 503 })) as unknown as typeof fetch;
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} runtime={{ baseUrl: "https://ff.example", fetch: fetchStub }} />);
+		fireEvent.click(screen.getByTestId("tab-overview"));
+		expect(await screen.findByTestId("overview-error")).toHaveTextContent("HTTP 503");
+		expect(screen.queryByTestId("runtime-overview")).toBeNull();
+	});
+});

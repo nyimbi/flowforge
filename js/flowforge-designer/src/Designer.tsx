@@ -28,6 +28,7 @@ import "reactflow/dist/style.css";
 import { DiffViewer } from "./DiffViewer.js";
 import { RuntimeOverview } from "./RuntimeOverview.js";
 import { permissionsForRole, type RolePermissions } from "./roles.js";
+import { fetchOverviewSummary } from "./runtimeSummary.js";
 import { revertEntry } from "./diff.js";
 import { FormBuilder } from "./FormBuilder.js";
 import { PropertyPanel } from "./PropertyPanel.js";
@@ -101,8 +102,17 @@ export interface DesignerProps {
 	role?: string;
 	/** Role name to permissions, supplied by the host. See permissionsForRole. */
 	roles?: RolePermissions;
-	/** Runtime figures for the overview tab. The tab is hidden when this is omitted. */
+	/** Runtime figures for the overview tab. Takes precedence over `runtime`. */
 	runtimeSummary?: WorkflowRuntimeSummary;
+	/**
+	 * Fetch the overview from the host when the overview tab opens. Pass `workflowKey`
+	 * to scope the figures to one workflow. `fetch` defaults to the global fetch.
+	 */
+	runtime?: {
+		baseUrl: string;
+		workflowKey?: string;
+		fetch?: typeof fetch;
+	};
 	form?: FormSpec | null;
 	/**
 	 * Host-provided node palette extensions. Defaults are included unless
@@ -939,18 +949,26 @@ export const Designer = ({
 	role,
 	roles,
 	runtimeSummary,
+	runtime,
 }: DesignerProps): JSX.Element => {
 	const permissions = roles ? permissionsForRole(roles, role) : permissionsProp;
 	const readOnly = readOnlyProp || permissions?.edit === false;
 	const canManageVersions = permissions?.manageVersions !== false;
 	const canSimulate = permissions?.simulate !== false;
+	const [fetchedSummary, setFetchedSummary] = useState<WorkflowRuntimeSummary | null>(null);
+	const [fetchError, setFetchError] = useState<string | null>(null);
+	const runtimeBaseUrl = runtime?.baseUrl;
+	const runtimeWorkflowKey = runtime?.workflowKey;
+	const runtimeFetch = runtime?.fetch;
+	const overviewSummary = runtimeSummary ?? fetchedSummary;
+	const overviewAvailable = runtimeSummary !== undefined || runtime !== undefined;
 	const tabOrder: DesignerTab[] = [
 		"canvas",
 		"form",
 		"validation",
 		...(canSimulate ? (["simulation"] as DesignerTab[]) : []),
 		"diff",
-		...(runtimeSummary ? (["overview"] as DesignerTab[]) : []),
+		...(overviewAvailable ? (["overview"] as DesignerTab[]) : []),
 	];
 	const internalStore = useMemo(
 		() =>
@@ -973,6 +991,23 @@ export const Designer = ({
 	const previousWorkflowProp = useRef(workflow);
 	const previousFormProp = useRef(form);
 	const [tab, setTab] = useState<DesignerTab>(initialTab);
+	useEffect(() => {
+		if (runtimeBaseUrl === undefined || tab !== "overview" || runtimeSummary !== undefined) return undefined;
+		let cancelled = false;
+		fetchOverviewSummary(runtimeBaseUrl, runtimeFetch, undefined, runtimeWorkflowKey)
+			.then((summary) => {
+				if (cancelled) return;
+				setFetchedSummary(summary);
+				setFetchError(null);
+			})
+			.catch((error: unknown) => {
+				if (cancelled) return;
+				setFetchError(error instanceof Error ? error.message : String(error));
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [runtimeBaseUrl, runtimeWorkflowKey, runtimeFetch, runtimeSummary, tab]);
 	// View state, not workflow state: kept out of the store so it never enters undo history.
 	const [lastSimulation, setLastSimulation] = useState<SimulationSummary | null>(null);
 	const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
@@ -1293,7 +1328,17 @@ export const Designer = ({
 					<ClickableValidationPanel store={store} onIssueFocus={focusIssue} />
 				) : null}
 				{tab === "simulation" && canSimulate ? <SimulationPanel store={store} onResult={setLastSimulation} /> : null}
-					{tab === "overview" && runtimeSummary ? <RuntimeOverview workflow={currentWorkflow} summary={runtimeSummary} /> : null}
+					{tab === "overview" && overviewAvailable ? (
+						overviewSummary ? (
+							<RuntimeOverview workflow={currentWorkflow} summary={overviewSummary} />
+						) : fetchError ? (
+							<p role="alert" data-testid="overview-error" style={{ padding: 12, color: "#b91c1c" }}>
+								Runtime figures could not be loaded: {fetchError}
+							</p>
+						) : (
+							<p role="status" data-testid="overview-loading" style={{ padding: 12 }}>Loading runtime figures…</p>
+						)
+					) : null}
 				{tab === "diff" ? (
 					compareTo ? (
 						<DiffViewer
