@@ -458,7 +458,7 @@ describe("Designer status bar", () => {
 		expect(screen.getByTestId("status-unsaved")).toHaveTextContent("unsaved");
 
 		fireEvent.click(screen.getByTestId("status-validation"));
-		expect(screen.getByTestId("tab-validation")).toHaveAttribute("aria-pressed", "true");
+		expect(screen.getByTestId("tab-validation")).toHaveAttribute("aria-selected", "true");
 	});
 });
 
@@ -684,5 +684,24 @@ describe("Role resolution", () => {
 
 		render(<Designer store={store} withReactFlow={false} roles={roles} role="stranger" />);
 		expect(screen.getByTestId("designer-readonly")).toBeInTheDocument();
+	});
+});
+
+describe("Tab keyboard pattern", () => {
+	it("exposes tabs with aria-selected and moves between them with arrow keys", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+		const canvasTab = screen.getByTestId("tab-canvas");
+		expect(canvasTab).toHaveAttribute("role", "tab");
+		expect(canvasTab).toHaveAttribute("aria-selected", "true");
+		expect(screen.getByTestId("tab-form")).toHaveAttribute("tabindex", "-1");
+
+		fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+		expect(screen.getByTestId("tab-form")).toHaveAttribute("aria-selected", "true");
+		expect(document.activeElement).toBe(screen.getByTestId("tab-form"));
+
+		fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowLeft" });
+		fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowLeft" });
+		expect(screen.getByTestId("tab-diff")).toHaveAttribute("aria-selected", "true");
 	});
 });

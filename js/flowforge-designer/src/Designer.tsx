@@ -944,6 +944,14 @@ export const Designer = ({
 	const readOnly = readOnlyProp || permissions?.edit === false;
 	const canManageVersions = permissions?.manageVersions !== false;
 	const canSimulate = permissions?.simulate !== false;
+	const tabOrder: DesignerTab[] = [
+		"canvas",
+		"form",
+		"validation",
+		...(canSimulate ? (["simulation"] as DesignerTab[]) : []),
+		"diff",
+		...(runtimeSummary ? (["overview"] as DesignerTab[]) : []),
+	];
 	const internalStore = useMemo(
 		() =>
 			externalStore ??
@@ -1179,31 +1187,42 @@ export const Designer = ({
 				</p>
 			) : null}
 			<header data-testid="designer-toolbar" className="ff-designer__toolbar">
-				<nav aria-label="Designer tabs" className="ff-designer__tabs">
-					{(
-						[
-							"canvas",
-							"form",
-							"validation",
-							...(canSimulate ? (["simulation"] as DesignerTab[]) : []),
-							"diff",
-							...(runtimeSummary ? (["overview"] as DesignerTab[]) : []),
-						] as DesignerTab[]
-					).map(
+				<nav aria-label="Designer views" className="ff-designer__tabs">
+					<div
+						role="tablist"
+						aria-label="Designer views"
+						style={{ display: "contents" }}
+						onKeyDown={(event) => {
+							if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+							const order = tabOrder;
+							const index = order.indexOf(tab);
+							const step = event.key === "ArrowRight" ? 1 : -1;
+							const next = order[(index + step + order.length) % order.length];
+							event.preventDefault();
+							setTab(next);
+							document.getElementById(`tab-${next}`)?.focus();
+						}}
+					>
+					{tabOrder.map(
 						(t) => (
 							<button
+								id={`tab-${t}`}
 								key={t}
 								type="button"
 								className="ff-designer__tab"
 								data-testid={`tab-${t}`}
 								data-active={tab === t}
-								aria-pressed={tab === t}
+								role="tab"
+								aria-selected={tab === t}
+								aria-controls="ff-designer-main"
+								tabIndex={tab === t ? 0 : -1}
 								onClick={() => setTab(t)}
 							>
 								{t}{t === "validation" && (errorCount > 0 || warningCount > 0) ? ` (${errorCount}/${warningCount})` : ""}
 							</button>
 						),
 					)}
+					</div>
 				</nav>
 				<button type="button" className="ff-designer__undo" data-testid="undo" onClick={undo} disabled={pastSize === 0} title="Undo (Cmd/Ctrl+Z)">
 					Undo ({pastSize})
@@ -1244,7 +1263,7 @@ export const Designer = ({
 				disabled={readOnly && (tab === "canvas" || tab === "form")}
 				style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: "contents" }}
 			>
-			<section data-testid="designer-main" aria-label="Workflow editor" className="ff-designer__main">
+			<section id="ff-designer-main" role="tabpanel" data-testid="designer-main" aria-label="Workflow editor" className="ff-designer__main">
 				{tab === "canvas" ? (
 					<>
 						<EditableCanvas
