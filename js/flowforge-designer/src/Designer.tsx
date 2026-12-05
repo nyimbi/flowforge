@@ -874,6 +874,10 @@ export const Designer = ({
 	const validationIssues = useMemo(() => validateWorkflow(currentWorkflow), [currentWorkflow]);
 	const errorCount = validationIssues.filter((i) => i.severity === "error").length;
 	const warningCount = validationIssues.filter((i) => i.severity === "warning").length;
+	// There is no save callback, so "unsaved" means the editor differs from the
+	// workflow it had when it mounted, whether that came from a prop or a store.
+	const [openedWith] = useState(() => JSON.stringify(currentWorkflow));
+	const unsaved = JSON.stringify(currentWorkflow) !== openedWith;
 	const selectionLabel = selectedNodeIds.length === 1
 		? `State: ${selectedNodeIds[0]}`
 		: selectedTransitionIds.length === 1
@@ -1059,8 +1063,16 @@ export const Designer = ({
 			</header>
 			<div data-testid="designer-statusbar" aria-label="Designer status" style={{ display: "flex", gap: 12, flexWrap: "wrap", padding: "6px 10px", fontSize: 12, borderBottom: "1px solid var(--ff-designer-border, #e5e7eb)", background: "var(--ff-designer-status-bg, #f8fafc)" }}>
 				<span data-testid="status-selection"><strong>Selection:</strong> {selectionLabel}</span>
-				<span data-testid="status-validation" style={{ color: errorCount > 0 ? "#b91c1c" : warningCount > 0 ? "#92400e" : "#166534" }}>
+				<button
+					type="button"
+					data-testid="status-validation"
+					onClick={() => setTab("validation")}
+					style={{ color: errorCount > 0 ? "#b91c1c" : warningCount > 0 ? "#92400e" : "#166534", background: "none", border: "none", padding: 0, fontSize: 12, cursor: "pointer" }}
+				>
 					<strong>Validation:</strong> {errorCount} errors, {warningCount} warnings
+				</button>
+				<span data-testid="status-unsaved" style={{ color: unsaved ? "#92400e" : "#166534" }}>
+					<strong>Changes:</strong> {unsaved ? "unsaved" : "none"}
 				</span>
 				<span data-testid="status-states"><strong>States:</strong> {currentWorkflow.states.length}</span>
 				<span data-testid="status-transitions"><strong>Transitions:</strong> {currentWorkflow.transitions.length}</span>

@@ -442,3 +442,22 @@ describe("Designer (integration)", () => {
 		).toBeInTheDocument();
 	});
 });
+
+describe("Designer status bar", () => {
+	it("reports no unsaved changes until the workflow is edited, and the validation count opens the validation tab", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+
+		expect(screen.getByTestId("status-unsaved")).toHaveTextContent("none");
+
+		fireEvent.click(screen.getByTestId("canvas-state-in_review"));
+		fireEvent.change(screen.getByTestId("state-name-input") as HTMLInputElement, {
+			target: { value: "Renamed" },
+		});
+		fireEvent.click(screen.getByTestId("state-name-commit"));
+		expect(screen.getByTestId("status-unsaved")).toHaveTextContent("unsaved");
+
+		fireEvent.click(screen.getByTestId("status-validation"));
+		expect(screen.getByTestId("tab-validation")).toHaveAttribute("aria-pressed", "true");
+	});
+});
