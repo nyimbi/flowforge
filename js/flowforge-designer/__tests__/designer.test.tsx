@@ -471,3 +471,21 @@ describe("Property panel breadcrumbs", () => {
 		expect(screen.getByTestId("property-breadcrumbs")).toHaveTextContent("Workflow / State: In review");
 	});
 });
+
+describe("Canvas layout toggle", () => {
+	it("switches between free and flowchart layouts without changing the workflow or its positions", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+		const before = store.getState().workflow;
+		const positionsBefore = JSON.stringify(store.getState().nodes);
+
+		expect(screen.getByTestId("layout-free")).toHaveAttribute("aria-pressed", "true");
+		fireEvent.click(screen.getByTestId("layout-flowchart"));
+		expect(screen.getByTestId("layout-flowchart")).toHaveAttribute("aria-pressed", "true");
+		fireEvent.click(screen.getByTestId("layout-free"));
+		expect(screen.getByTestId("layout-free")).toHaveAttribute("aria-pressed", "true");
+
+		expect(store.getState().workflow).toBe(before);
+		expect(JSON.stringify(store.getState().nodes)).toBe(positionsBefore);
+	});
+});

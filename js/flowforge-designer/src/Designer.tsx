@@ -49,6 +49,8 @@ import type {
 	WorkflowTransition,
 } from "./types.js";
 import { validateWorkflow } from "./validation.js";
+import { flowchartShape, layoutFlowchart } from "./flowchart.js";
+import { flowchartNodeTypes } from "./FlowchartNode.js";
 
 export type DesignerTab = "canvas" | "form" | "validation" | "simulation" | "diff";
 
@@ -91,6 +93,8 @@ export interface DesignerNodePaletteItem extends NodePaletteItem {
 }
 
 const PALETTE_MIME = "application/x-flowforge-node";
+
+export type CanvasLayoutMode = "free" | "flowchart";
 
 const STATE_COLORS: Record<WorkflowState["kind"], string> = {
 	manual_review: "var(--ff-designer-state-manual-review, #7c3aed)",
@@ -393,6 +397,7 @@ const EditableCanvas = ({
 	validationIssues,
 }: EditableCanvasProps): JSX.Element => {
 	const wrapperRef = useRef<HTMLDivElement | null>(null);
+	const [layoutMode, setLayoutMode] = useState<CanvasLayoutMode>("free");
 	const [reactFlowInstance, setReactFlowInstance] =
 		useState<ReactFlowInstance<FlowNodeData, FlowEdgeData> | null>(null);
 	const workflow = store((s) => s.workflow);
@@ -436,6 +441,28 @@ const EditableCanvas = ({
 			}),
 		[issuesByNode, nodeMeta, selectedNodeSet, workflow.states],
 	);
+	// Flowchart mode is a view: positions come from layoutFlowchart and dragging is
+	// off, so the saved free-layout positions in the store are never overwritten.
+	const displayNodes = useMemo(() => {
+		if (layoutMode === "free") return nodes;
+		const positions = layoutFlowchart(workflow);
+		return nodes.map((node, index) => {
+			const state = workflow.states[index];
+			return {
+				...node,
+				type: "flowchart",
+				position: positions[node.id] ?? node.position,
+				draggable: false,
+				style: undefined,
+				data: {
+					label: node.data.label,
+					shape: flowchartShape(workflow, state.id, state.kind),
+					color: STATE_COLORS[state.kind],
+					selected: node.selected,
+				},
+			};
+		});
+	}, [layoutMode, nodes, workflow]);
 	const edges = useMemo(
 		() =>
 			workflow.transitions.map((transition) =>
@@ -675,9 +702,29 @@ const EditableCanvas = ({
 				onDrop={onDrop}
 				style={{ position: "relative", width: "100%", height: "100%", minHeight: 480 }}
 			>
+				<div
+					role="group"
+					aria-label="Canvas layout"
+					style={{ position: "absolute", top: 8, right: 8, zIndex: 5, display: "flex", gap: 4 }}
+				>
+					{(["free", "flowchart"] as CanvasLayoutMode[]).map((mode) => (
+						<button
+							key={mode}
+							type="button"
+							data-testid={`layout-${mode}`}
+							aria-pressed={layoutMode === mode}
+							onClick={() => setLayoutMode(mode)}
+							style={{ fontSize: 12, padding: "2px 8px", fontWeight: layoutMode === mode ? 700 : 400 }}
+						>
+							{mode === "free" ? "Free" : "Flowchart"}
+						</button>
+					))}
+				</div>
 				{withReactFlow ? (
 					<ReactFlow
-						nodes={nodes}
+						nodes={displayNodes}
+						nodeTypes={flowchartNodeTypes}
+						nodesDraggable={layoutMode === "free"}
 						edges={edges}
 						onInit={setReactFlowInstance}
 						onNodesChange={onNodesChange}

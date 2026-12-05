@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+
+import { flowchartShape, layoutFlowchart, FLOWCHART_COLUMN_WIDTH, FLOWCHART_ROW_HEIGHT } from "../src/flowchart.js";
+import { sampleWorkflow } from "../src/fixtures.js";
+import type { WorkflowDef } from "../src/types.js";
+
+const wf = (states: WorkflowDef["states"], transitions: WorkflowDef["transitions"], initial = "a"): WorkflowDef => ({
+	id: "w",
+	name: "w",
+	version: 1,
+	states,
+	transitions,
+	initial_state: initial,
+	terminal_states: states.filter((s) => s.kind.startsWith("terminal")).map((s) => s.id),
+});
+
+describe("flowchartShape", () => {
+	it("draws a state with two or more ways out as a decision", () => {
+		const d = wf(
+			[{ id: "a", name: "a", kind: "manual_review" }, { id: "b", name: "b", kind: "manual_review" }, { id: "c", name: "c", kind: "manual_review" }],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "a", to: "c", event: "y" }],
+		);
+		expect(flowchartShape(d, "a", "manual_review")).toBe("decision");
+		expect(flowchartShape(d, "b", "manual_review")).toBe("process");
+	});
+
+	it("maps kinds to the notation for forks, events, subworkflows, and terminals", () => {
+		const d = wf([{ id: "a", name: "a", kind: "manual_review" }], []);
+		expect(flowchartShape(d, "a", "parallel_fork")).toBe("parallel");
+		expect(flowchartShape(d, "a", "parallel_join")).toBe("parallel");
+		expect(flowchartShape(d, "a", "timer")).toBe("event");
+		expect(flowchartShape(d, "a", "signal_wait")).toBe("event");
+		expect(flowchartShape(d, "a", "subworkflow")).toBe("subprocess");
+		expect(flowchartShape(d, "a", "terminal_success")).toBe("terminal");
+	});
+
+	it("never draws a terminal state as a decision, even with outgoing transitions", () => {
+		const d = wf(
+			[{ id: "a", name: "a", kind: "terminal_fail" }, { id: "b", name: "b", kind: "manual_review" }, { id: "c", name: "c", kind: "manual_review" }],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "a", to: "c", event: "y" }],
+		);
+		expect(flowchartShape(d, "a", "terminal_fail")).toBe("terminal");
+	});
+});
+
+describe("layoutFlowchart", () => {
+	it("puts each state one row below the state it is reached from", () => {
+		const d = wf(
+			[{ id: "a", name: "a", kind: "manual_review" }, { id: "b", name: "b", kind: "manual_review" }, { id: "c", name: "c", kind: "terminal_success" }],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "b", to: "c", event: "y" }],
+		);
+		const pos = layoutFlowchart(d);
+		expect(pos.a.y).toBeLessThan(pos.b.y);
+		expect(pos.b.y).toBeLessThan(pos.c.y);
+		expect(pos.b.y - pos.a.y).toBe(FLOWCHART_ROW_HEIGHT);
+	});
+
+	it("spreads siblings on the same row into separate columns", () => {
+		const d = wf(
+			[{ id: "a", name: "a", kind: "manual_review" }, { id: "b", name: "b", kind: "manual_review" }, { id: "c", name: "c", kind: "manual_review" }],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "a", to: "c", event: "y" }],
+		);
+		const pos = layoutFlowchart(d);
+		expect(pos.b.y).toBe(pos.c.y);
+		expect(Math.abs(pos.b.x - pos.c.x)).toBe(FLOWCHART_COLUMN_WIDTH);
+	});
+
+	it("places unreachable states in a final row and terminates on cycles", () => {
+		const d = wf(
+			[{ id: "a", name: "a", kind: "manual_review" }, { id: "b", name: "b", kind: "manual_review" }, { id: "orphan", name: "o", kind: "manual_review" }],
+			[{ id: "t1", from: "a", to: "b", event: "x" }, { id: "t2", from: "b", to: "a", event: "back" }],
+		);
+		const pos = layoutFlowchart(d);
+		expect(pos.orphan.y).toBeGreaterThan(pos.b.y);
+	});
+
+	it("lays out the sample workflow with every state positioned", () => {
+		const d = sampleWorkflow();
+		const pos = layoutFlowchart(d);
+		expect(Object.keys(pos).sort()).toEqual(d.states.map((s) => s.id).sort());
+	});
+});

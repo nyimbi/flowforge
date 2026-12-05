@@ -1,0 +1,80 @@
+import { Handle, Position, type NodeProps } from "reactflow";
+import type { JSX } from "react";
+
+import type { FlowchartShape } from "./flowchart.js";
+
+export interface FlowchartNodeData {
+	label: string;
+	shape: FlowchartShape;
+	color: string;
+	selected?: boolean;
+}
+
+const WIDTH = 180;
+const HEIGHT = 72;
+
+const outline = (shape: FlowchartShape): { points?: string; rx?: number; double?: boolean; parallel?: boolean } => {
+	switch (shape) {
+		case "decision":
+			return { points: `${WIDTH / 2},2 ${WIDTH - 2},${HEIGHT / 2} ${WIDTH / 2},${HEIGHT - 2} 2,${HEIGHT / 2}` };
+		case "terminal":
+			return { rx: HEIGHT / 2 };
+		case "event":
+			return { rx: 18 };
+		case "subprocess":
+			return { rx: 6, double: true };
+		case "parallel":
+			return { rx: 3, parallel: true };
+		default:
+			return { rx: 6 };
+	}
+};
+
+/**
+ * Draws a state with flowchart notation, so the canvas reads like a process
+ * diagram. Handles let ReactFlow attach edges on the top and bottom.
+ */
+export const FlowchartNode = ({ data, selected }: NodeProps<FlowchartNodeData>): JSX.Element => {
+	const shape = outline(data.shape);
+	const stroke = data.color;
+	const strokeWidth = selected ? 3 : 2;
+	return (
+		<div data-testid={`flowchart-node-${data.shape}`} style={{ position: "relative", width: WIDTH, height: HEIGHT }}>
+			<Handle type="target" position={Position.Top} />
+			<svg width={WIDTH} height={HEIGHT} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
+				{shape.points ? (
+					<polygon points={shape.points} fill="var(--ff-designer-node-bg, #ffffff)" stroke={stroke} strokeWidth={strokeWidth} />
+				) : shape.parallel ? (
+					<rect x={2} y={HEIGHT / 2 - 6} width={WIDTH - 4} height={12} rx={shape.rx} fill={stroke} />
+				) : (
+					<>
+						<rect x={2} y={2} width={WIDTH - 4} height={HEIGHT - 4} rx={shape.rx} fill="var(--ff-designer-node-bg, #ffffff)" stroke={stroke} strokeWidth={strokeWidth} />
+						{shape.double ? (
+							<rect x={8} y={8} width={WIDTH - 16} height={HEIGHT - 16} rx={shape.rx} fill="none" stroke={stroke} strokeWidth={1} />
+						) : null}
+					</>
+				)}
+			</svg>
+			{shape.parallel ? null : (
+				<div
+					style={{
+						position: "absolute",
+						inset: 0,
+						display: "grid",
+						placeItems: "center",
+						padding: "0 18px",
+						fontSize: 12,
+						textAlign: "center",
+						color: "var(--ff-designer-node-fg, #172033)",
+						pointerEvents: "none",
+					}}
+				>
+					{data.label}
+				</div>
+			)}
+			<Handle type="source" position={Position.Bottom} />
+		</div>
+	);
+};
+
+export const flowchartNodeTypes = { flowchart: FlowchartNode };
