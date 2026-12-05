@@ -13,6 +13,12 @@ from .payloads import HubSpotObjectPayload, PayloadValidationError
 
 _log = logging.getLogger(__name__)
 _HUBSPOT_API = "https://api.hubapi.com"
+_ROUTES: dict[str, tuple[str, str]] = {
+	"create_contact": ("POST", "/crm/v3/objects/contacts"),
+	"update_contact": ("PATCH", "/crm/v3/objects/contacts/{id}"),
+	"create_deal": ("POST", "/crm/v3/objects/deals"),
+	"update_deal": ("PATCH", "/crm/v3/objects/deals/{id}"),
+}
 
 
 class HubSpotConnector(ConnectorBase):
@@ -40,50 +46,15 @@ class HubSpotConnector(ConnectorBase):
 		properties = model.properties
 		object_id = model.id
 
+		method, path = _ROUTES[op]
+		url = _HUBSPOT_API + path.format(id=object_id)
 		try:
 			async with httpx.AsyncClient(timeout=15.0) as client:
-				if op == "create_contact":
-					r = await send_with_policy(
-						connector_id=self.connector_id,
-						policy=self._policy,
-						send=lambda: client.post(
-							f"{_HUBSPOT_API}/crm/v3/objects/contacts",
-							json={"properties": properties},
-							headers=self._headers,
-						),
-					)
-				elif op == "update_contact":
-					r = await send_with_policy(
-						connector_id=self.connector_id,
-						policy=self._policy,
-						send=lambda: client.patch(
-							f"{_HUBSPOT_API}/crm/v3/objects/contacts/{object_id}",
-							json={"properties": properties},
-							headers=self._headers,
-						),
-					)
-				elif op == "create_deal":
-					r = await send_with_policy(
-						connector_id=self.connector_id,
-						policy=self._policy,
-						send=lambda: client.post(
-							f"{_HUBSPOT_API}/crm/v3/objects/deals",
-							json={"properties": properties},
-							headers=self._headers,
-						),
-					)
-				elif op == "update_deal":
-					r = await send_with_policy(
-						connector_id=self.connector_id,
-						policy=self._policy,
-						send=lambda: client.patch(
-							f"{_HUBSPOT_API}/crm/v3/objects/deals/{object_id}",
-							json={"properties": properties},
-							headers=self._headers,
-						),
-					)
-				else:
-					return ConnectorResult(ok=False, error=f"HubSpotConnector: unknown op {op!r}")
+				r = await send_with_policy(
+					connector_id=self.connector_id,
+					policy=self._policy,
+					send=lambda: client.request(method, url, json={"properties": properties}, headers=self._headers),
+				)
 
 			if r.is_success:
 				return ConnectorResult(ok=True, data=r.json(), status_code=r.status_code)
