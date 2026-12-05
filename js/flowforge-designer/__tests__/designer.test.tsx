@@ -591,3 +591,19 @@ describe("Read-only mode", () => {
 		expect(screen.queryByTestId("designer-readonly")).toBeNull();
 	});
 });
+
+describe("Version advice in the diff tab", () => {
+	it("warns on unbumped breaking changes and bumps the version through the store", () => {
+		const baseline = sampleWorkflow();
+		const edited = structuredClone(baseline);
+		edited.transitions = edited.transitions.slice(1);
+		const store = createDesignerStore({ workflow: edited });
+		render(<Designer store={store} compareTo={baseline} withReactFlow={false} />);
+
+		fireEvent.click(screen.getByTestId("tab-diff"));
+		expect(screen.getByTestId("diff-version-advice")).toHaveTextContent("breaking change");
+		fireEvent.click(screen.getByTestId("diff-bump-version"));
+		expect(store.getState().workflow.version).toBe(baseline.version + 1);
+		expect(screen.queryByTestId("diff-version-advice")).toBeNull();
+	});
+});

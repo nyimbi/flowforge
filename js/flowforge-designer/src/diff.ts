@@ -164,3 +164,31 @@ export const revertEntry = (wf: WorkflowDef, entry: DiffEntry): WorkflowDef => {
 	}
 	return wf;
 };
+
+export interface VersionAdvice {
+	changes: number;
+	breaking: number;
+	/** True when the working copy has a higher version than the baseline. */
+	bumped: boolean;
+	/** Null when no action is needed. */
+	message: string | null;
+}
+
+/**
+ * Checks whether the version moved to match the changes. Breaking changes
+ * with an unchanged version are the case that strands clients, so they get the
+ * strongest message. Any change without a bump gets a plain reminder.
+ */
+export const versionAdvice = (before: WorkflowDef, after: WorkflowDef): VersionAdvice => {
+	const entries = diffWorkflows(before, after);
+	const breaking = entries.filter((e) => classifyChange(e) === "breaking").length;
+	const bumped = after.version > before.version;
+	let message: string | null = null;
+	if (entries.length > 0 && !bumped) {
+		message =
+			breaking > 0
+				? `${breaking} breaking change${breaking === 1 ? "" : "s"} with version ${after.version} unchanged. Clients pinned to this version will break. Bump the version before publishing.`
+				: `Changes since version ${before.version} with the version unchanged. Bump the version before publishing.`;
+	}
+	return { changes: entries.length, breaking, bumped, message };
+};

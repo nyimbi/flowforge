@@ -1,6 +1,6 @@
 import { useMemo, useState, type JSX } from "react";
 
-import { classifyChange, diffWorkflows, type ChangeImpact } from "./diff.js";
+import { classifyChange, diffWorkflows, versionAdvice, type ChangeImpact } from "./diff.js";
 import type { DiffEntry, WorkflowDef } from "./types.js";
 
 export interface DiffViewerProps {
@@ -8,6 +8,8 @@ export interface DiffViewerProps {
 	after: WorkflowDef;
 	/** Undoes one change in the working copy. Omit for a read-only diff. */
 	onRevert?: (entry: DiffEntry) => void;
+	/** Raises the working copy's version by one. Omit to hide the action. */
+	onBumpVersion?: () => void;
 }
 
 const IMPACT_STYLE: Record<ChangeImpact, { label: string; color: string }> = {
@@ -26,11 +28,12 @@ const formatValue = (v: unknown): string => {
 	}
 };
 
-export const DiffViewer = ({ before, after, onRevert }: DiffViewerProps): JSX.Element => {
+export const DiffViewer = ({ before, after, onRevert, onBumpVersion }: DiffViewerProps): JSX.Element => {
 	const entries = useMemo(() => diffWorkflows(before, after), [before, after]);
 	// Accepted is review state for this diff only; it does not change the workflow.
 	const [accepted, setAccepted] = useState<Set<number>>(() => new Set());
 	const breakingCount = entries.filter((e) => classifyChange(e) === "breaking").length;
+	const advice = useMemo(() => versionAdvice(before, after), [before, after]);
 	const counts = useMemo(() => {
 		const c = { added: 0, removed: 0, modified: 0 };
 		for (const e of entries) c[e.kind] += 1;
@@ -50,6 +53,16 @@ export const DiffViewer = ({ before, after, onRevert }: DiffViewerProps): JSX.El
 					</span>
 				) : null}
 			</h4>
+			{advice.message ? (
+				<p role="status" data-testid="diff-version-advice" style={{ color: advice.breaking > 0 ? "#b91c1c" : "#92400e", fontSize: 13 }}>
+					{advice.message}
+					{onBumpVersion ? (
+						<button type="button" data-testid="diff-bump-version" onClick={onBumpVersion} style={{ marginLeft: 8, fontSize: 12 }}>
+							Bump version
+						</button>
+					) : null}
+				</p>
+			) : null}
 			{entries.length === 0 ? (
 				<p data-testid="diff-empty">No differences.</p>
 			) : (

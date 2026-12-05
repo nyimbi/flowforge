@@ -1191,6 +1191,9 @@ export const Designer = ({
 							before={compareTo}
 							after={currentWorkflow}
 							onRevert={(entry) => store.getState().setWorkflow(revertEntry(currentWorkflow, entry))}
+							onBumpVersion={() =>
+								store.getState().setWorkflow({ ...currentWorkflow, version: currentWorkflow.version + 1 })
+							}
 						/>
 					) : (
 						<p data-testid="diff-no-compare">

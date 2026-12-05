@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sampleWorkflow } from "../src/fixtures.js";
-import { classifyChange, diffWorkflows, revertEntry } from "../src/diff.js";
+import { classifyChange, diffWorkflows, revertEntry, versionAdvice } from "../src/diff.js";
 import type { WorkflowDef } from "../src/types.js";
 
 const edit = (fn: (wf: WorkflowDef) => WorkflowDef): [WorkflowDef, WorkflowDef] => {
@@ -65,5 +65,29 @@ describe("revertEntry", () => {
 		for (const e of diffWorkflows(before, after)) working = revertEntry(working, e);
 		expect(working.initial_state).toBe(before.initial_state);
 		expect(working.transitions).toHaveLength(before.transitions.length);
+	});
+});
+
+describe("versionAdvice", () => {
+	it("is silent when nothing changed or the version was bumped", () => {
+		const before = sampleWorkflow();
+		expect(versionAdvice(before, structuredClone(before)).message).toBeNull();
+		const bumped = structuredClone(before);
+		bumped.transitions = bumped.transitions.slice(1);
+		bumped.version = before.version + 1;
+		expect(versionAdvice(before, bumped).message).toBeNull();
+	});
+
+	it("warns strongly about breaking changes and mildly about cosmetic ones", () => {
+		const before = sampleWorkflow();
+		const breakingEdit = structuredClone(before);
+		breakingEdit.transitions = breakingEdit.transitions.slice(1);
+		expect(versionAdvice(before, breakingEdit).message).toContain("breaking change");
+
+		const cosmetic = structuredClone(before);
+		cosmetic.states[0].name = "Renamed";
+		const advice = versionAdvice(before, cosmetic);
+		expect(advice.breaking).toBe(0);
+		expect(advice.message).toContain("Bump the version");
 	});
 });
