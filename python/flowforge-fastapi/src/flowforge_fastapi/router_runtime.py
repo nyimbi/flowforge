@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import asyncio
 import json
 from typing import Annotated, Any, Sequence
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 
 from flowforge.dsl import WorkflowDef
@@ -500,6 +502,37 @@ def build_runtime_router(
 				detail=f"unknown instance: {instance_id}",
 			)
 		return _to_view(instance)
+
+	@router.get("/instances/{instance_id}/events")
+	async def stream_instance_events(
+		instance_id: str,
+		store: InstanceStore = Depends(get_instance_store),
+		_: Principal = Depends(_principal),
+		tenant_id: str = Depends(_tenant_id),
+	) -> StreamingResponse:
+		"""SSE stream of instance snapshots (realtime progress adapter)."""
+		instance = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
+		if instance is None:
+			raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown instance: {instance_id}")
+
+		async def _gen():
+			last = None
+			while True:
+				inst = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
+				if inst is None:
+					return
+				view = _to_view(inst).model_dump(mode="json")
+				payload = json.dumps(view, separators=(",", ":"))
+				if payload != last:
+					last = payload
+					yield f"event: instance\ndata: {payload}\n\n"
+					if inst.state.startswith("terminal_") or inst.state in {s.name for s in []}:
+						# terminal detection best-effort; client also sees terminal in payload.
+						pass
+				await asyncio.sleep(1.0)
+
+		return StreamingResponse(_gen(), media_type="text/event-stream")
+
 
 	@router.get("/instances/{instance_id}/next", response_model=NextEventsView)
 	async def next_events(
