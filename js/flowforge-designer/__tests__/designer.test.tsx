@@ -489,3 +489,17 @@ describe("Canvas layout toggle", () => {
 		expect(JSON.stringify(store.getState().nodes)).toBe(positionsBefore);
 	});
 });
+
+describe("Status bar simulation result", () => {
+	it("shows not run until the simulation tab reports a result", () => {
+		const store = createDesignerStore({ workflow: sampleWorkflow() });
+		render(<Designer store={store} withReactFlow={false} />);
+		expect(screen.getByTestId("status-simulation")).toHaveTextContent("not run");
+
+		fireEvent.click(screen.getByTestId("tab-simulation"));
+		fireEvent.change(screen.getByTestId("simulation-events"), { target: { value: "begin_review" } });
+		const final = screen.getByTestId("simulation-final").textContent;
+		expect(screen.getByTestId("status-simulation")).toHaveTextContent(`at ${final}`);
+		expect(screen.getByTestId("status-simulation")).not.toHaveTextContent("not run");
+	});
+});

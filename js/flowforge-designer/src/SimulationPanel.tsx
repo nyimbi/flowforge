@@ -1,10 +1,18 @@
-import { useMemo, useState, type JSX } from "react";
+import { useEffect, useMemo, useState, type JSX } from "react";
 
 import { simulate } from "./simulation.js";
 import type { DesignerStore } from "./store.js";
 
+export interface SimulationSummary {
+	finalState: string | null;
+	terminated: boolean;
+	blockedReason: string | null;
+}
+
 export interface SimulationPanelProps {
 	store: DesignerStore;
+	/** Called after each run so the designer can show the last result. */
+	onResult?: (summary: SimulationSummary) => void;
 }
 
 const blockedLabel = (reason: string, availableEvents: string[]): string => {
@@ -22,7 +30,7 @@ const blockedLabel = (reason: string, availableEvents: string[]): string => {
 	}
 };
 
-export const SimulationPanel = ({ store }: SimulationPanelProps): JSX.Element => {
+export const SimulationPanel = ({ store, onResult }: SimulationPanelProps): JSX.Element => {
 	const workflow = store((s) => s.workflow);
 	const [eventsText, setEventsText] = useState("");
 
@@ -47,6 +55,14 @@ export const SimulationPanel = ({ store }: SimulationPanelProps): JSX.Element =>
 			),
 		);
 	}, [result.final_state, workflow]);
+
+	useEffect(() => {
+		onResult?.({
+			finalState: result.final_state ?? null,
+			terminated: result.terminated,
+			blockedReason: result.blocked?.reason ?? null,
+		});
+	}, [result, onResult]);
 
 	const appendEvent = (ev: string): void => {
 		setEventsText((prev) => (prev.trim() ? `${prev.trim()} ${ev}` : ev));

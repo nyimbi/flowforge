@@ -28,7 +28,7 @@ import "reactflow/dist/style.css";
 import { DiffViewer } from "./DiffViewer.js";
 import { FormBuilder } from "./FormBuilder.js";
 import { PropertyPanel } from "./PropertyPanel.js";
-import { SimulationPanel } from "./SimulationPanel.js";
+import { SimulationPanel, type SimulationSummary } from "./SimulationPanel.js";
 import {
 	DEFAULT_NODE_PALETTE,
 	createDesignerStore,
@@ -874,6 +874,8 @@ export const Designer = ({
 	const previousWorkflowProp = useRef(workflow);
 	const previousFormProp = useRef(form);
 	const [tab, setTab] = useState<DesignerTab>(initialTab);
+	// View state, not workflow state: kept out of the store so it never enters undo history.
+	const [lastSimulation, setLastSimulation] = useState<SimulationSummary | null>(null);
 	const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
 	const [selectedTransitionIds, setSelectedTransitionIds] = useState<string[]>([]);
 	const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
@@ -1121,6 +1123,12 @@ export const Designer = ({
 				<span data-testid="status-unsaved" style={{ color: unsaved ? "#92400e" : "#166534" }}>
 					<strong>Changes:</strong> {unsaved ? "unsaved" : "none"}
 				</span>
+				<span data-testid="status-simulation">
+					<strong>Last simulation:</strong>{" "}
+					{lastSimulation
+						? `${lastSimulation.terminated ? "completed" : "blocked"} at ${lastSimulation.finalState ?? "(none)"}`
+						: "not run"}
+				</span>
 				<span data-testid="status-states"><strong>States:</strong> {currentWorkflow.states.length}</span>
 				<span data-testid="status-transitions"><strong>Transitions:</strong> {currentWorkflow.transitions.length}</span>
 				<button type="button" data-testid="status-goto-validation" onClick={() => setTab("validation")} style={{ marginLeft: "auto", fontSize: 12 }}>Open validation</button>
@@ -1154,7 +1162,7 @@ export const Designer = ({
 				{tab === "validation" ? (
 					<ClickableValidationPanel store={store} onIssueFocus={focusIssue} />
 				) : null}
-				{tab === "simulation" ? <SimulationPanel store={store} /> : null}
+				{tab === "simulation" ? <SimulationPanel store={store} onResult={setLastSimulation} /> : null}
 				{tab === "diff" ? (
 					compareTo ? (
 						<DiffViewer before={compareTo} after={currentWorkflow} />
