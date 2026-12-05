@@ -24,6 +24,7 @@ from flowforge import config as ff_config
 from flowforge.ports.metrics import FIRE_DURATION_HISTOGRAM
 from flowforge.ports.tracing import STANDARD_SPAN_ATTRIBUTES
 from flowforge.ports.types import Principal
+from flowforge.testing import InMemoryRbac
 from flowforge.testing.port_fakes import InMemoryMetrics
 from opentelemetry import trace as _otel_trace
 from opentelemetry.sdk.trace import TracerProvider
@@ -118,6 +119,10 @@ def reset_config() -> None:
 	# Force-replace metrics with a fresh InMemoryMetrics so we observe
 	# only this test's histogram observations.
 	ff_config.metrics = InMemoryMetrics()
+	class _AllowAllRbac(InMemoryRbac):
+		async def has_permission(self, principal, permission, scope):
+			return True
+	ff_config.rbac = _AllowAllRbac()
 	return None
 
 
@@ -186,7 +191,9 @@ async def test_generated_adapter_records_fire_duration_histogram(
 		if name == FIRE_DURATION_HISTOGRAM
 	]
 	assert tenant_obs, "no observations under the fire-duration name"
-	_, value, labels = tenant_obs[0]
+	match = [o for o in tenant_obs if o[2].get("jtbd_id") == "claim_intake"]
+	assert match, f"no fire-duration observation with jtbd_id=claim_intake; got {tenant_obs!r}"
+	_, value, labels = match[0]
 	assert value >= 0
 	assert labels.get("tenant_id") == "tenant-otel-test"
 	assert labels.get("jtbd_id") == "claim_intake"

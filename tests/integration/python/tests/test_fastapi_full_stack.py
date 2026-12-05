@@ -134,6 +134,7 @@ async def real_adapters_app(
 			Principal(user_id="alice", roles=("staff",))
 		),
 		tenant_resolver=StaticTenantResolver("t-1"),
+		allow_inmemory_idempotency=True,
 	)
 	app.dependency_overrides[get_instance_store] = lambda: SqlAlchemySnapshotStore(
 		session_factory,
@@ -171,6 +172,7 @@ async def test_full_round_trip_designer_runtime(
 	create_resp = await http_client.post(
 		f"{PREFIX}/instances",
 		json={"def_key": "claim_intake", "tenant_id": "t-1"},
+		headers={"Idempotency-Key": "create-1"},
 	)
 	assert create_resp.status_code == 201, create_resp.text
 	instance = create_resp.json()
@@ -181,6 +183,7 @@ async def test_full_round_trip_designer_runtime(
 	submit = await http_client.post(
 		f"{PREFIX}/instances/{instance_id}/events",
 		json={"event": "submit", "tenant_id": "t-1"},
+		headers={"Idempotency-Key": "submit-1"},
 	)
 	assert submit.status_code == 200, submit.text
 	assert submit.json()["new_state"] == "review"
@@ -189,6 +192,7 @@ async def test_full_round_trip_designer_runtime(
 	approve = await http_client.post(
 		f"{PREFIX}/instances/{instance_id}/events",
 		json={"event": "approve", "tenant_id": "t-1"},
+		headers={"Idempotency-Key": "approve-1"},
 	)
 	assert approve.status_code == 200
 	body = approve.json()
@@ -270,6 +274,7 @@ async def test_ws_state_change_envelope_is_published(
 			create = tc.post(
 				f"{PREFIX}/instances",
 				json={"def_key": "claim_intake", "tenant_id": "t-1"},
+				headers={"Idempotency-Key": "ws-create-1"},
 			)
 			assert create.status_code == 201
 			# Drain the create envelope.
@@ -279,6 +284,7 @@ async def test_ws_state_change_envelope_is_published(
 			fire_resp = tc.post(
 				f"{PREFIX}/instances/{create.json()['id']}/events",
 				json={"event": "submit", "tenant_id": "t-1"},
+				headers={"Idempotency-Key": "ws-submit-1"},
 			)
 			assert fire_resp.status_code == 200
 

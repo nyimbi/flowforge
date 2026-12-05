@@ -16,10 +16,21 @@ import json
 from pathlib import Path
 
 import pytest
+from flowforge import config as ff_config
 from flowforge.dsl import WorkflowDef
 from flowforge.engine import fire, new_instance
+from flowforge.ports.types import Principal
+from flowforge.testing import InMemoryRbac
 
 pytestmark = pytest.mark.asyncio
+
+def _allow_all_rbac():
+	ff_config.reset_to_fakes()
+	class _Allow(InMemoryRbac):
+		async def has_permission(self, principal, permission, scope):
+			return True
+	ff_config.rbac = _Allow()
+	return Principal(user_id='test-user', roles=('tester',), is_system=False)
 
 
 def _load_claim_intake_def() -> WorkflowDef:
@@ -43,6 +54,7 @@ async def test_jtbd_generated_def_compiles_and_starts() -> None:
 
 async def test_jtbd_generated_def_advances_through_submit() -> None:
 	"""Walk the workflow through the ``submit`` event."""
+	principal = _allow_all_rbac()
 	wd = _load_claim_intake_def()
 	inst = new_instance(wd)
 
@@ -52,7 +64,7 @@ async def test_jtbd_generated_def_advances_through_submit() -> None:
 	]
 	assert initial_events, "generated workflow has no transitions out of initial_state"
 
-	fr = await fire(wd, inst, initial_events[0], tenant_id="t-1")
+	fr = await fire(wd, inst, initial_events[0], tenant_id="t-1", principal=principal)
 	# Either a transition was matched, or the gate caused it to be unmatched —
 	# both outcomes are legal for a permission-gated workflow.
 	assert fr.new_state in {s.name for s in wd.states}
@@ -60,6 +72,7 @@ async def test_jtbd_generated_def_advances_through_submit() -> None:
 
 async def test_jtbd_generated_def_reaches_terminal_via_engine_replay() -> None:
 	"""Walk all transitions in topological order until a terminal is reached."""
+	principal = _allow_all_rbac()
 	wd = _load_claim_intake_def()
 	inst = new_instance(wd)
 
@@ -81,7 +94,7 @@ async def test_jtbd_generated_def_reaches_terminal_via_engine_replay() -> None:
 		out = by_from.get(inst.state) or []
 		if not out:
 			break
-		fr = await fire(wd, inst, out[0].event, tenant_id="t-1")
+		fr = await fire(wd, inst, out[0].event, tenant_id="t-1", principal=principal)
 		if fr.matched_transition_id is None:
 			# Gates blocked us; bail (still passes — partial walk is fine).
 			break
