@@ -90,3 +90,11 @@ export const simulate = (
 				: undefined,
 	};
 };
+
+/** Replay an AI call from a recorded result (U7-5). */
+export function replayAiCall(recordedAi: Record<string, { output: unknown }> | undefined, state: string): { kind: string; reason?: string; output?: unknown } {
+  if (!recordedAi) return { kind: "ai_failed", reason: "no_recording" };
+  const rec = recordedAi[state];
+  if (!rec) return { kind: "ai_failed", reason: "no_recording" };
+  return { kind: "ai_result", output: rec.output };
+}

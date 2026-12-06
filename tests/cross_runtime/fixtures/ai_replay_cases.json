@@ -1,0 +1,14 @@
+[
+  {
+    "name": "recorded_output",
+    "recorded_ai": {"review": {"output": {"score": 1}}},
+    "state": "review",
+    "expected_kind": "ai_result"
+  },
+  {
+    "name": "missing_recording",
+    "recorded_ai": {},
+    "state": "review",
+    "expected_kind": "ai_failed"
+  }
+]

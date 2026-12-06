@@ -89,3 +89,13 @@ async def simulate(
 	result.created_entities = list(instance.created_entities)
 	result.history = list(instance.history)
 	return result
+
+
+def replay_ai_call(recorded_ai, state_name: str):
+    """Return a recorded AI result or a no-recording failure (U7-5, AX-07)."""
+    if not recorded_ai:
+        return {"kind": "ai_failed", "reason": "no_recording"}
+    rec = recorded_ai.get(state_name) if hasattr(recorded_ai, "get") else None
+    if rec is None:
+        return {"kind": "ai_failed", "reason": "no_recording"}
+    return {"kind": "ai_result", "output": rec.get("output")}
