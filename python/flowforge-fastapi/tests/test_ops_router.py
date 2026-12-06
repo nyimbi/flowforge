@@ -84,10 +84,10 @@ def test_ops_stuck_from_database():
         engine = create_async_engine("sqlite+aiosqlite:///:memory:")
         old = datetime.now(timezone.utc) - timedelta(days=2)
         async with engine.begin() as conn:
-            await conn.execute(text("CREATE TABLE workflow_metrics_rollup (dwell_seconds_sum REAL, dwell_seconds_count INTEGER)"))
-            await conn.execute(text("INSERT INTO workflow_metrics_rollup VALUES (3600, 1)"))
-            await conn.execute(text("CREATE TABLE workflow_instances (id TEXT, def_key TEXT, state TEXT, terminal INTEGER, updated_at DATETIME)"))
-            await conn.execute(text("INSERT INTO workflow_instances VALUES ('i-old','d','review',0,:ts)"), {"ts": old})
+            await conn.execute(text("CREATE TABLE workflow_metrics_rollup (tenant_id TEXT, bucket_start DATETIME, def_key TEXT, state TEXT, dwell_seconds_sum REAL, dwell_seconds_count INTEGER)"))
+            await conn.execute(text("INSERT INTO workflow_metrics_rollup VALUES ('t1', :now, 'd', 'review', 3600, 1)"), {"now": datetime.now(timezone.utc)})
+            await conn.execute(text("CREATE TABLE workflow_instances (id TEXT, tenant_id TEXT, def_key TEXT, state TEXT, terminal INTEGER, updated_at DATETIME)"))
+            await conn.execute(text("INSERT INTO workflow_instances VALUES ('i-old','t1','d','review',0,:ts)"), {"ts": old})
         return async_sessionmaker(engine, expire_on_commit=False)
 
     sf = asyncio.run(seed())

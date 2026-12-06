@@ -471,16 +471,23 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 			)
 		)
 	elif effect.kind == "ai_call":
+		call_id = f"ai:{instance.id}:{instance.seq}"
+		instance.context["__ai_call_id__"] = call_id
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.ai.call",
 				tenant_id=ctx.get("__tenant_id__", ""),
 				body={
 					"instance_id": instance.id,
+					"def_key": instance.def_key,
+					"state": instance.state,
+					"seq": instance.seq,
+					"call_id": call_id,
 					"prompt": effect.template,
 					"ai": effect.ai,
 				},
 				correlation_id=instance.id,
+				dedupe_key=call_id,
 			)
 		)
 	elif effect.kind == "hibernate":
@@ -689,6 +696,27 @@ async def _fire_locked(
 	"""
 	_now = datetime.now(timezone.utc)
 	_run_started = time.monotonic()
+
+	# U7-3: an ai_call state waits for ai_result/ai_failed only. Any other
+	# event is refused even when a transition declares it, so a caller cannot
+	# skip the model result. The host clears __ai_call_id__ after the result.
+	_cur_state_def = next((st for st in wd.states if st.name == instance.state), None)
+	if (
+		_cur_state_def is not None
+		and _cur_state_def.kind == "ai_call"
+		and "__ai_call_id__" in instance.context
+		and event not in ("ai_result", "ai_failed")
+	):
+		available = sorted({t.event for t in wd.transitions if t.from_state == instance.state})
+		_blocked = FireBlocked(
+			reason="awaiting_ai_result", event=event,
+			state=instance.state, available_events=available,
+		)
+		return FireResult(
+			instance, None, [], instance.state, terminal=False,
+			blocked=_blocked,
+			audit_events=_blocked_audits(wd, instance, _blocked, tenant_id=tenant_id, principal=principal),
+		)
 
 	# -----------------------------------------------------------------------
 	# E-80: Per-token advance path.
@@ -1036,6 +1064,8 @@ async def _fire_locked(
 			def_key=wd.key, state=prev_state, form_spec_id=_cur_def.form_spec_id,
 			allowed_events=[], due_at=None,
 		))
+	if event in ("ai_result", "ai_failed"):
+		instance.context.pop("__ai_call_id__", None)
 	if _cur_def is not None and _cur_def.kind == "subworkflow" and SUBWORKFLOW_KEY in instance.context:
 		instance.context[SUBWORKFLOW_KEY]["status"] = "complete"
 		_close_policy = getattr(_cur_def, "subworkflow_close", "request_cancel")
@@ -1329,6 +1359,7 @@ _WAIT_BLOCK_REASONS = {
 	"timer": "awaiting_timer",
 	"signal_wait": "awaiting_signal",
 	"subworkflow": "awaiting_subworkflow",
+	"ai_call": "awaiting_ai_result",
 }
 
 

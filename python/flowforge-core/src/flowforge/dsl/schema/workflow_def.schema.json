@@ -1,248 +1,203 @@
 {
-  "$id": "https://flowforge.dev/schemas/workflow_def-1.0.json",
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "WorkflowDef",
-  "type": "object",
-  "required": [
-    "key",
-    "version",
-    "subject_kind",
-    "initial_state",
-    "states"
-  ],
-  "additionalProperties": false,
-  "properties": {
-    "key": {
-      "type": "string",
-      "pattern": "^[a-z][a-z0-9_]*$"
-    },
-    "version": {
-      "type": "string"
-    },
-    "subject_kind": {
-      "type": "string"
-    },
-    "initial_state": {
-      "type": "string"
-    },
-    "metadata": {
-      "type": "object",
-      "additionalProperties": true
-    },
-    "execution": {
-      "$ref": "#/$defs/execution_policy"
-    },
-    "states": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/state"
-      }
-    },
-    "transitions": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/transition"
-      }
-    },
-    "escalations": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/escalation"
-      }
-    },
-    "triggers": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/trigger"
-      },
-      "default": []
-    }
-  },
   "$defs": {
-    "state": {
-      "type": "object",
-      "required": [
-        "name",
-        "kind"
-      ],
+    "effect": {
       "additionalProperties": false,
       "properties": {
-        "name": {
+        "ai": {},
+        "compensation_kind": {
           "type": "string"
         },
+        "entity": {
+          "type": "string"
+        },
+        "expr": {},
         "kind": {
           "enum": [
-            "manual_review",
-            "automatic",
-            "parallel_fork",
-            "parallel_join",
-            "parallel_map",
+            "create_entity",
+            "update_entity",
+            "set",
+            "notify",
+            "audit",
+            "emit_signal",
+            "start_subworkflow",
+            "compensate",
+            "http_call",
+            "fork_items",
             "hibernate",
-            "timer",
-            "signal_wait",
-            "subworkflow",
-            "terminal_success",
-            "terminal_fail"
+            "ai_call"
           ]
         },
-        "swimlane": {
+        "retry": {
+          "$ref": "#/$defs/retry_policy"
+        },
+        "signal": {
           "type": "string"
-        },
-        "form_spec_id": {
-          "type": "string"
-        },
-        "documents": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        },
-        "sla": {
-          "$ref": "#/$defs/sla"
         },
         "subworkflow_key": {
           "type": "string"
         },
-        "fork_items_expr": {
+        "target": {
           "type": "string"
         },
-        "hibernate_seconds": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "timer_seconds": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "signal_name": {
+        "template": {
           "type": "string"
         },
-        "subworkflow_input": {
-          "type": "object",
-          "default": {}
+        "url": {
+          "type": "string"
         },
-        "subworkflow_output": {
-          "type": "object",
-          "default": {}
+        "values": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "escalation": {
+      "additionalProperties": false,
+      "properties": {
+        "actions": {
+          "items": {
+            "additionalProperties": true,
+            "properties": {
+              "after_seconds": {
+                "default": 0,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "enum": [
+                  "notify",
+                  "reassign",
+                  "fire_event",
+                  "create_ops_task"
+                ],
+                "type": "string"
+              },
+              "level": {
+                "default": 1,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "repeat": {
+                "default": false,
+                "type": "boolean"
+              },
+              "role": {
+                "type": "string"
+              },
+              "template": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "type": "array"
         },
-        "subworkflow_close": {
-          "type": "string",
-          "enum": [
-            "terminate",
-            "abandon",
-            "request_cancel"
+        "after_seconds": {
+          "default": 0,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cooldown_seconds": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "level": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "repeat": {
+          "default": false,
+          "type": "boolean"
+        },
+        "trigger": {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "sla_warn",
+                "sla_breach",
+                "manual"
+              ]
+            },
+            "state": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
           ],
-          "default": "request_cancel"
+          "type": "object"
+        }
+      },
+      "required": [
+        "trigger"
+      ],
+      "type": "object"
+    },
+    "execution_policy": {
+      "additionalProperties": false,
+      "properties": {
+        "backoff_multiplier": {
+          "maximum": 10,
+          "minimum": 1,
+          "type": [
+            "number",
+            "null"
+          ]
         },
-        "subworkflow_timeout_seconds": {
+        "backoff_seconds": {
+          "default": 5,
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "delay_seconds": {
+          "default": 0,
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "jitter": {
+          "default": 0,
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "max_attempts": {
+          "default": 3,
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "max_backoff_seconds": {
+          "default": 3600,
+          "maximum": 86400,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeout_seconds": {
+          "maximum": 86400,
+          "minimum": 1,
           "type": [
             "integer",
             "null"
-          ],
-          "default": null
+          ]
         }
-      }
-    },
-    "sla": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "warn_pct": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 99
-        },
-        "breach_seconds": {
-          "type": "integer",
-          "minimum": 60
-        },
-        "pause_aware": {
-          "type": "boolean"
-        },
-        "clock": {
-          "type": "string",
-          "enum": [
-            "calendar",
-            "business"
-          ],
-          "default": "calendar"
-        },
-        "calendar_key": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "default": null
-        }
-      }
-    },
-    "transition": {
-      "type": "object",
-      "required": [
-        "id",
-        "event",
-        "from_state",
-        "to_state"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "event": {
-          "type": "string"
-        },
-        "from_state": {
-          "type": "string"
-        },
-        "to_state": {
-          "type": "string"
-        },
-        "priority": {
-          "type": "integer",
-          "default": 0
-        },
-        "guards": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/guard"
-          }
-        },
-        "gates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/gate"
-          }
-        },
-        "effects": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/effect"
-          }
-        }
-      }
-    },
-    "guard": {
-      "type": "object",
-      "required": [
-        "kind"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "const": "expr"
-        },
-        "expr": {}
-      }
+      },
+      "type": "object"
     },
     "gate": {
-      "type": "object",
-      "required": [
-        "kind"
-      ],
       "additionalProperties": false,
       "properties": {
+        "expr": {},
         "kind": {
           "enum": [
             "permission",
@@ -261,259 +216,254 @@
         "policy": {
           "type": "string"
         },
-        "tier": {
-          "type": "integer"
-        },
-        "expr": {},
-        "subject_kind": {
+        "ref": {
           "type": "string"
         },
         "subject_id": {
           "type": "string"
         },
+        "subject_kind": {
+          "type": "string"
+        },
         "task_kind": {
           "type": "string"
         },
-        "ref": {
-          "type": "string"
+        "tier": {
+          "type": "integer"
         }
-      }
-    },
-    "effect": {
-      "type": "object",
+      },
       "required": [
         "kind"
       ],
+      "type": "object"
+    },
+    "guard": {
       "additionalProperties": false,
       "properties": {
+        "expr": {},
         "kind": {
-          "enum": [
-            "create_entity",
-            "update_entity",
-            "set",
-            "notify",
-            "audit",
-            "emit_signal",
-            "start_subworkflow",
-            "compensate",
-            "http_call",
-            "fork_items",
-            "hibernate",
-            "ai_call"
+          "const": "expr"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "retry_policy": {
+      "additionalProperties": false,
+      "properties": {
+        "backoff_multiplier": {
+          "default": 2.0,
+          "type": "number"
+        },
+        "backoff_seconds": {
+          "default": 60,
+          "type": "integer"
+        },
+        "max_attempts": {
+          "default": 3,
+          "type": "integer"
+        },
+        "max_backoff_seconds": {
+          "default": 3600,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "sla": {
+      "additionalProperties": false,
+      "properties": {
+        "breach_seconds": {
+          "minimum": 60,
+          "type": "integer"
+        },
+        "calendar_key": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
           ]
         },
-        "entity": {
+        "clock": {
+          "default": "calendar",
+          "enum": [
+            "calendar",
+            "business"
+          ],
           "type": "string"
         },
-        "target": {
+        "pause_aware": {
+          "type": "boolean"
+        },
+        "warn_pct": {
+          "maximum": 99,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "state": {
+      "additionalProperties": false,
+      "properties": {
+        "ai": {
+          "description": "ai_call state configuration; validated by AiCallSpec at load time",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "documents": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "fork_items_expr": {
           "type": "string"
         },
-        "expr": {},
-        "values": {
-          "type": "object",
-          "additionalProperties": true
-        },
-        "template": {
+        "form_spec_id": {
           "type": "string"
         },
-        "signal": {
+        "hibernate_seconds": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "manual_review",
+            "automatic",
+            "parallel_fork",
+            "parallel_join",
+            "parallel_map",
+            "ai_call",
+            "hibernate",
+            "timer",
+            "signal_wait",
+            "subworkflow",
+            "terminal_success",
+            "terminal_fail"
+          ]
+        },
+        "name": {
           "type": "string"
+        },
+        "signal_name": {
+          "type": "string"
+        },
+        "sla": {
+          "$ref": "#/$defs/sla"
+        },
+        "subworkflow_close": {
+          "default": "request_cancel",
+          "enum": [
+            "terminate",
+            "abandon",
+            "request_cancel"
+          ],
+          "type": "string"
+        },
+        "subworkflow_input": {
+          "default": {},
+          "type": "object"
         },
         "subworkflow_key": {
           "type": "string"
         },
-        "compensation_kind": {
-          "type": "string"
+        "subworkflow_output": {
+          "default": {},
+          "type": "object"
         },
-        "url": {
-          "type": "string"
-        },
-        "retry": {
-          "$ref": "#/$defs/retry_policy"
-        },
-        "ai": {}
-      }
-    },
-    "retry_policy": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "max_attempts": {
-          "type": "integer",
-          "default": 3
-        },
-        "backoff_seconds": {
-          "type": "integer",
-          "default": 60
-        },
-        "backoff_multiplier": {
-          "type": "number",
-          "default": 2.0
-        },
-        "max_backoff_seconds": {
-          "type": "integer",
-          "default": 3600
-        }
-      }
-    },
-    "execution_policy": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "max_attempts": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 100,
-          "default": 3
-        },
-        "backoff_seconds": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 86400,
-          "default": 5
-        },
-        "timeout_seconds": {
+        "subworkflow_timeout_seconds": {
+          "default": null,
           "type": [
             "integer",
             "null"
-          ],
+          ]
+        },
+        "swimlane": {
+          "type": "string"
+        },
+        "timer_seconds": {
           "minimum": 1,
-          "maximum": 86400
-        },
-        "delay_seconds": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 86400,
-          "default": 0
-        },
-        "backoff_multiplier": {
-          "type": [
-            "number",
-            "null"
-          ],
-          "minimum": 1,
-          "maximum": 10
-        },
-        "max_backoff_seconds": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 86400,
-          "default": 3600
-        },
-        "jitter": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1,
-          "default": 0
+          "type": "integer"
         }
-      }
-    },
-    "escalation": {
-      "type": "object",
+      },
       "required": [
-        "trigger"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "trigger": {
-          "type": "object",
-          "required": [
-            "kind"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "kind": {
-              "enum": [
-                "sla_warn",
-                "sla_breach",
-                "manual"
-              ]
-            },
-            "state": {
-              "type": "string"
-            }
-          }
-        },
-        "actions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "kind"
-            ],
-            "additionalProperties": true,
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "notify",
-                  "reassign",
-                  "fire_event",
-                  "create_ops_task"
-                ]
-              },
-              "role": {
-                "type": "string"
-              },
-              "template": {
-                "type": "string"
-              },
-              "level": {
-                "type": "integer",
-                "default": 1,
-                "minimum": 1
-              },
-              "after_seconds": {
-                "type": "integer",
-                "default": 0,
-                "minimum": 0
-              },
-              "repeat": {
-                "type": "boolean",
-                "default": false
-              }
-            }
-          }
-        },
-        "cooldown_seconds": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "level": {
-          "type": "integer",
-          "default": 1,
-          "minimum": 1
-        },
-        "after_seconds": {
-          "type": "integer",
-          "default": 0,
-          "minimum": 0
-        },
-        "repeat": {
-          "type": "boolean",
-          "default": false
-        }
-      }
-    },
-    "trigger": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "id",
+        "name",
         "kind"
       ],
+      "type": "object"
+    },
+    "transition": {
+      "additionalProperties": false,
       "properties": {
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-z][a-z0-9_]*$"
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/effect"
+          },
+          "type": "array"
         },
-        "kind": {
-          "enum": [
-            "cron",
-            "interval",
-            "once"
+        "event": {
+          "type": "string"
+        },
+        "from_state": {
+          "type": "string"
+        },
+        "gates": {
+          "items": {
+            "$ref": "#/$defs/gate"
+          },
+          "type": "array"
+        },
+        "guards": {
+          "items": {
+            "$ref": "#/$defs/guard"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "priority": {
+          "default": 0,
+          "type": "integer"
+        },
+        "to_state": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "event",
+        "from_state",
+        "to_state"
+      ],
+      "type": "object"
+    },
+    "trigger": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "event": {
+          "default": "scheduled",
+          "type": "string"
+        },
+        "every_seconds": {
+          "type": [
+            "integer",
+            "null"
           ]
         },
         "expr": {
@@ -522,46 +472,104 @@
             "null"
           ]
         },
-        "every_seconds": {
-          "type": [
-            "integer",
-            "null"
-          ]
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "type": "string"
         },
-        "at": {
-          "type": [
-            "string",
-            "null"
+        "kind": {
+          "enum": [
+            "cron",
+            "interval",
+            "once"
           ]
-        },
-        "timezone": {
-          "type": "string",
-          "default": "UTC"
         },
         "misfire": {
+          "default": "fire_once",
           "enum": [
             "fire_once",
             "skip"
-          ],
-          "default": "fire_once"
+          ]
         },
         "misfire_grace_seconds": {
-          "type": "integer",
-          "default": 300
-        },
-        "enabled": {
-          "type": "boolean",
-          "default": true
-        },
-        "event": {
-          "type": "string",
-          "default": "scheduled"
+          "default": 300,
+          "type": "integer"
         },
         "payload": {
-          "type": "object",
-          "default": {}
+          "default": {},
+          "type": "object"
+        },
+        "timezone": {
+          "default": "UTC",
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "type": "object"
     }
-  }
+  },
+  "$id": "https://flowforge.dev/schemas/workflow_def-1.0.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "escalations": {
+      "items": {
+        "$ref": "#/$defs/escalation"
+      },
+      "type": "array"
+    },
+    "execution": {
+      "$ref": "#/$defs/execution_policy"
+    },
+    "initial_state": {
+      "type": "string"
+    },
+    "key": {
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "type": "string"
+    },
+    "metadata": {
+      "additionalProperties": true,
+      "type": "object"
+    },
+    "states": {
+      "items": {
+        "$ref": "#/$defs/state"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "subject_kind": {
+      "type": "string"
+    },
+    "transitions": {
+      "items": {
+        "$ref": "#/$defs/transition"
+      },
+      "type": "array"
+    },
+    "triggers": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/trigger"
+      },
+      "type": "array"
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "key",
+    "version",
+    "subject_kind",
+    "initial_state",
+    "states"
+  ],
+  "title": "WorkflowDef",
+  "type": "object"
 }

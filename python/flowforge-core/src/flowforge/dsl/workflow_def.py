@@ -58,6 +58,7 @@ StateKind = Literal[
 	"timer",
 	"signal_wait",
 	"subworkflow",
+	"ai_call",
 	"hibernate",
 	"terminal_success",
 	"terminal_fail",
@@ -159,6 +160,13 @@ class AiCallSpec(BaseModel):
 			Draft202012Validator.check_schema(self.output_schema)
 		except Exception as exc:  # jsonschema.SchemaError and friends
 			raise ValueError("output_schema is not valid JSON Schema") from exc
+		if self.review:
+			msg = "review requires string, number, boolean, enum, or date fields"
+			for prop in (self.output_schema.get("properties") or {}).values():
+				if not isinstance(prop, dict) or prop.get("type") not in (
+					"string", "number", "boolean",
+				):
+					raise ValueError(msg)
 		return self
 
 
@@ -182,6 +190,8 @@ class Effect(BaseModel):
 	def _ai_call_spec_valid(self) -> "Effect":
 		# A bare ``ai_call`` effect stays valid; when a host supplies config it
 		# is validated so the TS editor can mirror these exact messages.
+		if self.ai is not None and self.kind != "ai_call":
+			raise ValueError("ai config only allowed on ai_call effects")
 		if self.kind == "ai_call" and self.ai is not None and not isinstance(self.ai, AiCallSpec):
 			self.ai = AiCallSpec.model_validate(self.ai)
 		return self
@@ -225,6 +235,16 @@ class State(BaseModel):
 	subworkflow_output: dict[str, str] = PField(default_factory=dict)
 	subworkflow_close: Literal["terminate", "abandon", "request_cancel"] = "request_cancel"
 	subworkflow_timeout_seconds: int | None = PField(default=None, ge=1)
+	ai: Any = None
+
+	@model_validator(mode="after")
+	def _ai_call_spec_valid(self) -> "State":
+		if self.ai is not None:
+			if self.kind != "ai_call":
+				raise ValueError("ai config only allowed on ai_call states")
+			if not isinstance(self.ai, AiCallSpec):
+				self.ai = AiCallSpec.model_validate(self.ai)
+		return self
 
 	@model_validator(mode="after")
 	def _subworkflow_mapping_valid(self) -> "State":

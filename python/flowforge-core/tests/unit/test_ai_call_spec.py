@@ -60,8 +60,8 @@ def test_effect_validates_ai_config_only_for_ai_call():
         {"kind": "ai_call", "ai": AiCallSpec.model_validate(_valid())}
     )
     assert isinstance(already.ai, AiCallSpec)
-    unrelated = Effect.model_validate({"kind": "notify", "ai": {"anything": True}})
-    assert unrelated.ai == {"anything": True}
+    with pytest.raises(ValidationError, match="ai config only allowed"):
+        Effect.model_validate({"kind": "notify", "ai": {"anything": True}})
     with pytest.raises(ValidationError, match="has no input"):
         Effect.model_validate(
             {"kind": "ai_call", "ai": _valid(prompt_template="hi {{missing}}")}
