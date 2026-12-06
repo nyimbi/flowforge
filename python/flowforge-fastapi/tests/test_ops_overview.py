@@ -1,0 +1,41 @@
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+from flowforge_fastapi import mount_routers, StaticPrincipalExtractor, StaticTenantResolver, reset_state
+from flowforge.ports.types import Principal
+
+
+def test_overview_response_shape_and_rollup():
+    import asyncio
+    from datetime import datetime, timezone
+
+    async def seed():
+        e = create_async_engine("sqlite+aiosqlite:///:memory:")
+        async with e.begin() as c:
+            for stmt in [
+                "CREATE TABLE workflow_instances (id TEXT, tenant_id TEXT, def_key TEXT, state TEXT, terminal INTEGER)",
+                "CREATE TABLE workflow_tasks (id TEXT, tenant_id TEXT, status TEXT)",
+                "CREATE TABLE audit_events (id TEXT, tenant_id TEXT, occurred_at DATETIME)",
+                "CREATE TABLE outbox (id TEXT, tenant_id TEXT, status TEXT)",
+                "CREATE TABLE workflow_metrics_rollup (tenant_id TEXT, bucket_start DATETIME, def_key TEXT, state TEXT, entered_count INTEGER, breach_count INTEGER)",
+            ]:
+                await c.execute(text(stmt))
+            await c.execute(text("INSERT INTO workflow_instances VALUES ('i1','t1','d','review',0), ('i2','t1','d','done',1)"))
+            await c.execute(text("INSERT INTO workflow_metrics_rollup VALUES ('t1',:now,'d','review',7,2)"), {"now": datetime.now(timezone.utc)})
+        return async_sessionmaker(e, expire_on_commit=False)
+
+    sf = asyncio.run(seed())
+    reset_state()
+    from flowforge_fastapi.dashboard import make_dashboard_router
+    app = FastAPI()
+    app.include_router(make_dashboard_router(sf, allow_unscoped=True))
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, session_factory=sf)
+    c = TestClient(app)
+    r = c.get("/flowforge/dashboard/api/overview")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(["stats", "health", "recent_events"]) <= set(body)
+    assert body["stats"]["total_instances"] == 2
+    assert body["stats"]["throughput_24h"] == 7
+    assert body["stats"]["breach_24h"] == 2

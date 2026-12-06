@@ -33,7 +33,7 @@ import inspect
 import json
 import logging
 from collections.abc import Callable, Mapping
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html import escape
 from typing import Any
 from urllib.parse import urlencode
@@ -1203,6 +1203,21 @@ def make_dashboard_router(
             )
             or 0
         )
+        # Throughput and breach counts come from the hourly rollup for the
+        # last 24 hours (O-02/O-05). Additive keys keep the response shape.
+        rollup_scope = " WHERE bucket_start >= :since" + (" AND tenant_id = :tenant_id" if tenant_id else "")
+        rollup_params: dict[str, Any] = {
+            **params,
+            "since": (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat(),
+        }
+        throughput = int(await _scalar(
+            "SELECT COALESCE(SUM(entered_count),0) FROM workflow_metrics_rollup" + rollup_scope,
+            rollup_params,
+        ) or 0)
+        breaches = int(await _scalar(
+            "SELECT COALESCE(SUM(breach_count),0) FROM workflow_metrics_rollup" + rollup_scope,
+            rollup_params,
+        ) or 0)
         return {
             "total_instances": total_instances,
             "active_instances": active_instances,
@@ -1210,6 +1225,8 @@ def make_dashboard_router(
             "pending_tasks": pending_tasks,
             "audit_today": audit_today,
             "outbox_backlog": outbox_backlog,
+            "throughput_24h": throughput,
+            "breach_24h": breaches,
         }
 
     async def _workflow_summary(*, tenant_id: str, def_key: str) -> dict[str, Any]:
