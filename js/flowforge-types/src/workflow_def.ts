@@ -2,100 +2,105 @@
 // Run `pnpm gen` to regenerate.
 
 export interface WorkflowDef {
-  key: string;
-  version: string;
-  subject_kind: string;
+  escalations?: Escalation[];
+  execution?: ExecutionPolicy;
   initial_state: string;
+  key: string;
   metadata?: {
     [k: string]: unknown;
   };
-  execution?: ExecutionPolicy;
   /**
    * @minItems 1
    */
   states: [State, ...State[]];
+  subject_kind: string;
   transitions?: Transition[];
-  escalations?: Escalation[];
   triggers?: Trigger[];
+  version: string;
+}
+export interface Escalation {
+  actions?: {
+    after_seconds?: number;
+    kind: "notify" | "reassign" | "fire_event" | "create_ops_task";
+    level?: number;
+    repeat?: boolean;
+    role?: string;
+    template?: string;
+    [k: string]: unknown;
+  }[];
+  after_seconds?: number;
+  cooldown_seconds?: number;
+  level?: number;
+  repeat?: boolean;
+  trigger: {
+    kind: "sla_warn" | "sla_breach" | "manual";
+    state?: string;
+  };
 }
 export interface ExecutionPolicy {
-  max_attempts?: number;
-  backoff_seconds?: number;
-  timeout_seconds?: number | null;
-  delay_seconds?: number;
   backoff_multiplier?: number | null;
-  max_backoff_seconds?: number;
+  backoff_seconds?: number;
+  delay_seconds?: number;
   jitter?: number;
+  max_attempts?: number;
+  max_backoff_seconds?: number;
+  timeout_seconds?: number | null;
 }
 export interface State {
-  name: string;
+  /**
+   * ai_call state configuration; validated by AiCallSpec at load time
+   */
+  ai?: {} | null;
+  documents?: {}[];
+  fork_items_expr?: string;
+  form_spec_id?: string;
+  hibernate_seconds?: number;
   kind:
     | "manual_review"
     | "automatic"
     | "parallel_fork"
     | "parallel_join"
     | "parallel_map"
+    | "ai_call"
     | "hibernate"
     | "timer"
     | "signal_wait"
     | "subworkflow"
     | "terminal_success"
     | "terminal_fail";
-  swimlane?: string;
-  form_spec_id?: string;
-  documents?: {}[];
-  sla?: Sla;
-  subworkflow_key?: string;
-  fork_items_expr?: string;
-  hibernate_seconds?: number;
-  timer_seconds?: number;
+  name: string;
   signal_name?: string;
-  subworkflow_input?: {};
-  subworkflow_output?: {};
+  sla?: Sla;
   subworkflow_close?: "terminate" | "abandon" | "request_cancel";
+  subworkflow_input?: {};
+  subworkflow_key?: string;
+  subworkflow_output?: {};
   subworkflow_timeout_seconds?: number | null;
+  swimlane?: string;
+  timer_seconds?: number;
 }
 export interface Sla {
-  warn_pct?: number;
   breach_seconds?: number;
-  pause_aware?: boolean;
-  clock?: "calendar" | "business";
   calendar_key?: string | null;
+  clock?: "calendar" | "business";
+  pause_aware?: boolean;
+  warn_pct?: number;
 }
 export interface Transition {
-  id: string;
+  effects?: Effect[];
   event: string;
   from_state: string;
-  to_state: string;
-  priority?: number;
-  guards?: Guard[];
   gates?: Gate[];
-  effects?: Effect[];
-}
-export interface Guard {
-  kind: "expr";
-  expr?: unknown;
-}
-export interface Gate {
-  kind:
-    | "permission"
-    | "documents_complete"
-    | "checklist_complete"
-    | "approval"
-    | "co_signature"
-    | "compliance"
-    | "custom_webhook"
-    | "expr";
-  permission?: string;
-  policy?: string;
-  tier?: number;
-  expr?: unknown;
-  subject_kind?: string;
-  subject_id?: string;
-  task_kind?: string;
-  ref?: string;
+  guards?: Guard[];
+  id: string;
+  priority?: number;
+  to_state: string;
 }
 export interface Effect {
+  ai?: unknown;
+  compensation_kind?: string;
+  entity?: string;
+  expr?: unknown;
   kind:
     | "create_entity"
     | "update_entity"
@@ -109,55 +114,55 @@ export interface Effect {
     | "fork_items"
     | "hibernate"
     | "ai_call";
-  entity?: string;
+  retry?: RetryPolicy;
+  signal?: string;
+  subworkflow_key?: string;
   target?: string;
-  expr?: unknown;
+  template?: string;
+  url?: string;
   values?: {
     [k: string]: unknown;
   };
-  template?: string;
-  signal?: string;
-  subworkflow_key?: string;
-  compensation_kind?: string;
-  url?: string;
-  retry?: RetryPolicy;
-  ai?: unknown;
 }
 export interface RetryPolicy {
-  max_attempts?: number;
-  backoff_seconds?: number;
   backoff_multiplier?: number;
+  backoff_seconds?: number;
+  max_attempts?: number;
   max_backoff_seconds?: number;
 }
-export interface Escalation {
-  trigger: {
-    kind: "sla_warn" | "sla_breach" | "manual";
-    state?: string;
-  };
-  actions?: {
-    kind: "notify" | "reassign" | "fire_event" | "create_ops_task";
-    role?: string;
-    template?: string;
-    level?: number;
-    after_seconds?: number;
-    repeat?: boolean;
-    [k: string]: unknown;
-  }[];
-  cooldown_seconds?: number;
-  level?: number;
-  after_seconds?: number;
-  repeat?: boolean;
+export interface Gate {
+  expr?: unknown;
+  kind:
+    | "permission"
+    | "documents_complete"
+    | "checklist_complete"
+    | "approval"
+    | "co_signature"
+    | "compliance"
+    | "custom_webhook"
+    | "expr";
+  permission?: string;
+  policy?: string;
+  ref?: string;
+  subject_id?: string;
+  subject_kind?: string;
+  task_kind?: string;
+  tier?: number;
+}
+export interface Guard {
+  expr?: unknown;
+  kind: "expr";
 }
 export interface Trigger {
-  id: string;
-  kind: "cron" | "interval" | "once";
-  expr?: string | null;
-  every_seconds?: number | null;
   at?: string | null;
-  timezone?: string;
-  misfire?: "fire_once" | "skip";
-  misfire_grace_seconds?: number;
   enabled?: boolean;
   event?: string;
+  every_seconds?: number | null;
+  expr?: string | null;
+  id: string;
+  kind: "cron" | "interval" | "once";
+  misfire?: "fire_once" | "skip";
+  misfire_grace_seconds?: number;
   payload?: {};
+  timezone?: string;
 }
