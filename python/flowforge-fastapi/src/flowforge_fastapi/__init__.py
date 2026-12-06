@@ -246,6 +246,13 @@ def mount_routers(
 			"provide a shared durable store or set allow_inmemory_idempotency=True "
 			"only for single-process dev/test use"
 		)
+	if rbac_resolver is not None and hasattr(rbac_resolver, "register_permission"):
+		from .roles import register_roles
+
+		async def _register_roles() -> None:
+			await register_roles(rbac_resolver)
+
+		app.router.on_startup.append(_register_roles)
 	app.state.flowforge_idempotency_store = app_idempotency
 	app.dependency_overrides[get_idempotency_store] = lambda: app_idempotency
 

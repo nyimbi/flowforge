@@ -38,6 +38,15 @@ def _aware(value: Any) -> datetime:
     return value
 
 
+def _as_dict(value: Any) -> dict[str, Any]:
+    """JsonB is a dict on Postgres and a JSON string on SQLite fixtures."""
+    if isinstance(value, dict):
+        return dict(value)
+    if isinstance(value, str):
+        return dict(json.loads(value))
+    return {}
+
+
 def _digest(value: Any) -> str:
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, default=str).encode("utf-8")
@@ -169,7 +178,7 @@ class OpsActions:
                 wd = self.ctx.definitions.get(row["def_key"], row["def_version"])
                 if wd is not None and to_state not in {s.name for s in wd.states}:
                     raise OpsValidation("unknown to_state")
-            context = dict(row["context"] or {})
+            context = _as_dict(row["context"])
             history = list(context.get("ops_history") or [])
             history.append(f"ops:force:{row['state']}->{to_state}")
             context["ops_history"] = history
@@ -206,7 +215,7 @@ class OpsActions:
             ), {"id": instance_id})).mappings().first()
             if row is None:
                 raise OpsConflict("unknown instance")
-            before = dict(row["context"] or {})
+            before = _as_dict(row["context"])
             try:
                 after = jsonpatch.apply_patch(before, patch, in_place=False)
             except Exception as exc:
@@ -255,3 +264,10 @@ class OpsActions:
             await session.commit()
         await self._audit("resume", instance_id, {})
         return {"instance_id": instance_id, "action": "resume", "status": "ok"}
+
+
+def plan_token(instance_ids: list[str], action: str) -> str:
+    """Stable token binding a dry-run plan to its apply request (O-08)."""
+    return hashlib.sha256(
+        (json.dumps(sorted(instance_ids)) + action).encode("utf-8")
+    ).hexdigest()

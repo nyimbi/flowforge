@@ -278,6 +278,44 @@ def build_ops_router(
     ):
         return await _instance_action(instance_id, action, body, key)
 
+    @router.post("/ops/bulk/{action}")
+    async def bulk_action(
+        action: str, body: dict, key: str | None = _IDEMPOTENCY,
+    ):
+        """Dry-run plan then token-bound apply for up to 500 instances."""
+        ids = list(body.get("instance_ids") or [])
+        if not ids or len(ids) > 500:
+            raise HTTPException(status_code=422, detail="instance_ids must have 1 to 500 entries")
+        token = __import__(
+            "flowforge_fastapi.ops_actions", fromlist=["plan_token"]
+        ).plan_token(ids, action)
+        dispatch_action = action.replace("-", "_")
+        if body.get("dry_run"):
+            return {
+                "plan": [{"instance_id": iid, "would": action} for iid in ids],
+                "plan_token": token,
+            }
+        if body.get("plan_token") != token:
+            raise HTTPException(status_code=409, detail="plan_token mismatch")
+        results = []
+        per_instance = {
+            k: v for k, v in body.items()
+            if k not in ("instance_ids", "dry_run", "plan_token")
+        }
+        for iid in ids:
+            try:
+                await _run(
+                    action=dispatch_action, instance_id=iid, body=per_instance,
+                    key=f"{key}:{iid}" if key else None,
+                )
+            except HTTPException as exc:
+                results.append({
+                    "instance_id": iid, "status": "error", "detail": str(exc.detail),
+                })
+            else:
+                results.append({"instance_id": iid, "status": "ok", "detail": ""})
+        return {"results": results}
+
     @router.post("/ops/actions/bulk")
     async def bulk_actions(body: dict):
         ids = body.get("instance_ids") or []
@@ -342,7 +380,14 @@ def build_ops_router(
 
     @router.get("/ops/roles")
     async def roles():
-        return {"permissions": ["workflow.ops.act", "workflow.overview.read"]}
+        from .roles import ROLE_PERMISSIONS
+        return {
+            "roles": ROLE_PERMISSIONS,
+            "permissions": sorted({
+                permission for permissions in ROLE_PERMISSIONS.values()
+                for permission in permissions
+            }),
+        }
 
     return router
 
