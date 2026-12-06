@@ -31,3 +31,28 @@ describe("dslAdapter", () => {
     expect(d.transitions[0].to).toBe("a");
   });
 });
+
+it("dsl_adapter_idempotent", () => {
+  const canonical = (value: unknown): string => JSON.stringify(value, Object.keys(value as object).sort());
+  const eng: any = {
+    key: "k", version: "1", subject_kind: "s", initial_state: "a",
+    states: [{ name: "a", kind: "manual_review" }, { name: "b", kind: "terminal_success" }],
+    transitions: [{ id: "t1", event: "go", from_state: "a", to_state: "b" }],
+  };
+  const once = toEngine(fromEngine(eng));
+  const twice = toEngine(fromEngine(once));
+  expect(canonical(twice)).toBe(canonical(once));
+});
+
+it("escalation_round_trip", () => {
+  const designer: any = {
+    id: "k", name: "s", version: "1", initial_state: "a", terminal_states: ["b"],
+    states: [{ id: "a", name: "a", kind: "manual_review", escalation: { after: "PT60S", to: "reviewer", notify: ["x"] } }],
+    transitions: [],
+  };
+  const engine = toEngine(designer);
+  expect((engine as any).escalations?.[0]?.trigger?.state).toBe("a");
+  expect((engine as any).escalations?.[0]?.trigger?.kind).toBe("sla_breach");
+  const back: any = fromEngine(engine);
+  expect(back.states[0].escalation).toBeDefined();
+});

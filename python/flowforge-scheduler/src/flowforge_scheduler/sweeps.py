@@ -45,7 +45,7 @@ async def sweep_schedules_once(session, *, now, batch=100):
     """Claim due schedules, emit outbox envelopes, advance next_fire_at in one transaction."""
     from datetime import timezone
     from flowforge.dsl.workflow_def import Trigger
-    from flowforge.engine.schedule import next_fire_after
+    from flowforge.engine.schedule import classify_misfire, next_fire_after
     from flowforge.ids import new_id
     from flowforge_sqlalchemy.models import OutboxMessage
 
@@ -68,6 +68,17 @@ async def sweep_schedules_once(session, *, now, batch=100):
             nxt = next_fire_after(trigger, after=now)
         except Exception:
             nxt = None
+        compare_now = (
+            now.replace(tzinfo=None) if fire_at.tzinfo is None and now.tzinfo else now
+        )
+        if trigger is not None and classify_misfire(
+            trigger, fire_at=fire_at, now=compare_now,
+        ) == "skip":
+            # A missed window with misfire=skip advances without emitting.
+            r.next_fire_at = nxt or fire_at
+            r.last_fired_at = now
+            await session.commit()
+            continue
         # dedupe key
         dedupe = f"sched:{r.id}:{fire_at.isoformat()}"
         from sqlalchemy import text as _text

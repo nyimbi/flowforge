@@ -11,14 +11,14 @@ from flowforge_sqlalchemy.schedule_models import WorkflowTimer
 logger = logging.getLogger(__name__)
 
 
-async def _mark_timer_fired(session_factory, timer_id):
+async def _mark_timer_status(session_factory, timer_id, status="fired"):
     if session_factory is None or not timer_id:
         return
     try:
         from sqlalchemy import update
         async with session_factory() as s:
             await s.execute(
-                update(WorkflowTimer).where(WorkflowTimer.id == timer_id).values(status="fired")
+                update(WorkflowTimer).where(WorkflowTimer.id == timer_id).values(status=status)
             )
             await s.commit()
     except Exception as exc:  # pragma: no cover
@@ -38,7 +38,6 @@ def make_timer_fire_handler(*, session_factory=None, instance_store=None, regist
         event = body.get("event", "timer_elapsed")
         tenant_id = body.get("tenant_id", "default")
 
-        await _mark_timer_fired(session_factory, timer_id)
 
         if instance_store is None or instance_id is None:
             logger.debug("timer.fire (no instance store): %s", body)
@@ -52,13 +51,16 @@ def make_timer_fire_handler(*, session_factory=None, instance_store=None, regist
         if inst is None:
             logger.info("timer.fire: instance gone (stale)")
             return None
+        await _mark_timer_status(session_factory, timer_id, "cancelled")
         if expected_state is not None and getattr(inst, "state", None) != expected_state:
             logger.info("timer.fire: state mismatch (stale)")
             return None
+        await _mark_timer_status(session_factory, timer_id, "cancelled")
         if expected_seq is not None and getattr(inst, "seq", None) != expected_seq:
             logger.info("timer.fire: seq mismatch (stale)")
             return None
 
+        await _mark_timer_status(session_factory, timer_id, "fired")
         # Resolve workflow def for firing
         wd = None
         if registry is not None:

@@ -43,3 +43,50 @@ async def test_sla_warn_and_breach_armed():
     envs = [e for e in res.outbox_envelopes if e.kind == "wf.timer.armed"]
     kinds = sorted(e.body["kind"] for e in envs)
     assert kinds == ["sla_breach", "sla_warn"]
+
+
+@pytest.mark.asyncio
+async def test_leaving_timer_cancels():
+    ff.reset_to_fakes()
+    wd = WorkflowDef.model_validate({
+        "key": "t", "version": "1", "subject_kind": "s", "initial_state": "a",
+        "states": [
+            {"name": "a", "kind": "manual_review"},
+            {"name": "b", "kind": "timer", "timer_seconds": 3600},
+            {"name": "c", "kind": "terminal_success"},
+        ],
+        "transitions": [
+            {"id": "t1", "from_state": "a", "to_state": "b", "event": "go"},
+            {"id": "t2", "from_state": "b", "to_state": "c", "event": "timer_elapsed"},
+        ],
+    })
+    from datetime import datetime, timedelta, timezone
+    from flowforge.engine.timers import TIMER_KEY
+
+    inst = new_instance(wd)
+    await fire(wd, inst, "go", tenant_id="t1")
+    inst.context[TIMER_KEY]["fire_at"] = (
+        datetime.now(timezone.utc) - timedelta(seconds=1)
+    ).isoformat()
+    leaving = await fire(wd, inst, "timer_elapsed", tenant_id="t1")
+    cancels = [e for e in leaving.outbox_envelopes if e.kind == "wf.timer.cancelled"]
+    assert len(cancels) == 1
+    assert cancels[0].body["state"] == "b"
+
+
+@pytest.mark.asyncio
+async def test_failed_fire_emits_nothing():
+    ff.reset_to_fakes()
+    wd = WorkflowDef.model_validate({
+        "key": "t", "version": "1", "subject_kind": "s", "initial_state": "a",
+        "states": [{"name": "a", "kind": "automatic"}, {"name": "b", "kind": "terminal_success"}],
+        "transitions": [{
+            "id": "t1", "from_state": "a", "to_state": "b", "event": "go",
+            "effects": [{"kind": "hibernate"}],
+        }],
+    })
+    inst = new_instance(wd)
+    before = (inst.state, dict(inst.context), list(inst.history))
+    with pytest.raises(ValueError):
+        await fire(wd, inst, "go", tenant_id="t1")
+    assert (inst.state, inst.context, inst.history) == before

@@ -1066,6 +1066,16 @@ async def _fire_locked(
 		))
 	if event in ("ai_result", "ai_failed"):
 		instance.context.pop("__ai_call_id__", None)
+	if _cur_def is not None and _cur_def.kind == "timer":
+		outboxes.append(_timer_envelope(
+			"wf.timer.cancelled",
+			instance=instance,
+			tenant_id=tenant_id,
+			state=prev_state,
+			timer_kind="timer",
+			event="timer_elapsed",
+			due_at=_now,
+		))
 	if _cur_def is not None and _cur_def.kind == "subworkflow" and SUBWORKFLOW_KEY in instance.context:
 		instance.context[SUBWORKFLOW_KEY]["status"] = "complete"
 		_close_policy = getattr(_cur_def, "subworkflow_close", "request_cancel")
