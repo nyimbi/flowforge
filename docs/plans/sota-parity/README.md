@@ -20,7 +20,7 @@ If a spec and the summary plan disagree, the spec wins. If a spec and `decisions
 | Milestone | Depends on | Blocks | Status |
 |---|---|---|---|
 | M0 Foundations | none | all | done |
-| M1 Scheduling, SLA, escalation | M0 | M2, M3, M5 | in progress |
+| M1 Scheduling, SLA, escalation | M0 | M2, M3, M5 | done |
 | M2 Human task inbox | M0 (M1 for due times) | M5, M7 | not started |
 | M3 Sub-workflows | M0, M1 | M4 | not started |
 | M4 Modeller | M0, M1, M3 | none | not started |
