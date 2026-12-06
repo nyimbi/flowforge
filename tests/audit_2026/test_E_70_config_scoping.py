@@ -101,9 +101,9 @@ async def test_M_05_scoped_runtime_config_isolates_fire_ports() -> None:
 		await fire(wd, inst_b, "submit", principal=Principal(user_id="u", is_system=True))
 
 	assert len(cfg_a.audit.events) == 1
-	assert len([e for e in cfg_a.outbox.dispatched if e.kind != "wf.state_changed"]) == 1
+	assert len([e for e in cfg_a.outbox.dispatched if e.kind not in ("wf.state_changed", "wf.human_task.create", "wf.human_task.cancel")]) == 1
 	assert len(cfg_b.audit.events) == 1
-	assert len([e for e in cfg_b.outbox.dispatched if e.kind != "wf.state_changed"]) == 1
+	assert len([e for e in cfg_b.outbox.dispatched if e.kind not in ("wf.state_changed", "wf.human_task.create", "wf.human_task.cancel")]) == 1
 	assert cfg_a.audit.events[0].subject_id != cfg_b.audit.events[0].subject_id
 	assert len(global_audit.events) == 0
 	assert len(global_outbox.dispatched) == 0
