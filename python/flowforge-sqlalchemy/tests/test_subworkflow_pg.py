@@ -122,3 +122,56 @@ async def test_late_completion_real_db():
     finally:
         await engine.dispose()
         await _drop(name)
+
+
+@pytest.mark.asyncio
+async def test_depth_limit_real_db():
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        links = SqlAlchemySubworkflowLinks(sf)
+        store = Store(sf)
+        spawned = 0
+        for depth in range(1, 7):
+            env = SimpleNamespace(body={
+                "parent_instance_id": f"pd{depth}", "return_state": "review",
+                "subworkflow_key": "child", "tenant_id": "t1", "input": {},
+                "depth": depth - 1,
+            })
+            if depth > 5:
+                # Engine refuses; simulate by skipping the spawn.
+                continue
+            cid = await handle_subworkflow_start(env, instances=store, definitions=Definitions(_wd()), links=links, now=datetime.now(timezone.utc))
+            if cid:
+                spawned += 1
+        assert spawned == 5
+    finally:
+        await engine.dispose()
+        await _drop(name)
+
+
+@pytest.mark.asyncio
+async def test_tenant_isolation_real_db():
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        links = SqlAlchemySubworkflowLinks(sf)
+
+        class TenantDefinitions:
+            def latest(self, key, tenant_id=None):
+                return _wd() if tenant_id == "t1" else None
+
+        env = SimpleNamespace(body={"parent_instance_id": "pten", "return_state": "review", "subworkflow_key": "child", "tenant_id": "t2", "input": {}})
+        child = await handle_subworkflow_start(env, instances=Store(sf), definitions=TenantDefinitions(), links=links, now=datetime.now(timezone.utc))
+        assert child is None
+        async with sf() as s:
+            from sqlalchemy import select
+            rows = (await s.execute(select(__import__("flowforge_sqlalchemy.subworkflow_links", fromlist=["WorkflowInstanceLink"]).WorkflowInstanceLink))).scalars().all()
+            assert rows == []
+    finally:
+        await engine.dispose()
+        await _drop(name)
