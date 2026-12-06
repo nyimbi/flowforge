@@ -60,11 +60,20 @@ class ListDefsResponse(BaseModel):
 	defs: list[DefSummary]
 
 
+class AiDraftRequest(BaseModel):
+	model_config = ConfigDict(extra="forbid")
+	description: str
+	def_key: str | None = None
+
+
 def build_designer_router(
 	*,
 	principal_extractor: PrincipalExtractor | None = None,
 	tags: Sequence[str] | None = None,
 	allow_test_defaults: bool = False,
+	ai_port=None,
+	ai_enabled: bool = False,
+	rbac=None,
 ) -> APIRouter:
 	"""Construct the designer router.
 
@@ -137,6 +146,26 @@ def build_designer_router(
 			if key not in seen:
 				seen[key] = registry.get(key)
 		return build_catalog(list(seen.values()))
+
+	@router.post("/designer/ai/draft")
+	async def ai_draft(body: AiDraftRequest, principal: Principal = Depends(_principal)):
+		if not ai_enabled or ai_port is None:
+			raise HTTPException(status_code=403, detail="AI is not enabled for this tenant")
+		if rbac is not None:
+			from flowforge.ports.types import Scope
+			allowed = await rbac.has_permission(principal, "workflow.ai.use", Scope(tenant_id="default", resource_kind="designer"))
+			if not allowed:
+				raise HTTPException(status_code=403, detail="AI is not enabled for this tenant")
+		if len(body.description) < 10 or len(body.description) > 4000:
+			raise HTTPException(status_code=422, detail="description must be 10 to 4000 characters")
+		from flowforge_ai.draft import draft_workflow
+		outcome = await draft_workflow(body.description, ai=ai_port, model="claude-sonnet-5-5")
+		return {
+			"proposal": outcome.proposal,
+			"model": outcome.model,
+			"prompt_sha256": outcome.prompt_sha256,
+			"validation": {"errors": outcome.errors, "warnings": outcome.warnings},
+		}
 
 	return router
 

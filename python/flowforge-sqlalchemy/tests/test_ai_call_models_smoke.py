@@ -25,3 +25,14 @@ async def test_ai_call_insert(sf):
         s.add(c)
         await s.commit()
         assert c.status == "ok"
+
+
+def test_r7_migration_module():
+    import importlib.util
+    from pathlib import Path
+    p = Path(__file__).resolve().parents[1] / "src" / "flowforge_sqlalchemy" / "alembic_bundle" / "versions" / "r7_ai_calls.py"
+    spec = importlib.util.spec_from_file_location("r7", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.revision == "r7_ai_calls"
+    assert mod.down_revision == "r6_metrics_rollup"
