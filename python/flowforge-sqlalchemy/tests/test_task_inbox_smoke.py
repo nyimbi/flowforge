@@ -170,3 +170,91 @@ async def test_claim_rbac_allowed(session_factory):
     tid = await inbox.create(spec, now=datetime.now(timezone.utc))
     v = await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
     assert v.status == "claimed"
+
+
+@pytest.mark.asyncio
+async def test_list_pages_without_duplicates(session_factory):
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    for i in range(120):
+        spec = HumanTaskSpec(instance_id=f"i{i}", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=[], form_values={}, due_at=None, candidate_ids=["u1"])
+        await inbox.create(spec, now=datetime.now(timezone.utc))
+    seen = set()
+    cursor = None
+    pages = 0
+    while True:
+        views, cursor = await inbox.list(tenant_id="t1", principal_id="u1", scope="group", limit=50, cursor=cursor)
+        pages += 1
+        for v in views:
+            assert v.id not in seen
+            seen.add(v.id)
+        if cursor is None:
+            break
+    assert len(seen) == 120
+    assert pages == 3
+
+
+@pytest.mark.asyncio
+async def test_list_bad_cursor(session_factory):
+    from flowforge.ports.task_inbox import TaskInvalid
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    with pytest.raises(TaskInvalid):
+        await inbox.list(tenant_id="t1", principal_id="u1", cursor="@@@")
+
+
+@pytest.mark.asyncio
+async def test_list_limit_invalid(session_factory):
+    from flowforge.ports.task_inbox import TaskInvalid
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    with pytest.raises(TaskInvalid):
+        await inbox.list(tenant_id="t1", principal_id="u1", limit=101)
+
+
+@pytest.mark.asyncio
+async def test_list_scope_mine(session_factory):
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    spec = HumanTaskSpec(instance_id="i-m", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=[], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    views, _ = await inbox.list(tenant_id="t1", principal_id="u1", scope="mine", status="claimed")
+    assert any(v.id == tid for v in views)
+
+
+@pytest.mark.asyncio
+async def test_list_scope_all_denied(session_factory):
+    from flowforge.ports.task_inbox import TaskNotAllowed
+    inbox = SqlAlchemyTaskInbox(session_factory, rbac=_FakeRbac(False))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.list(tenant_id="t1", principal_id="u1", scope="all")
+
+
+@pytest.mark.asyncio
+async def test_list_cursor_with_due_at(session_factory):
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    for i in range(3):
+        spec = HumanTaskSpec(instance_id=f"i-d{i}", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=[], form_values={}, due_at=datetime(2026, 1, i + 1, tzinfo=timezone.utc), candidate_ids=["u1"])
+        await inbox.create(spec, now=datetime.now(timezone.utc))
+    views, cur = await inbox.list(tenant_id="t1", principal_id="u1", limit=2)
+    assert len(views) == 2 and cur
+    more, _ = await inbox.list(tenant_id="t1", principal_id="u1", limit=2, cursor=cur)
+    assert len(more) == 1
+
+
+@pytest.mark.asyncio
+async def test_list_scope_all_allowed(session_factory):
+    inbox = SqlAlchemyTaskInbox(session_factory, rbac=_FakeRbac(True))
+    views, _ = await inbox.list(tenant_id="t1", principal_id="u1", scope="all")
+    assert isinstance(views, list)
+
+
+@pytest.mark.asyncio
+async def test_list_scope_all_no_rbac(session_factory):
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    views, _ = await inbox.list(tenant_id="t1", principal_id="u1", scope="all")
+    assert isinstance(views, list)
+
+
+@pytest.mark.asyncio
+async def test_list_unknown_scope(session_factory):
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    views, _ = await inbox.list(tenant_id="t1", principal_id="u1", scope="bogus")
+    assert isinstance(views, list)

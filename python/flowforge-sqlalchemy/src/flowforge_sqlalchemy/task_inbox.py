@@ -81,13 +81,74 @@ class SqlAlchemyTaskInbox:
                 logging.getLogger(__name__).debug("task.created audit failed: %s", exc)
         return tid
 
-    async def list(self, *, tenant_id: str, principal_id: str, scope: str, status: TaskStatus, limit: int, cursor: str | None):
+    async def list(self, *, tenant_id: str, principal_id: str, scope: str = "group", status: TaskStatus = "open", limit: int = 50, cursor: str | None = None):
+        import base64
+        import json
+        if not (1 <= limit <= 100):
+            raise TaskInvalid(errors=[FieldError("limit", "max", "limit must be between 1 and 100")])
+        key = None
+        if cursor:
+            try:
+                raw = base64.urlsafe_b64decode(cursor.encode() + b"=" * (-len(cursor) % 4))
+                key = json.loads(raw)
+            except Exception as exc:
+                raise TaskInvalid(errors=[FieldError("cursor", "format", str(exc))])
         async with self._sf() as s:
-            stmt = select(HumanTask).where(HumanTask.tenant_id == tenant_id, HumanTask.status == status).limit(limit)
+            stmt = select(HumanTask).where(HumanTask.tenant_id == tenant_id, HumanTask.status == status)
+            if scope == "group":
+                stmt = stmt.where(HumanTask.id.in_(
+                    select(HumanTaskCandidate.task_id).where(HumanTaskCandidate.principal_id == principal_id)
+                ))
+            elif scope == "mine":
+                stmt = stmt.where(
+                    (HumanTask.assignee_id == principal_id)
+                    | HumanTask.id.in_(
+                        select(HumanTaskDelegation.task_id).where(
+                            HumanTaskDelegation.to_principal_id == principal_id
+                        )
+                    )
+                )
+            elif scope == "all":
+                if self._rbac is not None:
+                    from flowforge.ports.types import Scope, Principal
+                    allowed = await self._rbac.has_permission(
+                        Principal(user_id=principal_id), "workflow.task.reassign",
+                        Scope(tenant_id=tenant_id, resource_kind="task"),
+                    )
+                    if not allowed:
+                        raise TaskNotAllowed("no reassign permission")
+            if key is not None:
+                due_at_iso, priority, tid = key
+                # Keyset: NULLS LAST ordering. Rows after cursor are those with
+                # a due_at strictly greater, or same due_at with lower priority,
+                # or same both with greater id. NULL due_at sorts last.
+                from sqlalchemy import or_, cast, String
+                if due_at_iso is None:
+                    stmt = stmt.where(HumanTask.due_at.is_(None), HumanTask.priority <= priority, HumanTask.id > tid)
+                else:
+                    from datetime import datetime
+                    d = datetime.fromisoformat(due_at_iso)
+                    stmt = stmt.where(
+                        or_(
+                            HumanTask.due_at > d,
+                            (HumanTask.due_at == d) & (HumanTask.priority < priority),
+                            (HumanTask.due_at == d) & (HumanTask.priority == priority) & (HumanTask.id > tid),
+                            HumanTask.due_at.is_(None),
+                        )
+                    )
+            stmt = stmt.order_by(HumanTask.due_at.asc().nullslast(), HumanTask.priority.desc(), HumanTask.id).limit(limit + 1)
             res = await s.execute(stmt)
             rows = list(res.scalars().all())
-            views = [self._to_view(r) for r in rows]
-            return views, None
+        has_more = len(rows) > limit
+        rows = rows[:limit]
+        views = [self._to_view(r) for r in rows]
+        next_cursor = None
+        if has_more and rows:
+            last = rows[-1]
+            next_cursor = base64.urlsafe_b64encode(json.dumps([
+                last.due_at.isoformat() if last.due_at else None, last.priority, last.id,
+            ]).encode()).decode().rstrip("=")
+        return views, next_cursor
 
     def _to_view(self, r: HumanTask) -> HumanTaskView:
         return HumanTaskView(
