@@ -37,6 +37,7 @@ dependencies = [
 	"fastapi>=0.115",
 	"starlette>=0.40",
 	"pydantic>=2.5",
+	"jsonpatch>=1.33",
 ]
 
 [project.optional-dependencies]

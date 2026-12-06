@@ -718,6 +718,30 @@
   release_manager_signoff:
     signer: Nyimbi Odero
     date: 2026-06-03
+- ticket: M5-OPS
+  title: "Sota-parity M5 operator actions audit kinds (ops.*, task.*, subworkflow.*)"
+  findings: [O-07, O-04]
+  phase: M5
+  worker: worker-eng-1
+  status: implementation_landed_pending_signoff
+  evidence:
+    files_changed:
+      - "python/flowforge-fastapi/src/flowforge_fastapi/ops_actions.py (one audit event per action)"
+      - "python/flowforge-fastapi/tests/test_ops_actions.py (7 named tests + branch coverage)"
+      - "python/flowforge-sqlalchemy/tests/test_subworkflow_links.py (subworkflow.* audit tests)"
+    acceptance_tests:
+      - "test_force_transition_writes_audit_and_envelope — green"
+      - "test_action_idempotent — green"
+      - "test_depth_five_chain — green (subworkflow.failed depth_exceeded)"
+    conformance:
+      - "audit-2026 conformance suite green"
+  security_lead_signoff:
+    signer: Nyimbi Odero
+    date: 2026-12-06
+    commit_sha: 32804f4
+  release_manager_signoff:
+    signer: Nyimbi Odero
+    date: 2026-12-06
 ```
 
 (Architecture lead + QA lead signatures; checklist rows added per ticket as they enter exec.)

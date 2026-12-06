@@ -415,6 +415,9 @@ class OutboxMessage(Base):
 	created_at: Mapped[datetime] = mapped_column(
 		DateTime(timezone=True), nullable=False, default=_utcnow, index=True
 	)
+	updated_at: Mapped[datetime] = mapped_column(
+		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+	)
 	locked_until: Mapped[datetime | None] = mapped_column(
 		DateTime(timezone=True), nullable=True
 	)

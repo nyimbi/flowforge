@@ -133,9 +133,9 @@ def test_ops_operator_actions_and_bulk():
     app = FastAPI()
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, ops_actions=actions)
     c = TestClient(app)
-    r = c.post("/ops/actions/i1/retry", json={})
+    r = c.post("/ops/actions/i1/retry", json={}, headers={"Idempotency-Key": "legacy-retry"})
     assert r.status_code == 200 and r.json()["status"] == "applied"
-    assert c.post("/ops/actions/i1/denied", json={}).status_code == 403
+    assert c.post("/ops/actions/i1/denied", json={}, headers={"Idempotency-Key": "legacy-denied"}).status_code == 403
     r = c.post("/ops/actions/bulk", json={"instance_ids": ["a", "b"], "action": "inspect"})
     assert r.json()["count"] == 2
     assert c.get("/ops/roles").json()["permissions"]
@@ -155,7 +155,7 @@ def test_ops_action_rbac_denied():
     app = FastAPI()
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, rbac_resolver=Rbac())
     c = TestClient(app)
-    assert c.post("/ops/actions/i1/retry", json={}).status_code == 403
+    assert c.post("/ops/actions/i1/retry", json={}, headers={"Idempotency-Key": "legacy-retry"}).status_code == 403
 
 
 def test_ops_actions_no_adapters():
@@ -168,7 +168,7 @@ def test_ops_actions_no_adapters():
     app = FastAPI()
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True)
     c = TestClient(app)
-    assert c.post("/ops/actions/i1/retry", json={}).json()["status"] == "noop"
+    assert c.post("/ops/actions/i1/retry", json={}, headers={"Idempotency-Key": "legacy-retry"}).json()["status"] == "noop"
     assert c.post("/ops/actions/bulk", json={"instance_ids": ["a"], "action": "retry"}).json()["count"] == 0
 
 
@@ -193,4 +193,4 @@ def test_ops_action_rbac_allowed():
     app = FastAPI()
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, rbac_resolver=Rbac(), ops_actions=Actions())
     c = TestClient(app)
-    assert c.post("/ops/actions/i1/retry", json={}).status_code == 200
+    assert c.post("/ops/actions/i1/retry", json={}, headers={"Idempotency-Key": "legacy-retry"}).status_code == 200

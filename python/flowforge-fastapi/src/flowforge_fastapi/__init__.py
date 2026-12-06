@@ -129,6 +129,9 @@ def mount_routers(
 	task_inbox: Any | None = None,
 	ops_actions: Any | None = None,
 	rbac_resolver: Any | None = None,
+	ops_settings: Any | None = None,
+	ops_audit: Any | None = None,
+	ops_definitions: Any | None = None,
 	expected_fingerprints: "Mapping[str, str] | None" = None,
 ) -> None:
 	"""Attach designer + runtime + WS routers to *app*.
@@ -276,6 +279,9 @@ def mount_routers(
 	app.include_router(build_ops_router(
 		instance_store=instance_store, session_factory=session_factory,
 		actions=ops_actions, rbac=rbac_resolver,
+		settings=ops_settings, audit=ops_audit,
+		idempotency=app_idempotency, hub=app_hub,
+		definitions=ops_definitions, tenant_id="default",
 	), prefix=prefix)
 	app.include_router(build_tree_router(
 		session_factory=session_factory,
