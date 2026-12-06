@@ -20,6 +20,27 @@ class DraftOutcome:
     warnings: list[str] = field(default_factory=list)
 
 
+def _parse_json(text: str) -> dict | None:
+    text = text.strip()
+    try:
+        parsed = json.loads(text)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        if "```" not in text:
+            return None
+        for part in text.split("```"):
+            part = part.strip()
+            if part.startswith("json"):
+                part = part[4:].strip()
+            try:
+                parsed = json.loads(part)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError:
+                continue
+        return None
+
+
 async def draft_workflow(description: str, *, ai: AiPort, model: str, max_tokens: int = 4096, timeout_seconds: int = 60) -> DraftOutcome:
     prompt = render(description)
     system = "Return one JSON object and nothing else."
@@ -36,25 +57,20 @@ async def draft_workflow(description: str, *, ai: AiPort, model: str, max_tokens
             return DraftOutcome(proposal=None, model=model, prompt_sha256=PROMPT_SHA256, errors=[str(e2)])
     except AiPermanentError as e:
         return DraftOutcome(proposal=None, model=model, prompt_sha256=PROMPT_SHA256, errors=[str(e)])
-    # parse JSON
-    text = result.text.strip()
-    try:
-        proposal = json.loads(text)
-    except json.JSONDecodeError:
-        # try to extract fenced block
-        if "```" in text:
-            parts = text.split("```")
-            for part in parts:
-                part = part.strip()
-                if part.startswith("json"):
-                    part = part[4:].strip()
-                try:
-                    proposal = json.loads(part)
-                    break
-                except Exception:
-                    continue
-            else:
-                return DraftOutcome(proposal=None, model=model, prompt_sha256=PROMPT_SHA256, errors=["invalid json"])
-        else:
-            return DraftOutcome(proposal=None, model=model, prompt_sha256=PROMPT_SHA256, errors=["invalid json"])
+    # One validated retry when the model returns unparseable JSON.
+    proposal = _parse_json(result.text)
+    if proposal is None:
+        try:
+            result = await ai.complete(req)
+        except (AiTransientError, AiPermanentError) as exc:
+            return DraftOutcome(
+                proposal=None, model=model, prompt_sha256=PROMPT_SHA256,
+                errors=[f"invalid json: {exc}"],
+            )
+        proposal = _parse_json(result.text)
+    if proposal is None:
+        return DraftOutcome(
+            proposal=None, model=model, prompt_sha256=PROMPT_SHA256,
+            errors=["invalid json"],
+        )
     return DraftOutcome(proposal=proposal, model=result.model, prompt_sha256=PROMPT_SHA256, errors=[])

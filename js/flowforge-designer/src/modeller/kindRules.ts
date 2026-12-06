@@ -7,6 +7,12 @@ export interface KindIssue {
 
 export function checkKind(state: Record<string, unknown>, formIds: Set<string> = new Set()): KindIssue[] {
   const issues: KindIssue[] = [];
+  if (state.kind === "parallel_fork" && Number(state.outgoing_count ?? 0) < 2) {
+    issues.push({ code: "fork_needs_two", message: "parallel_fork needs at least two outgoing branches" });
+  }
+  if (state.kind === "parallel_join" && Number(state.incoming_count ?? 0) < 2) {
+    issues.push({ code: "join_needs_two", message: "parallel_join needs at least two incoming branches" });
+  }
   if (state.kind === "timer") {
     const seconds = Number(state.timer_seconds ?? 0);
     if (!Number.isFinite(seconds) || seconds < 1) {

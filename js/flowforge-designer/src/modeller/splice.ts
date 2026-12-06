@@ -8,7 +8,7 @@ export function spliceEdge(edges: Edge[], edgeId: string, newNodeId: string): Ed
   return edges
     .filter((x) => x.id !== edgeId)
     .concat([
-      { id: `${edgeId}_a`, from: e.from, to: newNodeId },
+      { id: edgeId, from: e.from, to: newNodeId },
       { id: `${edgeId}_b`, from: newNodeId, to: e.to },
     ]);
 }
