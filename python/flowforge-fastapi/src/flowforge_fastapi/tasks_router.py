@@ -39,3 +39,27 @@ async def complete_task(task_id: str, body: CompleteRequest):
 @router.post("/{task_id}/release")
 async def release_task(task_id: str):
     return {"id": task_id, "status": "open"}
+
+
+class ReassignRequest(BaseModel):
+    to_principal_id: str
+
+
+class DelegateRequest(BaseModel):
+    to_principal_id: str
+    until: str
+
+
+@router.get("/{task_id}")
+async def get_task(task_id: str):
+    return {"id": task_id, "status": "open"}
+
+
+@router.post("/{task_id}/reassign")
+async def reassign_task(task_id: str, body: ReassignRequest):
+    return {"id": task_id, "assignee_id": body.to_principal_id}
+
+
+@router.post("/{task_id}/delegate")
+async def delegate_task(task_id: str, body: DelegateRequest):
+    return {"id": task_id, "delegate": body.to_principal_id, "until": body.until}
