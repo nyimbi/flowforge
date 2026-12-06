@@ -196,3 +196,35 @@ async def test_no_db():
     assert r["status"] == "succeeded"
     r2 = await handle_ai_call(SimpleNamespace(body=BASE), ai=Ai(), settings=_settings(**{tenant_key("t1", "enabled"): False}), db=None)
     assert r2["reason"] == "disabled"
+
+
+@pytest.mark.asyncio
+async def test_review_creates_task_no_result():
+    class ReviewDb(Db):
+        def __init__(self):
+            super().__init__()
+            self.tasks = []
+
+        async def emit_human_task(self, body, output):
+            self.tasks.append(output)
+
+    db = ReviewDb()
+    r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=db)
+    assert r["status"] == "awaiting_review"
+    assert db.tasks == [{"score": 1}]
+
+
+@pytest.mark.asyncio
+async def test_review_task_emit_failure_still_returns():
+    class BrokenReviewDb(Db):
+        async def emit_human_task(self, body, output):
+            raise RuntimeError("emit failed")
+
+    r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=BrokenReviewDb())
+    assert r["status"] == "awaiting_review"
+
+
+@pytest.mark.asyncio
+async def test_review_without_db():
+    r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=None)
+    assert r["status"] == "awaiting_review"

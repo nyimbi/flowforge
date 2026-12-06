@@ -106,6 +106,15 @@ async def handle_ai_call(envelope, *, ai, settings, metrics=None, db=None, insta
                 metrics.emit("flowforge_ai_calls_total", 1.0, {"status": "succeeded", "reason": ""})
             except Exception as exc:  # pragma: no cover
                 logger.debug("metric emit failed: %s", exc)
+        sha = hashlib.sha256(prompt.encode()).hexdigest()
+        if body.get("review"):
+            if db is not None:
+                try:
+                    await db.emit_human_task(body, output)
+                except Exception as exc:  # pragma: no cover
+                    logger.debug("review task emit failed: %s", exc)
+            return {"status": "awaiting_review", "output": output, "attempts": attempts,
+                    "prompt_sha256": sha}
         return {"status": "succeeded", "output": output, "attempts": attempts,
-                "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest()}
+                "prompt_sha256": sha}
     return await refuse(f"provider_error:{last_exc}")

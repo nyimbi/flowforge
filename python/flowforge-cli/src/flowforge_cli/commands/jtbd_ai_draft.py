@@ -190,3 +190,20 @@ def _lint_draft(spec_dict: dict[str, Any]) -> int:
 
 
 __all__ = ["jtbd_ai_draft_cmd", "register"]
+
+
+def build_ai_port_from_env():
+    """Build an :class:`AiPort` from ``FLOWFORGE_AI_PROVIDER`` (U6-8)."""
+    import os
+    provider = os.environ.get("FLOWFORGE_AI_PROVIDER", "anthropic")
+    if provider == "openai_compatible":
+        from flowforge_ai.providers import openai_compatible
+        return openai_compatible
+    from flowforge_ai.providers import anthropic
+    return anthropic
+
+
+def write_spec_with_provenance(spec: dict[str, Any], *, model: str, prompt_sha256: str) -> dict[str, Any]:
+    """Attach provenance to the spec file; generated code never carries it."""
+    from flowforge_cli.ai_provenance import build_provenance, with_provenance
+    return with_provenance(spec, build_provenance(model=model, prompt_sha256=prompt_sha256))

@@ -18,3 +18,14 @@ def test_regen_identical_with_provenance():
     a = json.dumps(with_provenance({"key": "x"}, p), sort_keys=True)
     b = json.dumps(with_provenance({"key": "x"}, p), sort_keys=True)
     assert a == b
+
+
+def test_build_ai_port_from_env(monkeypatch):
+    from flowforge_cli.commands.jtbd_ai_draft import build_ai_port_from_env, write_spec_with_provenance
+    monkeypatch.setenv("FLOWFORGE_AI_PROVIDER", "anthropic")
+    port = build_ai_port_from_env()
+    assert hasattr(port, "complete")
+    monkeypatch.setenv("FLOWFORGE_AI_PROVIDER", "openai_compatible")
+    assert hasattr(build_ai_port_from_env(), "complete")
+    spec = write_spec_with_provenance({"key": "x"}, model="m", prompt_sha256="abc")
+    assert spec["provenance"]["model"] == "m"
