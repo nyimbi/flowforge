@@ -204,6 +204,48 @@ def test_sqlite_upgrade_then_downgrade_roundtrip(tmp_path: Path) -> None:
 	engine.dispose()
 
 
+def test_r11_deployments_migration(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""r11 chains from r10 and emits/removes the rollout table (P1)."""
+	import importlib
+
+	migration = importlib.import_module(
+		"flowforge_sqlalchemy.alembic_bundle.versions.r11_deployments"
+	)
+	calls: list[tuple[str, Any]] = []
+
+	class FakeOp:
+		@staticmethod
+		def create_table(name: str, *columns: Any, **kwargs: Any) -> None:
+			calls.append(("create_table", name))
+
+		@staticmethod
+		def create_index(name: str, table: str, columns: list[str]) -> None:
+			calls.append(("create_index", name))
+
+		@staticmethod
+		def drop_index(name: str, *, table_name: str) -> None:
+			calls.append(("drop_index", name))
+
+		@staticmethod
+		def drop_table(name: str) -> None:
+			calls.append(("drop_table", name))
+
+	monkeypatch.setattr(migration, "op", FakeOp)
+	assert migration.revision == "r11_deployments"
+	assert migration.down_revision == "r10_outbox_updated_at"
+	migration.upgrade()
+	assert calls == [
+		("create_table", "workflow_deployments"),
+		("create_index", "ix_workflow_deployments_key"),
+	]
+	calls.clear()
+	migration.downgrade()
+	assert calls == [
+		("drop_index", "ix_workflow_deployments_key"),
+		("drop_table", "workflow_deployments"),
+	]
+
+
 @pytest.mark.skipif(
 	not os.environ.get("FLOWFORGE_TEST_PG_URL"),
 	reason="postgres URL not provided (set FLOWFORGE_TEST_PG_URL to enable)",

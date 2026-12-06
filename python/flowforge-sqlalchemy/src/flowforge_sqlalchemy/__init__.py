@@ -22,6 +22,15 @@ Hosts wire :class:`SqlAlchemySnapshotStore` into the engine via
 
 from __future__ import annotations
 
+from . import deployments  # registers workflow_deployments on Base.metadata
+from .deployments import (
+	DeploymentRequest,
+	PipelineStage,
+	RolloutStatus,
+	RolloutStrategy,
+	SqlAlchemyDeploymentStore,
+	WorkflowDeployment,
+)
 from .base import Base, metadata
 from .entity_adapter import EntityNotFound, SqlAlchemyEntityAdapter
 from .models import (
@@ -48,19 +57,25 @@ from .snapshot_store import (
 __all__ = [
 	"Base",
 	"BusinessCalendar",
+	"DeploymentRequest",
 	"EntityNotFound",
 	"OutboxMessage",
 	"PendingSignal",
 	"PgRlsBinder",
+	"PipelineStage",
+	"RolloutStatus",
+	"RolloutStrategy",
 	"SagaConflict",
 	"SagaQueries",
 	"SagaTenantMismatch",
 	"SnapshotConflict",
 	"SnapshotTenantMismatch",
+	"SqlAlchemyDeploymentStore",
 	"SqlAlchemyEntityAdapter",
 	"SqlAlchemySnapshotStore",
 	"WorkflowDefinition",
 	"WorkflowDefinitionVersion",
+	"WorkflowDeployment",
 	"WorkflowEvent",
 	"WorkflowInstance",
 	"WorkflowInstanceQuarantine",
