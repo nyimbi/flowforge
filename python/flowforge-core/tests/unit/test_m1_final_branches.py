@@ -98,9 +98,7 @@ def test_input_mapping_creates_context():
 def test_trigger_construct_branches():
     from flowforge.dsl.workflow_def import Trigger
     t = Trigger.model_construct(id="x", kind="cron", expr=None, every_seconds=None, at=None, timezone="UTC", misfire="fire_once", misfire_grace_seconds=300, enabled=True, event="scheduled", payload={})
-    try:
+    with pytest.raises(ValueError, match="cron trigger needs expr only"):
         t._check_kind()
-    except Exception:
-        pass
     t2 = Trigger.model_construct(id="y", kind="bogus", expr=None, every_seconds=None, at=None, timezone="UTC", misfire="fire_once", misfire_grace_seconds=300, enabled=True, event="scheduled", payload={})
     t2._check_kind()
