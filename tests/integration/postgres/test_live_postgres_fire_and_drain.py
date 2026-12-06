@@ -284,6 +284,8 @@ async def test_live_postgres_fire_and_commit_rows_drain_with_skip_locked(
 		return None
 
 	registry.register("wf.state_changed", _noop)
+	registry.register("wf.human_task.create", _noop)
+	registry.register("wf.human_task.cancel", _noop)
 	conn = await live_pg.asyncpg.connect(
 		live_pg.asyncpg_url,
 		server_settings={"search_path": live_pg.schema},
