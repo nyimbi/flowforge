@@ -1059,6 +1059,18 @@ async def _fire_locked(
 	from .fork_config import forks_enabled, workflow_declares_fork
 	from ._fork import make_fork_tokens
 	_new_state_def = next((s for s in wd.states if s.name == instance.state), None)
+	if _new_state_def is not None and _new_state_def.kind == "subworkflow":
+		_timeout = getattr(_new_state_def, "subworkflow_timeout_seconds", None)
+		if _timeout:
+			outboxes.append(_timer_envelope(
+				"wf.timer.armed",
+				instance=instance,
+				tenant_id=tenant_id,
+				state=instance.state,
+				timer_kind="subworkflow_timeout",
+				event="subworkflow_timeout",
+				due_at=_now + timedelta(seconds=_timeout),
+			))
 	if _new_state_def is not None and _new_state_def.kind == "manual_review":
 		_allowed = sorted({t.event for t in wd.transitions if t.from_state == instance.state})
 		_due = None
