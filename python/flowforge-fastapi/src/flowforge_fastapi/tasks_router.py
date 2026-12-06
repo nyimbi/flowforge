@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, HTTPException, status
 from pydantic import BaseModel
 
 from flowforge.ports.task_inbox import (
@@ -75,7 +75,13 @@ def build_tasks_router(
         return {"items": [v.__dict__ for v in views], "next_cursor": cursor}
 
     @router.post("/{task_id}/claim")
-    async def claim_task(task_id: str, body: ClaimRequest, principal: Principal = Depends(extractor)):
+    async def claim_task(
+        task_id: str, body: ClaimRequest,
+        idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+        principal: Principal = Depends(extractor),
+    ):
+        if not idempotency_key or not idempotency_key.strip():
+            raise HTTPException(status_code=400, detail="Idempotency-Key header is required")
         if inbox is None:
             return {"id": task_id, "status": "claimed", "version": body.expected_version + 1}
         from datetime import datetime, timezone

@@ -18,6 +18,7 @@ def upgrade() -> None:
         "workflow_instance_links",
         sa.Column("id", UuidStr(), primary_key=True),
         sa.Column("parent_instance_id", UuidStr(), nullable=False),
+        sa.Column("tenant_id", sa.String(64), nullable=False, server_default="default"),
         sa.Column("child_instance_id", UuidStr(), nullable=False),
         sa.Column("state", sa.String(128), nullable=False, server_default=""),
         sa.Column("parent_def_key", sa.String(255), nullable=False),

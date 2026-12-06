@@ -62,13 +62,13 @@ async def test_invalid_decision_422(sf):
 
 
 @pytest.mark.asyncio
-async def test_double_complete_conflict(sf):
+async def test_double_complete_is_idempotent(sf):
     inbox = SqlAlchemyTaskInbox(sf)
     tid = await inbox.create(_spec(), now=datetime.now(timezone.utc))
     await inbox.claim(task_id=tid, tenant_id="t1", principal_id="owner", expected_version=1, now=datetime.now(timezone.utc))
     await inbox.complete(task_id=tid, tenant_id="t1", principal_id="owner", decision="approve", values={}, now=datetime.now(timezone.utc))
-    with pytest.raises(TaskConflict):
-        await inbox.complete(task_id=tid, tenant_id="t1", principal_id="owner", decision="approve", values={}, now=datetime.now(timezone.utc))
+    replay = await inbox.complete(task_id=tid, tenant_id="t1", principal_id="owner", decision="approve", values={}, now=datetime.now(timezone.utc))
+    assert replay.status == "completed" and replay.id == tid
 
 
 @pytest.mark.asyncio

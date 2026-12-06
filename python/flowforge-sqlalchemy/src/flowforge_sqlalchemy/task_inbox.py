@@ -269,6 +269,9 @@ class SqlAlchemyTaskInbox:
             row = await s.get(HumanTask, task_id)
             if row is None or row.tenant_id != tenant_id:
                 raise TaskNotFound(task_id)
+            if row.status == "completed":
+                # Completion is idempotent: replaying it changes nothing.
+                return self._to_view(row)
             caller_ok = row.assignee_id == principal_id
             if not caller_ok:
                 delegate = await s.execute(

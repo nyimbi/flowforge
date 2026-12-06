@@ -32,7 +32,7 @@ def upgrade() -> None:
         sa.Column("attempts", sa.Integer(), nullable=False, server_default="0"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("now()")),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
-        sa.CheckConstraint("status IN ('succeeded','failed','refused')", name="ck_ai_calls_status"),
+        sa.CheckConstraint("status IN ('succeeded','failed','refused','in_progress')", name="ck_ai_calls_status"),
         sa.UniqueConstraint("instance_id", "state", "seq", name="uq_ai_calls_key"),
     )
     op.create_index("ix_ai_calls_budget", "ai_calls", ["tenant_id", "created_at"])

@@ -19,7 +19,7 @@ def test_tasks_claim_release_complete_endpoints():
     app = FastAPI()
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True)
     c = TestClient(app)
-    r = c.post("/tasks/t1/claim", json={"expected_version": 1, "principal_id": "u1"})
+    r = c.post("/tasks/t1/claim", json={"expected_version": 1, "principal_id": "u1"}, headers={"Idempotency-Key": "claim-1"})
     assert r.status_code == 200
     assert r.json()["status"] == "claimed"
     r = c.post("/tasks/t1/complete", json={"principal_id": "u1", "decision": "approve", "values": {}})
@@ -86,7 +86,7 @@ def test_tasks_router_wired_to_inbox():
     c = TestClient(app)
     r = c.get("/tasks")
     assert r.json()["items"][0]["id"] == "t1"
-    assert c.post("/tasks/t1/claim", json={"expected_version": 1}).json()["status"] == "claimed"
+    assert c.post("/tasks/t1/claim", json={"expected_version": 1}, headers={"Idempotency-Key": "claim-2"}).json()["status"] == "claimed"
     assert c.post("/tasks/t1/complete", json={"decision": "approve"}).json()["status"] == "completed"
     assert c.post("/tasks/t1/release").json()["status"] == "open"
     assert c.post("/tasks/t1/reassign", json={"to_principal_id": "u2"}).json()["assignee_id"] == "u2"
@@ -119,7 +119,7 @@ def test_tasks_router_error_mapping():
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, task_inbox=BadInbox())
     c = TestClient(app)
     assert c.get("/tasks").status_code == 422
-    assert c.post("/tasks/t1/claim", json={"expected_version": 1}).status_code == 404
+    assert c.post("/tasks/t1/claim", json={"expected_version": 1}, headers={"Idempotency-Key": "claim-3"}).status_code == 404
     r = c.post("/tasks/t1/complete", json={"decision": "approve"})
     assert r.status_code == 422 and r.json()["detail"][0]["field"] == "amount"
     assert c.post("/tasks/t1/release").status_code == 403
@@ -142,3 +142,16 @@ def test_tasks_router_unexpected_error():
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, task_inbox=BrokenInbox())
     c = TestClient(app, raise_server_exceptions=False)
     assert c.get("/tasks").status_code == 500
+
+
+def test_claim_requires_idempotency_key():
+    reset_state()
+    app = FastAPI()
+    mount_routers(
+        app,
+        principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")),
+        tenant_resolver=StaticTenantResolver("t1"),
+        allow_inmemory_idempotency=True,
+    )
+    c = TestClient(app)
+    assert c.post("/tasks/t1/claim", json={"expected_version": 1}).status_code == 400

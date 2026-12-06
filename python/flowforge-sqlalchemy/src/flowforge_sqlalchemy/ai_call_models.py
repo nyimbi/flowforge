@@ -19,7 +19,7 @@ def _utcnow() -> datetime:
 class AiCall(Base):
     __tablename__ = "ai_calls"
     __table_args__ = (
-        CheckConstraint("status IN ('succeeded','failed','refused')", name="ck_ai_calls_status"),
+        CheckConstraint("status IN ('succeeded','failed','refused','in_progress')", name="ck_ai_calls_status"),
         UniqueConstraint("instance_id", "state", "seq", name="uq_ai_calls_key"),
     )
 

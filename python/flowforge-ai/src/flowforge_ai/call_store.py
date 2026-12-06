@@ -41,6 +41,28 @@ class SqlAlchemyAiCallStore:
         ), {"tenant": tenant_id, "month": month})).scalar()
         return float(row or 0)
 
+    async def begin_call(self, body: dict[str, Any]) -> bool:
+        """Record the attempt before the call; False on duplicate envelope."""
+        from flowforge_sqlalchemy.ai_call_models import AiCall
+        from flowforge.ids import new_id
+        from sqlalchemy import select
+        async with self._sf() as session:
+            seen = (await session.execute(select(AiCall).where(
+                AiCall.instance_id == body.get("instance_id", ""),
+                AiCall.state == body.get("state", ""),
+                AiCall.seq == int(body.get("seq", 0) or 0),
+            ))).scalars().first()
+            if seen is not None:
+                return False
+            session.add(AiCall(
+                id=new_id(), tenant_id=body.get("tenant_id", "default"),
+                instance_id=body.get("instance_id", ""), seq=int(body.get("seq", 0) or 0),
+                state=body.get("state", ""), model=body.get("model", ""),
+                status="in_progress", prompt_sha256=body.get("prompt_sha256", ""),
+            ))
+            await session.commit()
+            return True
+
     async def record_refusal(self, body: dict[str, Any], reason: str) -> None:
         from flowforge_sqlalchemy.ai_call_models import AiCall
         from flowforge.ids import new_id
@@ -71,15 +93,27 @@ class SqlAlchemyAiCallStore:
         from flowforge_sqlalchemy.ai_call_models import AiCall
         from flowforge.ids import new_id
         async with self._sf() as session:
-            session.add(AiCall(
+            from sqlalchemy import select
+            existing = (await session.execute(select(AiCall).where(
+                AiCall.instance_id == body.get("instance_id", ""),
+                AiCall.seq == int(body.get("seq", 0) or 0),
+                AiCall.status == "in_progress",
+            ))).scalars().first()
+            row = existing or AiCall(
                 id=new_id(), tenant_id=body.get("tenant_id", "default"),
-                instance_id=body.get("instance_id", ""), seq=int(body.get("seq", 0)),
+                instance_id=body.get("instance_id", ""), seq=int(body.get("seq", 0) or 0),
                 state=body.get("state", ""), model=body.get("model", ""),
-                status="succeeded", prompt_sha256=sha, output=output,
-                input_tokens=result.usage.input_tokens, output_tokens=result.usage.output_tokens,
-                cost_usd=Decimal(str(body.get("cost_usd", 0))), attempts=attempts,
-                completed_at=datetime.now(timezone.utc),
-            ))
+            )
+            if existing is None:
+                session.add(row)
+            row.status = "succeeded"
+            row.prompt_sha256 = sha
+            row.output = output
+            row.input_tokens = result.usage.input_tokens
+            row.output_tokens = result.usage.output_tokens
+            row.cost_usd = Decimal(str(body.get("cost_usd", 0)))
+            row.attempts = attempts
+            row.completed_at = datetime.now(timezone.utc)
             import json
             from flowforge_sqlalchemy.models import OutboxMessage
             session.add(OutboxMessage(

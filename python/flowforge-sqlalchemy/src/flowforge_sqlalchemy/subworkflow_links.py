@@ -26,6 +26,7 @@ class WorkflowInstanceLink(Base):
 
     id: Mapped[str] = mapped_column(UuidStr(), primary_key=True)
     parent_instance_id: Mapped[str] = mapped_column(UuidStr(), nullable=False, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default")
     child_instance_id: Mapped[str] = mapped_column(UuidStr(), nullable=False, index=True)
     state: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     parent_def_key: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -80,7 +81,7 @@ class SqlAlchemySubworkflowLinks:
         async with self._sf() as s:
             link = WorkflowInstanceLink(
                 id=new_id(), parent_instance_id=parent_instance_id,
-                child_instance_id=child_instance_id, state=state, parent_def_key=parent_def_key,
+                tenant_id=tenant_id, child_instance_id=child_instance_id, state=state, parent_def_key=parent_def_key,
                 child_def_key=child_def_key, child_def_version=child_def_version,
                 status=status,
             )

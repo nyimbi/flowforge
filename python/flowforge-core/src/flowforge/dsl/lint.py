@@ -36,5 +36,31 @@ def lint_workflow(wd: WorkflowDef) -> list[LintIssue]:
         if key in seen:
             issues.append(LintIssue("duplicate_transition", f"duplicate transition {t.id!r}", transition=t.id))
         seen.add(key)
-    # missing guard on manual_review? advisory
+    # Additional deterministic rules (M6 U6-5).
+    for s in wd.states:
+        if str(s.kind).startswith("terminal"):
+            continue
+        if s.kind == "manual_review" and s.sla is None:
+            issues.append(LintIssue("sla_missing", f"state {s.name!r} has no SLA", state=s.name))
+        if s.sla is not None and not wd.escalations:
+            issues.append(LintIssue(
+                "escalation_missing", f"state {s.name!r} has an SLA but no escalation",
+                state=s.name,
+            ))
+        if s.name in outgoing and not any(
+            str(t.event).endswith(("_failed", "_error")) for t in wd.transitions
+            if t.from_state == s.name
+        ):
+            issues.append(LintIssue(
+                "no_error_path", f"state {s.name!r} has no failure transition", state=s.name,
+            ))
+    if wd.states and not any(
+        str(s.kind).startswith("terminal") for s in wd.states
+    ):
+        issues.append(LintIssue("no_failure_path", "workflow has no terminal state"))
+    for s in wd.states:
+        if s.name != wd.initial_state and s.name not in incoming:
+            issues.append(LintIssue(
+                "orphan_state_flagged", f"state {s.name!r} is an orphan", state=s.name,
+            ))
     return issues

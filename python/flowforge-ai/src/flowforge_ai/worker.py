@@ -17,16 +17,24 @@ def tenant_key(tenant_id: str, name: str) -> str:
     return f"flowforge.ai.{name}:{tenant_id}"
 
 
-def render_prompt(template: str, values: dict[str, Any]) -> str:
+def render_prompt(
+    template: str, values: dict[str, Any], redact_paths: tuple[str, ...] | list[str] = (),
+) -> str:
+    """Render placeholders, masking values listed in ``ai.redact_paths``."""
     out = template
+    redacted = set(redact_paths or ())
     for k, v in values.items():
-        out = out.replace("{{" + k + "}}", str(v))
+        masked = k in redacted or any(
+            path.removeprefix("context.") == k for path in redacted
+        )
+        out = out.replace("{{" + k + "}}", "[REDACTED]" if masked else str(v))
     return out
 
 
 async def handle_ai_call(envelope, *, ai, settings, metrics=None, db=None, instances=None, now=None):
     """Process one wf.ai.call envelope, applying the governance ladder."""
     body = getattr(envelope, "body", {}) or {}
+    _started = datetime.now(timezone.utc)
     tenant_id = body.get("tenant_id", "default")
     model = body.get("model", "")
 
@@ -56,7 +64,14 @@ async def handle_ai_call(envelope, *, ai, settings, metrics=None, db=None, insta
     if model not in allow_list:
         return await refuse("model_not_allowed")
 
-    prompt = render_prompt(body.get("prompt_template", ""), body.get("values") or {})
+    redact_paths = await setting("redact_paths", [])
+    if db is not None and hasattr(db, "begin_call"):
+        if not await db.begin_call(body):
+            return {"status": "duplicate", "duplicate": True}
+    prompt = render_prompt(
+        body.get("prompt_template", ""), body.get("values") or {},
+        redact_paths if isinstance(redact_paths, (list, tuple)) else [],
+    )
     pricing = await setting("pricing", {})
     price = pricing.get(model) if isinstance(pricing, dict) else None
     if not price:
@@ -98,6 +113,16 @@ async def handle_ai_call(envelope, *, ai, settings, metrics=None, db=None, insta
             return await refuse("schema_mismatch")
         # The success row is written through finish_call below so the call
         # row and its event share one transaction (G-03).
+        if metrics is not None:
+            try:
+                if hasattr(metrics, "record_histogram"):
+                    metrics.record_histogram(
+                        "flowforge_ai_latency_seconds",
+                        (datetime.now(timezone.utc) - _started).total_seconds(),
+                        {"model": model},
+                    )
+            except Exception as exc:  # pragma: no cover
+                logger.debug("latency metric failed: %s", exc)
         if metrics is not None:
             try:
                 metrics.emit("flowforge_ai_calls_total", 1.0, {"status": "succeeded", "reason": ""})
