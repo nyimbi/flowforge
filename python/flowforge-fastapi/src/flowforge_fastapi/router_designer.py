@@ -74,6 +74,8 @@ def build_designer_router(
 	ai_port=None,
 	ai_enabled: bool = False,
 	rbac=None,
+	audit=None,
+	settings=None,
 ) -> APIRouter:
 	"""Construct the designer router.
 
@@ -149,7 +151,11 @@ def build_designer_router(
 
 	@router.post("/designer/ai/draft")
 	async def ai_draft(body: AiDraftRequest, principal: Principal = Depends(_principal)):
-		if not ai_enabled or ai_port is None:
+		# Kill switch is read at call time, not cached at startup (U6-9).
+		enabled = ai_enabled
+		if settings is not None:
+			enabled = bool(await settings.get("ai.enabled", tenant_id="default", default=ai_enabled))
+		if not enabled or ai_port is None:
 			raise HTTPException(status_code=403, detail="AI is not enabled for this tenant")
 		if rbac is not None:
 			from flowforge.ports.types import Scope
@@ -160,6 +166,13 @@ def build_designer_router(
 			raise HTTPException(status_code=422, detail="description must be 10 to 4000 characters")
 		from flowforge_ai.draft import draft_workflow
 		outcome = await draft_workflow(body.description, ai=ai_port, model="claude-sonnet-5-5")
+		if audit is not None:
+			from flowforge.ports.types import AuditEvent
+			await audit.record(AuditEvent(
+				kind="ai.draft_requested", subject_kind="designer", subject_id=body.def_key or "draft",
+				tenant_id="default", actor_user_id=principal.user_id,
+				payload={"prompt_sha256": outcome.prompt_sha256, "model": outcome.model, "description_length": len(body.description)},
+			))
 		return {
 			"proposal": outcome.proposal,
 			"model": outcome.model,
