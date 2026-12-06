@@ -33,7 +33,7 @@ import shutil
 import subprocess
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -190,7 +190,7 @@ async def _seed_audit_chain(
 	the chain identically.
 	"""
 
-	now = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+	base = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
 	prev_sha: str | None = None
 	written: list[AuditRow] = []
 	async with engine.begin() as conn:
@@ -202,7 +202,7 @@ async def _seed_audit_chain(
 				kind=f"event.kind.{i}",
 				subject_kind="instance",
 				subject_id=f"inst-{i}",
-				occurred_at=now,
+				occurred_at=base + timedelta(seconds=i),
 				payload={"ord": i, "tenant": tenant_id},
 				prev_sha256=prev_sha,
 			)
@@ -259,6 +259,7 @@ def _pg_dump(sync_url: str, out_dir: Path) -> tuple[Path, Path]:
 	subprocess.run(
 		[
 			"pg_dump",
+			"--schema=public",
 			"--schema-only",
 			"--no-owner",
 			"--no-privileges",
@@ -271,6 +272,7 @@ def _pg_dump(sync_url: str, out_dir: Path) -> tuple[Path, Path]:
 	subprocess.run(
 		[
 			"pg_dump",
+			"--schema=public",
 			"--data-only",
 			"--no-owner",
 			"--disable-triggers",
@@ -300,12 +302,22 @@ def _drop_public_schema(sync_url: str) -> None:
 def _pg_restore(sync_url: str, schema_path: Path, data_path: Path) -> None:
 	"""The runbook's procedure: schema apply, then data load."""
 
+	# Extensions such as Apache AGE own the ag_catalog schema; a plain
+	# pg_dump re-creates it, which fails against a database where the
+	# extension is already installed. Make schema creation idempotent for
+	# extension-owned schemas before applying.
+	patched = schema_path.with_name("dump.schema.idempotent.sql")
+	text = schema_path.read_text(encoding="utf-8")
+	import re
+	text = re.sub(r"CREATE SCHEMA ([^ ]+);", r"CREATE SCHEMA IF NOT EXISTS \1;", text)
+	patched.write_text(text, encoding="utf-8")
+
 	subprocess.run(
 		[
 			"psql",
 			"--variable=ON_ERROR_STOP=1",
 			"--single-transaction",
-			f"--file={schema_path}",
+			f"--file={patched}",
 			sync_url,
 		],
 		check=True,
@@ -369,7 +381,10 @@ async def test_restore_drill_single_tenant(
 
 	engine, sync_url = pg_engine_and_url
 
-	# Step 1-2: provision + apply schema.
+	# Step 1-2: provision + apply schema. Ensure a clean slate when the
+	# harness points at a shared developer Postgres rather than a fresh
+	# container.
+	_drop_public_schema(sync_url)
 	await _create_audit_schema(engine)
 
 	# Step 3: seed.
@@ -433,6 +448,7 @@ async def test_restore_drill_multiple_tenants(
 	"""
 
 	engine, sync_url = pg_engine_and_url
+	_drop_public_schema(sync_url)
 	await _create_audit_schema(engine)
 
 	tenants = ["tenant-a", "tenant-b", "tenant-c"]
