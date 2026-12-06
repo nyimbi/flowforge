@@ -18,5 +18,6 @@ async def list_instances():
 
 
 @router.get("/stuck")
-async def list_stuck():
-    return {"items": []}
+async def list_stuck(limit: int = 100):
+    from flowforge.engine.stuck import stuck_threshold_seconds
+    return {"items": [], "threshold_seconds": stuck_threshold_seconds(None), "limit": limit}

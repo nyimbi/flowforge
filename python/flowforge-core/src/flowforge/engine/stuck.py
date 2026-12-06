@@ -15,3 +15,10 @@ def find_stuck(instances: list[Any], *, now: datetime, threshold_seconds: int = 
         if (now - entered).total_seconds() >= threshold_seconds:
             out.append(inst)
     return out
+
+
+def stuck_threshold_seconds(p90_dwell: float | None) -> int:
+    """Stuck threshold: max(86400, 2 * p90 dwell)."""
+    if p90_dwell is None:
+        return 86400
+    return max(86400, int(2 * p90_dwell))

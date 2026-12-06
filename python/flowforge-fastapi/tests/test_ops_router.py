@@ -32,3 +32,13 @@ def test_ops_stuck_endpoint():
     r = c.get("/ops/stuck")
     assert r.status_code == 200
     assert "items" in r.json()
+
+
+def test_ops_stuck_endpoint():
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True)
+    c = TestClient(app)
+    r = c.get("/ops/stuck?limit=5")
+    assert r.status_code == 200
+    assert r.json()["threshold_seconds"] == 86400

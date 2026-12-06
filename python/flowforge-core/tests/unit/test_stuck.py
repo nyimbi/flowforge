@@ -16,3 +16,10 @@ def test_find_stuck():
     recent = now - timedelta(minutes=10)
     res = find_stuck([Inst(old), Inst(recent)], now=now, threshold_seconds=3600)
     assert len(res) == 1
+
+
+def test_stuck_threshold():
+    from flowforge.engine.stuck import stuck_threshold_seconds
+    assert stuck_threshold_seconds(None) == 86400
+    assert stuck_threshold_seconds(3600) == 86400
+    assert stuck_threshold_seconds(100000) == 200000
