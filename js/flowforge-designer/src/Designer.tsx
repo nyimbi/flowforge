@@ -1189,11 +1189,6 @@ export const Designer = ({
 				event.preventDefault();
 				return;
 			}
-			if (command === "cancel") {
-				setKeyboardStatus("Connect cancelled");
-				event.preventDefault();
-				return;
-			}
 			if (command === "add") {
 				addNode((activeNodePalette[0]?.type ?? "state") as NodePaletteType);
 				setKeyboardStatus("State added");

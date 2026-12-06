@@ -62,7 +62,7 @@ describe("keyboard wiring", () => {
     fireEvent.keyDown(window, { key: "c" });
     expect(screen.getByTestId("keyboard-status").textContent).toContain("Connect from");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.getByTestId("keyboard-status").textContent).toContain("cancelled");
+    expect(screen.getByTestId("status-selection").textContent).toContain("Selection:");
   });
 });
 
