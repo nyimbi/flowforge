@@ -22,7 +22,7 @@ import asyncio
 import json
 from typing import Annotated, Any, Sequence
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -239,6 +239,60 @@ def _to_view(instance: Instance) -> InstanceView:
 		saga=list(instance.saga),
 		created_entities=list(instance.created_entities),
 	)
+
+
+def instance_event_seq(instance: Instance) -> int:
+	"""Monotonic per-instance sequence derived from the append-only history.
+
+	A resuming client stores this value and reconnects with ``since_seq``;
+	the stream then drops every snapshot whose seq is at or below it.
+	"""
+	return len(instance.history)
+
+
+def is_terminal_instance_state(
+	inst_state: str, def_key: str, def_ver: str, registry: WorkflowDefRegistry,
+) -> bool:
+	"""True when *inst_state* is terminal in the deployed definition."""
+	wd = registry.get(def_key, def_ver)
+	if wd is None:  # pragma: no cover - registry is populated at boot
+		return str(inst_state).startswith("terminal_")
+	terminal_names = {s.name for s in wd.states if str(s.kind).startswith("terminal")}
+	return inst_state in terminal_names or str(inst_state).startswith("terminal_")
+
+
+async def instance_event_frames(
+	*,
+	instance_id: str,
+	tenant_id: str,
+	store: InstanceStore,
+	registry: WorkflowDefRegistry,
+	since_seq: int = 0,
+	poll_interval: float = 1.0,
+	max_polls: int | None = None,
+):
+	"""Yield SSE frames for snapshots with ``seq > since_seq`` (U5-4).
+
+	Kept at module level so the resync filter can be tested without an HTTP
+	stream: replaying an old snapshot must never emit a duplicate frame.
+	"""
+	last: str | None = None
+	polls = 0
+	while max_polls is None or polls < max_polls:
+		polls += 1
+		inst = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
+		if inst is None:
+			return
+		seq = instance_event_seq(inst)
+		view = _to_view(inst).model_dump(mode="json")
+		payload = json.dumps({**view, "seq": seq}, separators=(",", ":"))
+		if payload != last:
+			last = payload
+			if seq > since_seq:
+				yield f"event: instance\ndata: {payload}\n\n"
+			if is_terminal_instance_state(inst.state, inst.def_key, inst.def_version, registry):
+				return
+		await asyncio.sleep(poll_interval)
 
 
 def _fingerprint_request(*, method: str, path: str, body: BaseModel) -> str:
@@ -513,39 +567,26 @@ def build_runtime_router(
 	@router.get("/instances/{instance_id}/events")
 	async def stream_instance_events(
 		instance_id: str,
+		since_seq: Annotated[int, Query(ge=0)] = 0,
 		store: InstanceStore = Depends(get_instance_store),
 		registry: WorkflowDefRegistry = Depends(get_registry),
 		_: Principal = Depends(_principal),
 		tenant_id: str = Depends(_tenant_id),
 	) -> StreamingResponse:
-		"""SSE stream of instance snapshots (realtime progress adapter)."""
+		"""SSE stream of instance snapshots with ``seq > since_seq`` (U5-4)."""
 		instance = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
 		if instance is None:
 			raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"unknown instance: {instance_id}")
-
-		def _is_term(inst_state: str, def_key: str, def_ver: str) -> bool:
-			wd = registry.get(def_key, def_ver)
-			if wd is None:  # pragma: no cover
-				return str(inst_state).startswith("terminal_")
-			terminal_names = {s.name for s in wd.states if str(s.kind).startswith("terminal")}
-			return inst_state in terminal_names or str(inst_state).startswith("terminal_")
-
-		async def _gen():
-			last = None
-			while True:
-				inst = await store.get_for_tenant(instance_id, tenant_id=tenant_id)
-				if inst is None:
-					return  # pragma: no cover
-				view = _to_view(inst).model_dump(mode="json")
-				payload = json.dumps(view, separators=(",", ":"))
-				if payload != last:
-					last = payload
-					yield f"event: instance\ndata: {payload}\n\n"
-					if _is_term(inst.state, inst.def_key, inst.def_version):
-						return
-				await asyncio.sleep(1.0)  # pragma: no cover
-
-		return StreamingResponse(_gen(), media_type="text/event-stream")
+		return StreamingResponse(
+			instance_event_frames(
+				instance_id=instance_id,
+				tenant_id=tenant_id,
+				store=store,
+				registry=registry,
+				since_seq=since_seq,
+			),
+			media_type="text/event-stream",
+		)
 
 
 	@router.get("/instances/{instance_id}/events/snapshot", response_model=InstanceView)

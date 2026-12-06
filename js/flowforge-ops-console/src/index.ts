@@ -43,3 +43,5 @@ export function actionFor(row: { status: string }): OperatorAction {
   if (row.status === "pending") return "inspect";
   return "open_instance";
 }
+
+export * from "./realtime.js";
