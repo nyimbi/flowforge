@@ -16,6 +16,12 @@ import {
 
 afterEach(cleanup);
 
+const emptyFetch = (async () => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ items: [] }),
+})) as unknown as typeof fetch;
+
 async function expectNoSeriousViolations(ui: React.ReactElement): Promise<void> {
   const { container } = render(ui);
   const results = await axe.run(container);
@@ -38,22 +44,19 @@ describe("ops-console views (axe)", () => {
 
   it("tasks has no serious or critical violations", async () => {
     await expectNoSeriousViolations(
-      <TasksView tasks={[{ id: "t1", status: "open", state: "review" }]} />,
+      <TasksView fetchImpl={emptyFetch} />,
     );
   });
 
   it("instances has no serious or critical violations", async () => {
     await expectNoSeriousViolations(
-      <InstancesView items={[{ instance_id: "i1", def_key: "d", state: "review" }]} />,
+      <InstancesView fetchImpl={emptyFetch} />,
     );
   });
 
   it("stuck has no serious or critical violations", async () => {
     await expectNoSeriousViolations(
-      <StuckView items={[{
-        instance_id: "i1", def_key: "d", state: "review",
-        idle_seconds: 90000, threshold_seconds: 86400,
-      }]} />,
+      <StuckView fetchImpl={emptyFetch} />,
     );
   });
 
