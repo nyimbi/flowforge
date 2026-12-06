@@ -25,6 +25,11 @@ async def _mark_timer_status(session_factory, timer_id, status="fired"):
         logger.warning("timer.fire db update failed: %s", exc)
 
 
+async def _mark_timer_fired(session_factory, timer_id):
+    """Backward-compatible alias for the fired-status update."""
+    await _mark_timer_status(session_factory, timer_id, "fired")
+
+
 def make_timer_fire_handler(*, session_factory=None, instance_store=None, registry=None, fire_fn=None):
     """Create a timer.fire handler that loads the instance, checks staleness,
     and fires the event (advancing the instance) when state and seq still match."""
