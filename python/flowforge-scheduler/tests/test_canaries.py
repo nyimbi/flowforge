@@ -41,6 +41,9 @@ async def _create_db(engine, name):
 async def _drop_db(engine, name):
     async with engine.connect() as conn:
         await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await conn.execute(text(
+            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :n"
+        ), {"n": name})
         await conn.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
 
 
@@ -51,7 +54,8 @@ async def test_concurrent_sweepers_no_double_fire():
     await _create_db(engine, name)
     sf = None
     try:
-        sf = async_sessionmaker(create_async_engine(target.replace("postgresql://", "postgresql+asyncpg://")), expire_on_commit=False)
+        target_engine = create_async_engine(target.replace("postgresql://", "postgresql+asyncpg://"))
+        sf = async_sessionmaker(target_engine, expire_on_commit=False)
         async with sf() as s:
             await s.execute(text("""
                 CREATE TABLE workflow_schedules (
@@ -87,8 +91,7 @@ async def test_concurrent_sweepers_no_double_fire():
             count = (await s.execute(text("SELECT COUNT(*) FROM outbox WHERE kind='wf.schedule.fire'"))).scalar()
         assert count == 20, f"expected 20 envelopes, got {count}"
     finally:
-        if sf is not None:
-            await sf().bind.dispose()
+        await target_engine.dispose()
         await _drop_db(engine, name)
         await engine.dispose()
 

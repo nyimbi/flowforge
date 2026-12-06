@@ -87,14 +87,14 @@ async def sweep_schedules_once(session, *, now, batch=100):
                 {"id": oid, "tenant": r.tenant_id, "body": body, "dedupe": dedupe},
             )
         else:
-            await session.execute(  # pragma: no cover (Postgres canary covers this)
-                _text("""  # pragma: no cover (Postgres canary covers this)
-                INSERT INTO outbox (id, kind, tenant_id, body, status, retries, created_at, dedupe_key)  # pragma: no cover (Postgres canary covers this)
-                VALUES (:id, 'wf.schedule.fire', :tenant, CAST(:body AS JSONB), 'pending', 0, now(), :dedupe)  # pragma: no cover (Postgres canary covers this)
-                ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING  # pragma: no cover (Postgres canary covers this)
-                """),  # pragma: no cover (Postgres canary covers this)
-                {"id": oid, "tenant": r.tenant_id, "body": body, "dedupe": dedupe},  # pragma: no cover (Postgres canary covers this)
-            )  # pragma: no cover (Postgres canary covers this)
+            await session.execute(
+                _text("""
+                INSERT INTO outbox (id, kind, tenant_id, body, status, retries, created_at, dedupe_key)
+                VALUES (:id, 'wf.schedule.fire', :tenant, CAST(:body AS JSONB), 'pending', 0, now(), :dedupe)
+                ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
+                """),
+                {"id": oid, "tenant": r.tenant_id, "body": body, "dedupe": dedupe},
+            )
         r.next_fire_at = nxt or fire_at
         r.last_fired_at = now
         emitted += 1
