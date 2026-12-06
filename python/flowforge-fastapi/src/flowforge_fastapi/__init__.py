@@ -281,7 +281,8 @@ def mount_routers(
 		actions=ops_actions, rbac=rbac_resolver,
 		settings=ops_settings, audit=ops_audit,
 		idempotency=app_idempotency, hub=app_hub,
-		definitions=ops_definitions, tenant_id="default",
+		definitions=ops_definitions, escalation_registry=registry,
+		tenant_id="default",
 	), prefix=prefix)
 	app.include_router(build_tree_router(
 		session_factory=session_factory,

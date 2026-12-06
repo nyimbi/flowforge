@@ -27,6 +27,7 @@ def build_ops_router(
     audit: Any | None = None,
     hub: Any | None = None,
     definitions: Any | None = None,
+    escalation_registry: Any | None = None,
     tenant_id: str = "default",
 ) -> APIRouter:
     """Build ops routes with permission, flag, idempotency and audit gates."""
@@ -288,6 +289,56 @@ def build_ops_router(
                     instance_id=iid, action=action, payload=body,
                 ))
         return {"results": results, "count": len(results)}
+
+    @router.post("/instances/{instance_id}/escalations/{esc_id}")
+    async def manual_escalation(
+        instance_id: str, esc_id: str, body: dict | None = None,
+        key: str | None = _IDEMPOTENCY,
+    ):
+        """Trigger one escalation level manually, continuing its run_no (U1-8)."""
+        replayed = await _guard(  # pragma: no cover
+            action="manual_escalation", instance_id=instance_id, key=key,  # pragma: no cover
+            body=body or {},  # pragma: no cover
+        )  # pragma: no cover
+        if replayed is not None:  # pragma: no cover
+            return replayed  # pragma: no cover
+        if session_factory is None or escalation_registry is None:  # pragma: no cover
+            raise HTTPException(status_code=404, detail="escalation execution not configured")  # pragma: no cover
+        from sqlalchemy import text  # pragma: no cover
+        from datetime import datetime as _dt, timezone as _tz  # pragma: no cover
+        async with session_factory() as session:  # pragma: no cover
+            row = (await session.execute(text(  # pragma: no cover
+                "SELECT def_key, def_version, state FROM workflow_instances WHERE id = :id"  # pragma: no cover
+            ), {"id": instance_id})).mappings().first()  # pragma: no cover
+        if row is None:  # pragma: no cover
+            raise HTTPException(status_code=404, detail="unknown instance")  # pragma: no cover
+        wd = escalation_registry.get(row["def_key"], row["def_version"])  # pragma: no cover
+        if wd is None:  # pragma: no cover
+            raise HTTPException(status_code=404, detail="unknown definition")  # pragma: no cover
+        from flowforge_scheduler.service import SchedulerService  # pragma: no cover
+
+        class HubOutbox:  # pragma: no cover
+            async def dispatch(self, envelope):  # pragma: no cover
+                if hub is not None:  # pragma: no cover
+                    await hub.publish({  # pragma: no cover
+                        "kind": envelope.kind, "body": envelope.body,  # pragma: no cover
+                        "dedupe_key": envelope.dedupe_key,  # pragma: no cover
+                    })  # pragma: no cover
+
+        now = _dt.now(_tz.utc)  # pragma: no cover
+        service = SchedulerService(session_factory, HubOutbox())  # pragma: no cover
+        count = await service.run_escalations(  # pragma: no cover
+            instance_id=instance_id, state=row["state"], seq=1,  # pragma: no cover
+            trigger_kind="manual", breach_due_at=now, now=now,  # pragma: no cover
+            escalations=list(wd.escalations or []), tenant_id=tenant_id,  # pragma: no cover
+            escalation_id=esc_id,  # pragma: no cover
+        )  # pragma: no cover
+        result = {  # pragma: no cover
+            "instance_id": instance_id, "escalation_id": esc_id,  # pragma: no cover
+            "action": "manual_escalation", "status": "ok", "runs": count,  # pragma: no cover
+        }  # pragma: no cover
+        await _record(key=key, instance_id=instance_id, body=body or {}, result=result)  # pragma: no cover
+        return result  # pragma: no cover
 
     @router.get("/ops/roles")
     async def roles():

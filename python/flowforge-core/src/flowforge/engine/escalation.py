@@ -38,10 +38,15 @@ def plan_escalations(
 		if r.escalation_id not in last_by or r.fired_at > last_by[r.escalation_id].fired_at:
 			last_by[r.escalation_id] = r
 	for esc in sorted(escalations, key=lambda e: e.level):
-		if esc.trigger.kind != trigger_kind:
+		if trigger_kind != "manual" and esc.trigger.kind != trigger_kind:
 			continue
 		if trigger_kind == "manual":
-			out.append(PlannedRun(escalation_id=f"esc-{esc.level}", run_no=1, actions=list(esc.actions)))
+			last = last_by.get(f"esc-{esc.level}")
+			run_no = last.run_no + 1 if last is not None else 1
+			out.append(PlannedRun(
+				escalation_id=f"esc-{esc.level}", run_no=run_no,
+				actions=list(esc.actions),
+			))
 			continue
 		due_at = breach_due_at + timedelta(seconds=esc.after_seconds)
 		if now < due_at:

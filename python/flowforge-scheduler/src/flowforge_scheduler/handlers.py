@@ -100,3 +100,95 @@ def register_scheduler_handlers(registry, *, session_factory=None, instance_stor
 
     registry.register("wf.schedule.fire", _schedule_fire)
     registry.register("wf.escalation.action", _escalation_action)
+
+
+class EscalationActionHandler:
+    """Dispatch ``wf.escalation.action`` envelopes to host ports (S-23).
+
+    A failing action returns ``{"status": "failed", ...}`` rather than
+    raising so the drain worker can mark the envelope failed while the
+    already-committed run ledger row survives (S-20).
+    """
+
+    def __init__(
+        self,
+        *,
+        notification: Any | None = None,
+        tasks: Any | None = None,
+        rbac: Any | None = None,
+        fire_fn: Any | None = None,
+        instance_store: Any | None = None,
+    ) -> None:
+        self.notification = notification
+        self.tasks = tasks
+        self.rbac = rbac
+        self.fire_fn = fire_fn
+        self.instance_store = instance_store
+        self.results: list[dict[str, Any]] = []
+
+    async def __call__(self, env):
+        body = getattr(env, "body", None)
+        if not isinstance(body, dict):
+            body = env if isinstance(env, dict) else {}
+        kind = body.get("kind")
+        result: dict[str, Any] = {
+            "kind": kind, "status": "ok",
+            "dedupe_key": getattr(env, "dedupe_key", None),
+        }
+        try:
+            if kind == "notify":
+                await self._notify(body)
+            elif kind == "reassign":
+                raise NotImplementedError("reassign needs M2")
+            elif kind == "fire_event":
+                await self._fire_event(body)
+            elif kind == "create_ops_task":
+                await self._create_task(body)
+            else:
+                raise ValueError(f"unknown escalation action: {kind}")
+        except Exception as exc:  # noqa: BLE001 - failures are reported, not raised
+            result["status"] = "failed"
+            result["reason"] = str(exc)
+        self.results.append(result)
+        return result
+
+    async def _notify(self, body):
+        if self.notification is None:
+            raise RuntimeError("NotificationPort not configured")
+        recipients: list[str] = []
+        if self.rbac is not None and hasattr(self.rbac, "list_principals_with"):
+            from flowforge.ports.types import Scope
+
+            scope = Scope(tenant_id=body.get("tenant_id", "default"),
+                          resource_id=body.get("instance_id", ""))
+            recipients = list(await self.rbac.list_principals_with(
+                permission="workflow.task.claim", scope=scope,
+            ))[:200]
+        rendered = (body.get("template", ""), body.get("template", ""))
+        if recipients:
+            for recipient in recipients:
+                await self.notification.send("in_app", recipient, rendered)
+        else:
+            # Still call the port once so provider failures surface as a
+            # failed envelope rather than a silent no-op.
+            await self.notification.send("in_app", "", rendered)
+
+    async def _fire_event(self, body):
+        if self.fire_fn is None or self.instance_store is None:
+            raise RuntimeError("fire path not configured")
+        instance_id = body.get("instance_id")
+        inst = await self.instance_store.get_for_tenant(
+            instance_id, tenant_id=body.get("tenant_id", "default"),
+        )
+        if inst is None:
+            raise RuntimeError("instance gone")
+        await self.fire_fn(None, inst, body.get("template", ""),
+                           tenant_id=body.get("tenant_id", "default"))
+
+    async def _create_task(self, body):
+        if self.tasks is None:
+            raise RuntimeError("TaskTrackerPort not configured")
+        await self.tasks.create_task(
+            kind="escalation", ref=body.get("instance_id", ""),
+            note=body.get("template") or "",
+        )

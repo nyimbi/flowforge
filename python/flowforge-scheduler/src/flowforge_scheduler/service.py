@@ -18,7 +18,7 @@ class SchedulerService:
         self._sf = session_factory
         self._outbox = outbox
 
-    async def run_escalations(self, *, instance_id: str, state: str, seq: int, trigger_kind: str, breach_due_at: datetime, now: datetime, escalations: list, tenant_id: str) -> int:
+    async def run_escalations(self, *, instance_id: str, state: str, seq: int, trigger_kind: str, breach_due_at: datetime, now: datetime, escalations: list, tenant_id: str, escalation_id: str | None = None) -> int:
         """Plan due escalations, record runs before emitting actions (S-20), and emit envelopes."""
         async with self._sf() as s:
             # Load prior runs
@@ -39,8 +39,12 @@ class SchedulerService:
                 prior.append(__import__("flowforge.engine.escalation", fromlist=["EscalationRunRecord"]).EscalationRunRecord(
                     escalation_id=r.escalation_id, run_no=r.run_no, fired_at=fired,
                 ))
+            selected = [
+                e for e in escalations
+                if escalation_id is None or f"esc-{e.level}" == escalation_id
+            ]
             planned = plan_escalations(
-                escalations,
+                selected,
                 trigger_kind=trigger_kind,
                 breach_due_at=breach_due_at,
                 now=now,
