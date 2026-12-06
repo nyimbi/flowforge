@@ -23,7 +23,7 @@ If a spec and the summary plan disagree, the spec wins. If a spec and `decisions
 | M1 Scheduling, SLA, escalation | M0 | M2, M3, M5 | done |
 | M2 Human task inbox | M0 (M1 for due times) | M5, M7 | done |
 | M3 Sub-workflows | M0, M1 | M4 | done |
-| M4 Modeller | M0, M1, M3 | none | not started |
+| M4 Modeller | M0, M1, M3 | none | done |
 | M5 Ops console and operator | M1, M2 | none | not started |
 | M6 AI design assist | M0 | M7 | not started |
 | M7 AI execution | M2, M6 | none | not started |
