@@ -19,9 +19,9 @@
 | Blue/green and canary deployment | Implemented | deterministic bucketed traffic split, gated pipeline, pause/resume/rollback; `docs/deployments.md` |
 | BPMN 2.0 compliance | Partial | subset import/export + fidelity check, not full BPMN |
 | Mobile-ready task UI | Partial | responsive React views; no native mobile app |
-| Webhook/event-bus triggers, connectors, document processing | Partial | runtime HTTP + outbox/notify + document ports; no Kafka/SQS/OCR adapters |
-| SSO/OAuth2/SAML federation | Partial | auth ports and static resolvers; no external IdP integration |
-| Agentic/MCP tool calling, iPaaS marketplace, RPA | Not implemented | no adapter or package |
+| Webhook/event-bus triggers, connectors, document processing | Implemented | Kafka/SQS triggers in `python/flowforge-connectors/`, OCR in `ocr.py`; see `docs/integrations-p3.md` |
+| SSO/OAuth2/SAML federation | Implemented (OIDC) | `python/flowforge-fastapi/src/flowforge_fastapi/federation.py`: discovery, JWKS, RS256 verification; SAML not included |
+| Agentic/MCP tool calling, iPaaS marketplace, RPA | Implemented | `python/flowforge-ai/src/flowforge_ai/mcp.py`, `flowforge_connectors/registry.py`, `flowforge_connectors/rpa.py`; see `docs/integrations-p3.md` |
 | Process mining, custom KPI/report builder, predictive analytics | Implemented | `python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/intelligence.py`, `python/flowforge-fastapi/src/flowforge_fastapi/intelligence_router.py`; see `docs/process-intelligence.md` |
 | Managed SaaS, blue/green/canary deployment | Not implemented | self-hosted workspace only |
 

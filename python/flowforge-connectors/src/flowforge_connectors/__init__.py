@@ -11,6 +11,7 @@ from .github import GitHubWebhookVerifier
 from .http import HTTPWebhookConnector
 from .http_policy import HTTPRateLimitPolicy, HTTPRequestPolicy, HTTPRetryPolicy
 from .hubspot import HubSpotConnector
+from .ocr import OcrConnector
 from .kafka import KafkaTrigger
 from .payloads import (
 	HTTPWebhookPayload,
@@ -30,6 +31,8 @@ from .payloads import (
 )
 from .postgres import PostgresQueryConnector
 from .redis_conn import RedisConnector
+from .registry import BUILTIN_MANIFESTS, ConnectorManifest, ConnectorRegistry
+from .rpa import RpaConnector, RpaDriver
 from .s3 import S3Connector
 from .slack import SlackConnector
 from .smtp import SMTPConnector
@@ -43,21 +46,27 @@ __all__ = [
 	"GitHubWebhookVerifier",
 	"HTTPWebhookConnector",
 	"HTTPWebhookPayload",
+	"BUILTIN_MANIFESTS",
 	"HTTPRateLimitPolicy",
 	"HTTPRequestPolicy",
 	"HTTPRetryPolicy",
 	"HubSpotConnector",
 	"HubSpotObjectPayload",
 	"KafkaTrigger",
+	"ConnectorManifest",
+	"ConnectorRegistry",
 	"PassthroughPayload",
 	"PayloadValidationError",
 	"PostgresQueryConnector",
 	"PostgresQueryPayload",
+	"OcrConnector",
 	"RedisConnector",
 	"RedisGetPayload",
 	"RedisLPushPayload",
 	"RedisPublishPayload",
 	"RedisSetPayload",
+	"RpaConnector",
+	"RpaDriver",
 	"S3Connector",
 	"S3PresignedPutPayload",
 	"S3PutObjectPayload",
