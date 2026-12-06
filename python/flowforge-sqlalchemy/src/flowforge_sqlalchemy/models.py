@@ -70,7 +70,8 @@ class WorkflowDefinition(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 
 	__table_args__ = (
@@ -126,7 +127,8 @@ class WorkflowInstance(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 
 	__table_args__ = (
@@ -239,7 +241,8 @@ class WorkflowSagaStep(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 
 	__table_args__ = (
@@ -315,7 +318,8 @@ class BusinessCalendar(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 
 	__table_args__ = (
@@ -377,7 +381,8 @@ class WorkflowInstanceSnapshot(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 
 	__table_args__ = (
@@ -416,7 +421,8 @@ class OutboxMessage(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow, index=True
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 	locked_until: Mapped[datetime | None] = mapped_column(
 		DateTime(timezone=True), nullable=True
@@ -479,7 +485,8 @@ class WorkflowIdempotencyKey(Base):
 		DateTime(timezone=True), nullable=False, default=_utcnow
 	)
 	updated_at: Mapped[datetime] = mapped_column(
-		DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
+		DateTime(timezone=True), nullable=False, default=_utcnow,
+		onupdate=_utcnow, server_default=__import__("sqlalchemy").text("CURRENT_TIMESTAMP"),
 	)
 
 	__table_args__ = (

@@ -14,7 +14,8 @@ depends_on = None
 def upgrade() -> None:
     op.add_column(
         "outbox",
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True,
+                   server_default=sa.text("CURRENT_TIMESTAMP")),
     )
     op.execute(sa.text("UPDATE outbox SET updated_at = created_at WHERE updated_at IS NULL"))
     op.alter_column("outbox", "updated_at", nullable=False)
