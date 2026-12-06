@@ -1,0 +1,17 @@
+{
+  "id": "claim-with-appraisal",
+  "name": "Claim with appraisal",
+  "version": "1.0.0",
+  "subject_kind": "claim",
+  "states": [
+    {"name": "intake", "kind": "automatic"},
+    {"name": "appraise", "kind": "subworkflow", "subworkflow_key": "appraisal", "subworkflow_timeout_seconds": 86400, "subworkflow_close": "request_cancel", "subworkflow_input": {"context.claim_id": "context.id"}},
+    {"name": "closed", "kind": "terminal_success"}
+  ],
+  "transitions": [
+    {"id": "t1", "from_state": "intake", "to_state": "appraise", "event": "submit"},
+    {"id": "t2", "from_state": "appraise", "to_state": "closed", "event": "subworkflow_complete"},
+    {"id": "t3", "from_state": "appraise", "to_state": "closed", "event": "subworkflow_failed"}
+  ],
+  "initial_state": "intake"
+}

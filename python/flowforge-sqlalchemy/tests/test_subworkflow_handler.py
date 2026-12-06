@@ -32,7 +32,7 @@ class FakeDefinitions:
     def __init__(self, wd):
         self.wd = wd
 
-    def latest(self, key):
+    def latest(self, key, tenant_id=None):
         return self.wd
 
 
@@ -292,3 +292,21 @@ async def test_late_completion_end_to_end(sf):
     child = SimpleNamespace(id=child_id, state="terminal_success", tenant_id="t1")
     result = await on_child_terminal(child, instances=FakeInstances(), links=links, definitions=FakeDefinitions(_child_wd()), now=datetime.now(timezone.utc))
     assert result is None
+
+
+@pytest.mark.asyncio
+async def test_tenant_isolation(sf):
+    """A spawn must not cross a tenant boundary."""
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start
+
+    class TenantAwareDefinitions:
+        def latest(self, key, tenant_id=None):
+            if tenant_id != "t1":
+                return None
+            return _child_wd()
+
+    links = SqlAlchemySubworkflowLinks(sf)
+    env = SimpleNamespace(body={"parent_instance_id": "pt", "return_state": "review", "subworkflow_key": "child", "tenant_id": "t2"})
+    child = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=TenantAwareDefinitions(), links=links, now=datetime.now(timezone.utc))
+    assert child is None

@@ -87,7 +87,16 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     if await links.running_for(parent_id, parent_state) is not None:
         return None
     child_key = body.get("subworkflow_key")
-    wd = definitions.latest(child_key) if hasattr(definitions, "latest") else None
+    import inspect
+    wd = None
+    if hasattr(definitions, "latest"):  # pragma: no branch
+        kw = {}
+        try:
+            if "tenant_id" in inspect.signature(definitions.latest).parameters:
+                kw["tenant_id"] = body.get("tenant_id", "default")
+        except Exception:  # pragma: no cover
+            pass
+        wd = definitions.latest(child_key, **kw)
     if wd is None:
         return None
     from flowforge.ids import new_id
