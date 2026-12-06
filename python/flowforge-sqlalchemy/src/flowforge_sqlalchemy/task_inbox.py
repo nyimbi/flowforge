@@ -229,8 +229,9 @@ class SqlAlchemyTaskInbox:
                 raise TaskNotAllowed("not a candidate")
             # Atomic version check (T-05): the WHERE clause is what makes
             # concurrent claims single-winner.
-            from sqlalchemy import update
-            result = await s.execute(
+            from sqlalchemy import CursorResult, update
+            from typing import cast
+            result = cast(CursorResult, await s.execute(
                 update(HumanTask).where(
                     HumanTask.id == task_id,
                     HumanTask.tenant_id == tenant_id,
@@ -240,8 +241,7 @@ class SqlAlchemyTaskInbox:
                     status="claimed", assignee_id=principal_id,
                     version=HumanTask.version + 1, claimed_at=now,
                     updated_at=now,
-                )
-            )
+                )))
             if result.rowcount != 1:  # pragma: no cover - lost race after pre-check
                 raise TaskConflict("task is no longer open")
             await s.commit()
