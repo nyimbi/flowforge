@@ -127,6 +127,41 @@ class RetryPolicy(BaseModel):
 	max_backoff_seconds: int = PField(default=3600, ge=0, le=86400)
 
 
+class AiCallSpec(BaseModel):
+	"""Configuration of an ``ai_call`` effect (M7 U7-1, AX-01)."""
+
+	model_config = ConfigDict(extra="forbid")
+
+	model: str | None = None
+	prompt_template: str
+	inputs: dict[str, str] = PField(default_factory=dict)
+	output_schema: dict[str, Any] = PField(default_factory=dict)
+	max_tokens: int = PField(default=1024, ge=1, le=8192)
+	max_cost_usd: float = PField(default=0.50, gt=0, le=50)
+	timeout_seconds: int = PField(default=60, ge=1, le=300)
+	retries: int = PField(default=2, ge=0, le=3)
+	review: bool = False
+
+	@model_validator(mode="after")
+	def _check(self) -> "AiCallSpec":
+		import re
+
+		from jsonschema import Draft202012Validator
+
+		for name in re.findall(r"\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}", self.prompt_template):
+			if name not in self.inputs:
+				raise ValueError(f"placeholder {{{{{name}}}}} has no input")
+		path = re.compile(r"^context(\.[A-Za-z_][A-Za-z0-9_]*)+$")
+		for value in self.inputs.values():
+			if not path.match(value or ""):
+				raise ValueError(f"invalid input path: {value}")
+		try:
+			Draft202012Validator.check_schema(self.output_schema)
+		except Exception as exc:  # jsonschema.SchemaError and friends
+			raise ValueError("output_schema is not valid JSON Schema") from exc
+		return self
+
+
 class Effect(BaseModel):
 	model_config = ConfigDict(extra="forbid")
 
@@ -142,6 +177,14 @@ class Effect(BaseModel):
 	url: str | None = None
 	retry: RetryPolicy | None = None
 	ai: Any = None
+
+	@model_validator(mode="after")
+	def _ai_call_spec_valid(self) -> "Effect":
+		# A bare ``ai_call`` effect stays valid; when a host supplies config it
+		# is validated so the TS editor can mirror these exact messages.
+		if self.kind == "ai_call" and self.ai is not None and not isinstance(self.ai, AiCallSpec):
+			self.ai = AiCallSpec.model_validate(self.ai)
+		return self
 
 
 class Sla(BaseModel):
