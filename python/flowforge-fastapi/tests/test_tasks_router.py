@@ -155,3 +155,35 @@ def test_claim_requires_idempotency_key():
     )
     c = TestClient(app)
     assert c.post("/tasks/t1/claim", json={"expected_version": 1}).status_code == 400
+
+
+def test_tasks_flag_disabled_returns_404():
+    from flowforge_fastapi.tasks_router import build_tasks_router
+
+    class Settings:
+        async def get(self, key):
+            return False if key == "tasks.enabled" else None
+
+    app = FastAPI()
+    app.include_router(build_tasks_router(
+        principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")),
+        settings=Settings(),
+    ))
+    c = TestClient(app)
+    assert c.get("/tasks").status_code == 404
+
+
+def test_tasks_flag_enabled_allows_requests():
+    from flowforge_fastapi.tasks_router import build_tasks_router
+
+    class Settings:
+        async def get(self, key):
+            return True if key == "tasks.enabled" else None
+
+    app = FastAPI()
+    app.include_router(build_tasks_router(
+        principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")),
+        settings=Settings(),
+    ))
+    c = TestClient(app)
+    assert c.get("/tasks").status_code == 200

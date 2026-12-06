@@ -142,7 +142,13 @@ async def test_dst_gap_fires_once():
             ))
             await session.commit()
         async with sf() as session:
-            emitted = await sweep_schedules_once(session, now=shifted)
+            class Enabled:
+                async def get(self, key):
+                    return True if key == "scheduler.enabled" else None
+
+            emitted = await sweep_schedules_once(
+                session, now=shifted, settings=Enabled(),
+            )
         async with sf() as session:
             rows = (await session.execute(select(OutboxMessage))).scalars().all()
         assert emitted == 1
@@ -209,3 +215,18 @@ async def test_schedule_handler_without_metrics_and_existing_instance():
     first = await handler(env)
     second = await handler(env)
     assert first["status"] == "ok" and second["status"] == "duplicate"
+
+
+@pytest.mark.asyncio
+async def test_scheduler_flag_disabled_emits_nothing(sf):
+    from flowforge_scheduler.sweeps import sweep_schedules_once
+
+    class Settings:
+        async def get(self, key):
+            return False if key == "scheduler.enabled" else None
+
+    async with sf() as session:
+        emitted = await sweep_schedules_once(
+            session, now=datetime.now(timezone.utc), settings=Settings(),
+        )
+    assert emitted == 0

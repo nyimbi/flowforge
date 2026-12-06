@@ -105,7 +105,7 @@ class SqlAlchemySubworkflowLinks:
                 await s.commit()
 
 
-async def handle_subworkflow_start(envelope, *, instances, definitions, links, now, audit=None):
+async def handle_subworkflow_start(envelope, *, instances, definitions, links, now, audit=None, settings=None):
     """Spawn a child and record the link (U3-5)."""
     body = getattr(envelope, "body", {}) or {}
     # The engine carries tenancy on the envelope; older hosts put it in the
@@ -113,6 +113,22 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     tenant_id = body.get("tenant_id") or getattr(envelope, "tenant_id", None) or "default"
     parent_id = body.get("parent_instance_id")
     parent_state = body.get("return_state") or body.get("state")
+    if settings is not None:
+        enabled = await settings.get("subworkflows.enabled")
+        if enabled is False:
+            if audit is not None:
+                try:
+                    from flowforge.ports.types import AuditEvent
+                    await audit.record(AuditEvent(
+                        kind="subworkflow.failed", subject_kind="instance",
+                        subject_id=parent_id or "", tenant_id=tenant_id,
+                        actor_user_id=None, payload={"reason": "disabled"},
+                    ))
+                except Exception as exc:  # pragma: no cover
+                    import logging
+                    logging.getLogger(__name__).debug("disabled audit failed: %s", exc)
+            return {"status": "refused", "reason": "disabled",
+                    "parent_instance_id": parent_id}
     if await links.running_for(parent_id, parent_state) is not None:
         return None
     depth = int(body.get("depth", 0) or 0)

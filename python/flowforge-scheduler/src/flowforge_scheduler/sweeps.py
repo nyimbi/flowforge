@@ -41,8 +41,18 @@ async def sweep_timers(session: AsyncSession, now: datetime) -> list[dict[str, A
     return [{"id": r.id, "instance_id": r.instance_id, "state": r.state, "kind": r.kind, "event": r.event, "due_at": r.due_at} for r in rows]
 
 
-async def sweep_schedules_once(session, *, now, batch=100):
+async def _flag_enabled(settings, key: str, default: bool = True) -> bool:
+    """Read a host setting at call time; absent means the documented default."""
+    if settings is None:
+        return default
+    value = await settings.get(key)
+    return default if value is None else bool(value)
+
+
+async def sweep_schedules_once(session, *, now, batch=100, settings=None):
     """Claim due schedules, emit outbox envelopes, advance next_fire_at in one transaction."""
+    if not await _flag_enabled(settings, "scheduler.enabled", True):
+        return 0
     from datetime import timezone
     from flowforge.dsl.workflow_def import Trigger
     from flowforge.engine.schedule import classify_misfire, next_fire_after

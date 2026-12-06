@@ -310,3 +310,74 @@ async def test_tenant_isolation(sf):
     env = SimpleNamespace(body={"parent_instance_id": "pt", "return_state": "review", "subworkflow_key": "child", "tenant_id": "t2"})
     child = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=TenantAwareDefinitions(), links=links, now=datetime.now(timezone.utc))
     assert child is None
+
+
+@pytest.mark.asyncio
+async def test_subworkflows_flag_disabled(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start
+
+    class Settings:
+        async def get(self, key):
+            return False if key == "subworkflows.enabled" else None
+
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={
+        "parent_instance_id": "p-disabled", "return_state": "review",
+        "subworkflow_key": "child", "depth": 1,
+    })
+    class Audit:
+        def __init__(self):
+            self.events = []
+
+        async def record(self, event):
+            self.events.append(event)
+            return event.kind
+
+    audit = Audit()
+    result = await handle_subworkflow_start(
+        env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()),
+        links=SqlAlchemySubworkflowLinks(sf), now=datetime.now(timezone.utc),
+        settings=Settings(), audit=audit,
+    )
+    assert result == {"status": "refused", "reason": "disabled",
+                      "parent_instance_id": "p-disabled"}
+    assert audit.events[0].payload == {"reason": "disabled"}
+
+
+@pytest.mark.asyncio
+async def test_subworkflows_flag_enabled(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start
+
+    class Settings:
+        async def get(self, key):
+            return True if key == "subworkflows.enabled" else None
+
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={
+        "parent_instance_id": "p-enabled", "return_state": "review",
+        "subworkflow_key": "child", "depth": 1,
+    })
+    child = await handle_subworkflow_start(
+        env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()),
+        links=SqlAlchemySubworkflowLinks(sf), now=datetime.now(timezone.utc),
+        settings=Settings(),
+    )
+    assert child is not None
+
+
+@pytest.mark.asyncio
+async def test_subworkflows_flag_disabled_without_audit(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start
+
+    class Settings:
+        async def get(self, key):
+            return False if key == "subworkflows.enabled" else None
+
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={
+        "parent_instance_id": "p-disabled-no-audit", "return_state": "review",
+        "subworkflow_key": "child", "depth": 1,
+    })
+    result = await handle_subworkflow_start(
+        env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()),
+        links=SqlAlchemySubworkflowLinks(sf), now=datetime.now(timezone.utc),
+        settings=Settings(),
+    )
+    assert result["reason"] == "disabled"

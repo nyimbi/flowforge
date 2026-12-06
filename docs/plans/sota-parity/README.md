@@ -43,6 +43,9 @@ Alembic revisions are numbered in the order they land. Check with `ls` before yo
 | `r5_subworkflow_links` | M3 | `workflow_instance_links` |
 | `r6_metrics_rollup` | M5 | `workflow_metrics_rollup` (and the terminal index, if missing) |
 | `r7_ai_calls` | M7 | `ai_calls` |
+| `r8_outbox_dedupe` | M1/M7 | unique outbox dedupe key |
+| `r9_subworkflow_closed_at` | M3 | `closed_at` on subworkflow links |
+| `r10_outbox_updated_at` | M5 | `updated_at` on outbox |
 
 ## Feature flags
 

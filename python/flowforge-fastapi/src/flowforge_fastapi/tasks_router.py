@@ -55,11 +55,19 @@ def build_tasks_router(
     inbox: Any | None = None,
     principal_extractor: PrincipalExtractor | None = None,
     allow_test_defaults: bool = False,
+    settings: Any | None = None,
 ) -> APIRouter:
     extractor = resolve_principal_extractor(
         principal_extractor, allow_test_defaults=allow_test_defaults, surface="build_tasks_router"
     )
-    router = APIRouter(prefix="/tasks", tags=["tasks"])
+    async def _tasks_enabled() -> None:
+        if settings is not None:
+            value = await settings.get("tasks.enabled")
+            if not value:
+                from fastapi import HTTPException
+                raise HTTPException(status_code=404, detail="tasks disabled")
+
+    router = APIRouter(prefix="/tasks", tags=["tasks"], dependencies=[Depends(_tasks_enabled)])
 
     @router.get("")
     async def list_tasks(principal: Principal = Depends(extractor)):
