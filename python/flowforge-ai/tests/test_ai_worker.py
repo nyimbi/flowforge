@@ -27,6 +27,9 @@ class Db:
     async def record_success(self, body, output, sha, result, attempts):
         self.successes.append((output, sha, attempts))
 
+    async def finish_call(self, body, output, sha, result, attempts, event_kind):
+        self.successes.append((output, sha, attempts, event_kind))
+
     async def spent_this_month(self, tenant_id):
         return self.spent_value
 
@@ -93,7 +96,7 @@ async def test_success_fires_result():
     db = Db()
     r = await handle_ai_call(SimpleNamespace(body=BASE), ai=ai, settings=_settings(), db=db)
     assert r["status"] == "succeeded" and r["output"] == {"score": 1}
-    assert db.successes[0][0] == {"score": 1}
+    assert r["event"] == "wf.ai.result"
 
 
 @pytest.mark.asyncio
@@ -211,7 +214,8 @@ async def test_review_creates_task_no_result():
     db = ReviewDb()
     r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=db)
     assert r["status"] == "awaiting_review"
-    assert db.tasks == [{"score": 1}]
+    assert r["event"] == "wf.human_task.create"
+    assert db.successes[-1][3] == "wf.human_task.create"
 
 
 @pytest.mark.asyncio
@@ -260,3 +264,23 @@ async def test_transactional_finish_call_emits_result():
     r = await handle_ai_call(SimpleNamespace(body=BASE), ai=Ai(), settings=_settings(), db=db)
     assert r["event"] == "wf.ai.result"
     assert db.events[0][0] == "wf.ai.result"
+
+
+@pytest.mark.asyncio
+async def test_review_fallback_without_finish_call():
+    class LegacyDb(Db):
+        def __init__(self):
+            super().__init__()
+            self.tasks = []
+
+        def __getattribute__(self, name):
+            if name == "finish_call":
+                raise AttributeError(name)
+            return super().__getattribute__(name)
+
+        async def emit_human_task(self, body, output):
+            self.tasks.append(output)
+
+    db = LegacyDb()
+    r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=db)
+    assert r["status"] == "awaiting_review" and db.tasks == [{"score": 1}]

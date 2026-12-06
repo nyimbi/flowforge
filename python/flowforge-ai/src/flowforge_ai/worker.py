@@ -96,11 +96,8 @@ async def handle_ai_call(envelope, *, ai, settings, metrics=None, db=None, insta
             output = json.loads(text)
         except json.JSONDecodeError:
             return await refuse("schema_mismatch")
-        if db is not None:
-            try:
-                await db.record_success(body, output, hashlib.sha256(prompt.encode()).hexdigest(), result, attempts)
-            except Exception as exc:  # pragma: no cover
-                logger.debug("success record failed: %s", exc)
+        # The success row is written through finish_call below so the call
+        # row and its event share one transaction (G-03).
         if metrics is not None:
             try:
                 metrics.emit("flowforge_ai_calls_total", 1.0, {"status": "succeeded", "reason": ""})
