@@ -93,12 +93,26 @@ def test_disabled_tenant_403():
 
 
 def test_draft_returns_proposal_not_saved():
+    from pathlib import Path
+
+    from flowforge_fastapi.registry import get_registry
+
+    root = Path(__file__).resolve().parents[3]
+    examples = root / "examples"
+    before_files = set(examples.rglob("definition.json"))
+    before_defs = len(get_registry().list())
+
     client = _client(ScriptedAi([VALID]))
     body = client.post(
         "/designer/ai/draft", json={"description": DESCRIPTION}
     ).json()
     assert body["proposal"]["key"] == "x"
     assert "id" not in body["proposal"]
+
+    after_files = set(examples.rglob("definition.json"))
+    after_defs = len(get_registry().list())
+    assert after_files == before_files
+    assert after_defs == before_defs
 
 
 def test_audit_has_no_description_text():

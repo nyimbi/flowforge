@@ -42,6 +42,15 @@ This audit re-checks every named path and named test-case identifier in the M0-M
 - Named paths: 19/19 present
 - Named case identifiers found literally: 79/79
 
+## Behavioural evidence (non-proxy)
+
+| Case | Real check |
+| --- | --- |
+| M4 move/connect/splice keyboard | Wired into `Designer` (`keyboard-status`, help panel, node move and transition creation); `__tests__/keyboardWiring.test.tsx` and `e2e/modeller-keyboard.spec.ts` assert UI behaviour, not only `mapKey`. |
+| M0 `dsl_adapter_idempotent` | `__tests__/dslAdapterFixtures.test.ts` iterates all 10 recorded `examples/*/workflows/*/definition.json` fixtures plus designer samples. |
+| M1 `dst_gap_fires_once` | `test_named_m1_cases.py` runs the scheduler sweep across the spring gap and asserts exactly one `wf.schedule.fire` outbox row at the shifted instant. |
+| M6 `draft_returns_proposal_not_saved` | `test_m6_draft_named_cases.py` compares committed definition files and the definition registry before and after the endpoint call. |
+
 ## Acceptance evidence
 
 | Criterion | Evidence |

@@ -127,6 +127,40 @@ async def test_dst_gap_fires_once():
     assert first_fire_at(trigger, now=before_gap) == shifted
     assert next_fire_after(trigger, after=before_gap) == shifted
 
+    # The sweep emits exactly one envelope for the shifted instant.
+    from sqlalchemy import select, text
+    from flowforge_sqlalchemy.models import OutboxMessage
+    from flowforge_sqlalchemy.schedule_models import WorkflowSchedule
+    from flowforge_scheduler.sweeps import sweep_schedules_once
+
+    async def check(sf):
+        async with sf() as session:
+            session.add(WorkflowSchedule(
+                id="dst-1", tenant_id="t1", def_key="d", trigger_id="daily",
+                kind="cron", spec=trigger.model_dump(mode="json"),
+                next_fire_at=shifted,
+            ))
+            await session.commit()
+        async with sf() as session:
+            emitted = await sweep_schedules_once(session, now=shifted)
+        async with sf() as session:
+            rows = (await session.execute(select(OutboxMessage))).scalars().all()
+        assert emitted == 1
+        assert len(rows) == 1 and rows[0].kind == "wf.schedule.fire"
+        assert "2026-03-08T07:00:00" in str(rows[0].body)
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        engine = create_async_engine(f"sqlite+aiosqlite:///{tmp}/dst.db", future=True)
+        from flowforge_sqlalchemy import Base
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        await check(sf)
+        await engine.dispose()
+
 
 @pytest.mark.asyncio
 async def test_handle_schedule_fire_duplicate_suppressed():

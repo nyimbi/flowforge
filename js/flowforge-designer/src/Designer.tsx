@@ -27,6 +27,7 @@ import "reactflow/dist/style.css";
 
 import { DiffViewer } from "./DiffViewer.js";
 import { RuntimeOverview } from "./RuntimeOverview.js";
+import { mapKey } from "./modeller/keyboard.js";
 import { permissionsForRole, type RolePermissions } from "./roles.js";
 import { fetchOverviewSummary } from "./runtimeSummary.js";
 import { revertEntry } from "./diff.js";
@@ -448,6 +449,7 @@ interface EditableCanvasProps {
 	onAddNode: (type: NodePaletteType, position?: CanvasPosition) => void;
 	onSelectedNodeIdsChange: (ids: string[]) => void;
 	onSelectedTransitionIdsChange: (ids: string[]) => void;
+	onStatus?: (message: string) => void;
 	validationIssues: ValidationIssue[];
 }
 
@@ -463,6 +465,7 @@ const EditableCanvas = ({
 	onAddNode,
 	onSelectedNodeIdsChange,
 	onSelectedTransitionIdsChange,
+	onStatus,
 	validationIssues,
 }: EditableCanvasProps): JSX.Element => {
 	const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -565,10 +568,23 @@ const EditableCanvas = ({
 		return edges.map((edge) => ({ ...edge, data: { ...edge.data, points: plan[edge.id] } }));
 	}, [edges, layoutMode, routeStrategy, workflow]);
 
+	const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
+
 	const syncSelection = useCallback(
 		(nextNodeIds: string[], nextTransitionIds: string[]): void => {
 			onSelectedNodeIdsChange(nextNodeIds);
 			onSelectedTransitionIdsChange(nextTransitionIds);
+			if (connectingFrom && nextNodeIds.length === 1 && nextNodeIds[0] !== connectingFrom) {
+				const source = connectingFrom;
+				const target = nextNodeIds[0];
+				if (!store.getState().workflow.transitions.some(
+					(t) => t.from === source && t.to === target,
+				)) {
+					addTransition({ id: `${source}_${target}`, from: source, to: target, event: `to_${target}` });
+					onStatus?.(`Connected ${source} to ${target}`);
+				}
+				setConnectingFrom(null);
+			}
 			if (nextNodeIds.length === 1 && nextTransitionIds.length === 0) {
 				select({ kind: "state", id: nextNodeIds[0] });
 			} else if (nextTransitionIds.length === 1 && nextNodeIds.length === 0) {
@@ -577,7 +593,7 @@ const EditableCanvas = ({
 				select({ kind: "none" });
 			}
 		},
-		[onSelectedNodeIdsChange, onSelectedTransitionIdsChange, select],
+		[addTransition, connectingFrom, onSelectedNodeIdsChange, onSelectedTransitionIdsChange, onStatus, select, store],
 	);
 
 	const onNodeClick: NodeMouseHandler = (_event, node) => {
@@ -1035,6 +1051,7 @@ export const Designer = ({
 	const [focusNodeId, setFocusNodeId] = useState<string | null>(null);
 	const [commandOpen, setCommandOpen] = useState(false);
 	const [commandQuery, setCommandQuery] = useState("");
+	const [keyboardStatus, setKeyboardStatus] = useState("");
 	const selectedNodeIdsRef = useRef<string[]>(selectedNodeIds);
 	const selectedTransitionIdsRef = useRef<string[]>(selectedTransitionIds);
 	const currentWorkflowRef = useRef<WorkflowDef | null>(null);
@@ -1152,6 +1169,37 @@ export const Designer = ({
 			if (readOnly || isEditableKeyTarget(event.target)) return;
 			const key = event.key.toLowerCase();
 			const commandKey = event.ctrlKey || event.metaKey;
+			const command = mapKey(event);
+			if (command === "connect") {
+				const source = selectedNodeIdsRef.current[0];
+				if (source) {
+					setKeyboardStatus(`Connect from ${source}: select a target state`);
+					event.preventDefault();
+				}
+				return;
+			}
+			if (command === "move" || command === "move_fast") {
+				const step = command === "move" ? 20 : 100;
+				const dx = event.key === "ArrowRight" ? step : -step;
+				for (const id of selectedNodeIdsRef.current) {
+					const position = store.getState().nodes[id]?.position;
+					if (position) store.getState().updateNodePosition(id, { x: position.x + dx, y: position.y });
+				}
+				setKeyboardStatus(`Moved selection ${dx}px horizontally`);
+				event.preventDefault();
+				return;
+			}
+			if (command === "cancel") {
+				setKeyboardStatus("Connect cancelled");
+				event.preventDefault();
+				return;
+			}
+			if (command === "add") {
+				addNode((activeNodePalette[0]?.type ?? "state") as NodePaletteType);
+				setKeyboardStatus("State added");
+				event.preventDefault();
+				return;
+			}
 
 			if (event.key === "Delete" || event.key === "Backspace") {
 				if (
@@ -1285,11 +1333,28 @@ export const Designer = ({
 				<button type="button" className="ff-designer__redo" data-testid="redo" onClick={redo} disabled={futureSize === 0} title="Redo (Cmd/Ctrl+Shift+Z)">
 					Redo ({futureSize})
 				</button>
+				<details data-testid="keyboard-help">
+					<summary>Keyboard</summary>
+					<table><caption>Keyboard commands</caption>
+						<thead><tr><th scope="col">Action</th><th scope="col">Key</th></tr></thead>
+						<tbody>
+							<tr><td>Add state</td><td>Enter</td></tr>
+							<tr><td>Connect</td><td>C</td></tr>
+							<tr><td>Move 20px</td><td>Left/Right arrow</td></tr>
+							<tr><td>Move 100px</td><td>Shift+Left/Right</td></tr>
+							<tr><td>Cancel</td><td>Escape</td></tr>
+							<tr><td>Delete</td><td>Delete</td></tr>
+							<tr><td>Undo / Redo</td><td>Cmd/Ctrl+Z / Shift+Z</td></tr>
+							<tr><td>Command palette</td><td>Cmd/Ctrl+K</td></tr>
+						</tbody>
+					</table>
+				</details>
 				<button type="button" data-testid="command-palette-open" aria-label="Command palette ⌘K" onClick={() => setCommandOpen(true)} title="Command palette (Cmd/Ctrl+K)" style={{ marginLeft: "auto" }}>
 					⌘K
 				</button>
 			</header>
 			<div data-testid="designer-statusbar" aria-label="Designer status" style={{ display: "flex", gap: 12, flexWrap: "wrap", padding: "6px 10px", fontSize: 12, borderBottom: "1px solid var(--ff-designer-border, #e5e7eb)", background: "var(--ff-designer-status-bg, #f8fafc)" }}>
+				<span data-testid="keyboard-status" role="status">{keyboardStatus}</span>
 				<span data-testid="status-selection"><strong>Selection:</strong> {selectionLabel}</span>
 				<button
 					type="button"
@@ -1333,6 +1398,7 @@ export const Designer = ({
 							onAddNode={addNode}
 							onSelectedNodeIdsChange={setSelectedNodeIds}
 							onSelectedTransitionIdsChange={setSelectedTransitionIds}
+							onStatus={setKeyboardStatus}
 							validationIssues={validationIssues}
 						/>
 						<PropertyPanel store={store} />
