@@ -118,6 +118,43 @@ _CSS = r"""
   box-sizing: border-box;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #020617;
+  --surface: #0f172a;
+  --surface-muted: #111827;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: #1e293b;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 8px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+}
+.skip-link:focus { left: 8px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-toggle { min-height: 32px; }
+.empty { display: grid; gap: 4px; }
+.empty span { color: var(--muted); font-size: 0.875rem; }
+
 html {
   min-height: 100%;
 }
@@ -649,6 +686,20 @@ pre {
 
 _JS = r"""
 document.addEventListener("DOMContentLoaded", () => {
+  const stored = window.localStorage.getItem("ff-dashboard-theme");
+  if (stored === "light" || stored === "dark") {
+    document.documentElement.dataset.theme = stored;
+  } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+    document.documentElement.dataset.theme = "dark";
+  }
+  const toggle = document.querySelector("[data-theme-toggle]");
+  if (toggle) {
+    toggle.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = next;
+      window.localStorage.setItem("ff-dashboard-theme", next);
+    });
+  }
   for (const row of document.querySelectorAll("[data-href]")) {
     row.addEventListener("click", (event) => {
       if (event.target.closest("a, button, input, select, textarea")) return;
@@ -747,10 +798,20 @@ def _table(
     *,
     empty: str = "No data",
     row_hrefs: list[str] | None = None,
+    caption: str | None = None,
+    sort: Mapping[str, str] | None = None,
 ) -> str:
     if not rows:
-        return f'<div class="empty">{_h(empty)}</div>'
-    head = "".join(f"<th>{_h(header)}</th>" for header in headers)
+        return (
+            f'<div class="empty" role="status"><strong>{_h(empty)}</strong>'
+            '<span>Adjust the filters or create new work to see results here.</span></div>'
+        )
+    sort_state = sort or {}
+    head_parts = []
+    for name in headers:
+        sort_attr = f' aria-sort="{_h(sort_state[name])}"' if name in sort_state else ""
+        head_parts.append(f'<th scope="col"{sort_attr}>{_h(name)}</th>')
+    head = "".join(head_parts)
     body = []
     for index, row in enumerate(rows):
         href = row_hrefs[index] if row_hrefs and index < len(row_hrefs) else ""
@@ -764,6 +825,7 @@ def _table(
     return f"""<div class="card table-card">
   <div class="table-scroll">
     <table>
+      {f"<caption>{_h(caption)}</caption>" if caption else ""}
       <thead><tr>{head}</tr></thead>
       <tbody>{''.join(body)}</tbody>
     </table>
@@ -808,6 +870,35 @@ def _pagination(
 </nav>"""
 
 
+_SORT_LABELS = {
+    "id": "ID", "def_key": "Definition", "state": "State",
+    "tenant_id": "Tenant", "created_at": "Created", "updated_at": "Updated",
+}
+
+
+def _normalize_sort(sort: str) -> tuple[str, str]:
+    """Map a user-supplied sort to an allow-listed column and direction."""
+    column, _, direction = sort.partition(":")
+    if column not in _SORT_LABELS:
+        column = "updated_at"
+    return column, "asc" if direction == "asc" else "desc"
+
+
+def _sort_state(sort: str) -> dict[str, str]:
+    column, direction = _normalize_sort(sort)
+    return {_SORT_LABELS[column]: "ascending" if direction == "asc" else "descending"}
+
+
+def _sort_options(current: str) -> str:
+    out = []
+    for column, label in _SORT_LABELS.items():
+        for direction in ("asc", "desc"):
+            value = f"{column}:{direction}"
+            selected = " selected" if value == current else ""
+            out.append(f'<option value="{_h(value)}"{selected}>{_h(label)} ({_h(direction)})</option>')
+    return "".join(out)
+
+
 def _render_page(
     title: str,
     content: str,
@@ -843,6 +934,7 @@ def _render_page(
   <style>{_CSS}</style>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="shell">
     <header class="topbar">
       <div class="topbar-inner">
@@ -851,10 +943,12 @@ def _render_page(
           <span class="brand-subtitle">Operations Dashboard</span>
         </a>
         <nav class="nav" aria-label="Dashboard">{nav}</nav>
+        <button class="theme-toggle" type="button" data-theme-toggle
+          aria-label="Toggle dark mode">Theme</button>
         <div class="timestamp">{_h(now)}</div>
       </div>
     </header>
-    <main class="page">
+    <main class="page" id="main" tabindex="-1">
       <div class="page-header">
         <div>
           <p class="page-kicker">flowforge</p>
@@ -1372,6 +1466,8 @@ def make_dashboard_router(
         state: str,
         page: int,
         limit: int,
+        sort: str = "updated_at:desc",
+        q: str = "",
     ) -> dict[str, Any]:
         page, limit, offset = _normalize_page(page, limit, page_size)
         parts: list[str] = []
@@ -1382,11 +1478,16 @@ def make_dashboard_router(
         if state:
             parts.append("state = :state")
             params["state"] = state
+        if q:
+            parts.append("(id LIKE :q OR def_key LIKE :q OR state LIKE :q)")
+            params["q"] = "%" + q + "%"
         where = (" WHERE " + " AND ".join(parts)) if parts else ""
+        sort_column, direction = _normalize_sort(sort)
+        order = "ASC" if direction == "asc" else "DESC"
         rows = await _query(
             "SELECT id, def_key AS workflow_def, state, tenant_id, created_at, updated_at "
             "FROM workflow_instances" + where +
-            " ORDER BY created_at DESC LIMIT :limit OFFSET :offset",
+            f" ORDER BY {sort_column} {order} LIMIT :limit OFFSET :offset",
             params,
         )
         total = int(
@@ -1710,9 +1811,18 @@ def make_dashboard_router(
         state: str = "",
         page: int = 1,
         limit: int = 0,
+        sort: str = "updated_at:desc",
+        q: str = "",
         tenant_id: str = Depends(_tenant_dep),
     ) -> HTMLResponse:
-        page_data = await _instance_page(tenant_id=tenant_id, state=state, page=page, limit=limit)
+        # Reflect the normalized sort in both the data query and the controls,
+        # so an invalid/tampered value never leaves the UI out of sync.
+        sort_column, sort_direction = _normalize_sort(sort)
+        sort = f"{sort_column}:{sort_direction}"
+        page_data = await _instance_page(
+            tenant_id=tenant_id, state=state, page=page, limit=limit,
+            sort=sort, q=q,
+        )
         rows = page_data["items"]
         pagination = page_data["pagination"]
         page = int(pagination["page"])
@@ -1751,6 +1861,16 @@ def make_dashboard_router(
     <select id="state" name="state">{options}</select>
   </div>
   <div class="field">
+    <label for="q">Search</label>
+    <input id="q" name="q" type="search" value="{_h(q)}" placeholder="ID, definition or state">
+  </div>
+  <div class="field">
+    <label for="sort">Sort</label>
+    <select id="sort" name="sort">
+      {_sort_options(sort)}
+    </select>
+  </div>
+  <div class="field">
     <label for="limit">Limit</label>
     <input id="limit" name="limit" type="number" min="1" max="200" value="{_h(limit)}">
   </div>
@@ -1758,8 +1878,13 @@ def make_dashboard_router(
   <button class="button" type="submit">Filter</button>
   <a class="button secondary" href="{_h(prefix + "/instances")}">Reset</a>
 </form>
-{_table(["ID", "workflow_def", "State", "tenant_id", "created_at", "updated_at"], table_rows, empty="No instances found", row_hrefs=row_hrefs)}
-{_pagination(path=prefix + "/instances", page=page, limit=limit, total=total, extra={"state": state})}"""
+{_table(
+    ["ID", "Definition", "State", "Tenant", "Created", "Updated"], table_rows,
+    empty="No instances found", row_hrefs=row_hrefs, caption="Workflow instances",
+    sort=_sort_state(sort),
+)}
+{_pagination(path=prefix + "/instances", page=page, limit=limit, total=total,
+             extra={"state": state, "q": q, "sort": sort})}"""
         return HTMLResponse(_render_page("Instances", content, "instances", prefix=prefix))
 
     # ------------------------------------------------------------------
@@ -1868,7 +1993,11 @@ def make_dashboard_router(
   <a class="button{' secondary' if status != 'pending' else ''}" href="{_h(pending_href)}">Pending</a>
   <a class="button{' secondary' if status != 'resolved' else ''}" href="{_h(resolved_href)}">Resolved</a>
 </div>
-{_table(["ID", "tenant_id", "Kind", "Ref", "Note", "Status", "created_at", "resolved_at"], table_rows, empty="No tasks found")}"""
+{_table(
+    ["ID", "Tenant", "Kind", "Ref", "Note", "Status", "Created", "Resolved"],
+    table_rows, empty="No tasks found", caption="Human tasks",
+    sort={str(status): "ascending"},
+)}"""
         return HTMLResponse(_render_page("Tasks", content, "tasks", prefix=prefix))
 
     # ------------------------------------------------------------------
@@ -1928,7 +2057,7 @@ def make_dashboard_router(
   <button class="button" type="submit">Filter</button>
   <a class="button secondary" href="{_h(prefix + "/audit")}">Reset</a>
 </form>
-{_table(["kind", "subject_kind", "subject_id", "actor_user_id", "occurred_at"], table_rows, empty="No audit events found")}
+{_table(["kind", "subject_kind", "subject_id", "actor_user_id", "occurred_at"], table_rows, empty="No audit events found", caption="Audit events")}
 {_pagination(path=prefix + "/audit", page=page, limit=limit, total=total, extra={"kind": kind})}"""
         return HTMLResponse(_render_page("Audit", content, "audit", prefix=prefix))
 

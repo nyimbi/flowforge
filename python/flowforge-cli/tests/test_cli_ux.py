@@ -101,3 +101,72 @@ def test_lint_jtbd_help_has_example_epilog() -> None:
 
 	assert result.exit_code == 0, result.output
 	assert "--example" in unstyle(result.output)
+
+
+# --- Lifecycle commands and output controls (CLI UX audit 2026-07-08) ---
+
+def test_version_prints_version() -> None:
+	result = runner.invoke(app, ["version"])
+
+	assert result.exit_code == 0
+	assert "flowforge" in result.output and "python" in result.output
+
+
+def test_version_unknown_package(monkeypatch) -> None:
+	import flowforge_cli.commands.lifecycle as lifecycle
+
+	def _missing(_name):
+		raise lifecycle.PackageNotFoundError(_name)
+
+	monkeypatch.setattr(lifecycle, "package_version", _missing)
+	result = runner.invoke(app, ["version"])
+
+	assert result.exit_code == 0 and "unknown" in result.output
+
+
+def test_doctor_reports_checks() -> None:
+	result = runner.invoke(app, ["doctor"])
+
+	assert "python 3.11" in result.output
+	assert "package typer" in result.output
+	assert result.exit_code in (0, 1)
+
+
+def test_doctor_success_and_quiet(monkeypatch) -> None:
+	monkeypatch.setenv("FLOWFORGE_DATABASE_URL", "sqlite:///:memory:")
+	result = runner.invoke(app, ["doctor"])
+	assert result.exit_code == 0 and "Environment ready" in result.output
+	quiet = runner.invoke(app, ["--quiet", "doctor"])
+	assert quiet.exit_code == 0 and "Environment ready" not in quiet.output
+
+
+def test_doctor_missing_import(monkeypatch) -> None:
+	import builtins
+
+	import flowforge_cli.commands.lifecycle as lifecycle
+
+	real_import = builtins.__import__
+
+	def _blocked(name, *args, **kwargs):
+		if name == "rich":
+			raise ImportError("blocked")
+		return real_import(name, *args, **kwargs)
+
+	monkeypatch.setattr(builtins, "__import__", _blocked)
+	monkeypatch.delenv("FLOWFORGE_DATABASE_URL", raising=False)
+	result = runner.invoke(app, ["doctor"])
+
+	assert result.exit_code == 1 and "package rich" in result.output
+
+
+def test_completion_prints_shell_setup() -> None:
+	for shell in ("bash", "zsh", "fish"):
+		result = runner.invoke(app, ["completion", "--shell", shell])
+		assert result.exit_code == 0
+		assert "_FLOWFORGE_COMPLETE" in result.output
+
+
+def test_no_color_option_is_accepted() -> None:
+	result = runner.invoke(app, ["--no-color", "version"])
+
+	assert result.exit_code == 0

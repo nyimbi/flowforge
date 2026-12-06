@@ -8,11 +8,12 @@ root app — keeps imports cheap and makes the wiring obvious.
 
 from __future__ import annotations
 
+import os
 from typing import Annotated
 
 import typer
 
-from ._ux import configure_verbosity, error, install_rich_echo, verbose
+from ._ux import configure_verbosity, console, err_console, error, install_rich_echo, verbose
 
 install_rich_echo(typer)
 
@@ -26,6 +27,7 @@ from .commands import (
 	generate_llmtxt,
 	lint_jtbd,
 	jtbd_ai_draft,
+	lifecycle,
 	jtbd_bundle_fork,
 	jtbd_compliance_lint,
 	jtbd_desktop,
@@ -100,6 +102,10 @@ def root_options(
 			help="Suppress non-error output for scripts (bool, default: false).",
 		),
 	] = False,
+	no_color: Annotated[
+		bool,
+		typer.Option("--no-color", help="Disable color output (respects NO_COLOR)."),
+	] = False,
 ) -> None:
 	"""Configure global output controls for every command."""
 
@@ -111,10 +117,14 @@ def root_options(
 		)
 		raise typer.Exit(2)
 	configure_verbosity(verbose=verbose_flag, quiet=quiet)
+	if no_color or os.environ.get("NO_COLOR"):
+		console.no_color = True
+		err_console.no_color = True
 	verbose("verbose output enabled")
 
 
 # Each module owns one command; this loop keeps wiring obvious.
+lifecycle.register(app)
 status.register(app)
 new.register(app)
 new_workflow.register(app)

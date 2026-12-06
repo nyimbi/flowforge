@@ -1,0 +1,27 @@
+# SOTA capability implementation status
+
+`docs/sota-research.md` is a June 2026 competitive snapshot, not a committed checklist. This file records what is actually implemented now, with repository evidence.
+
+| Capability from the research matrix | Status | Evidence |
+| --- | --- | --- |
+| State machine, fork/join, saga, outbox, rollback, concurrent fire | Implemented | `python/flowforge-core/src/flowforge/engine/` |
+| Cron/interval/once triggers and sweeps | Implemented | `python/flowforge-scheduler/` |
+| AI/LLM workflow step, governance, review, replay | Implemented | `python/flowforge-ai/`, M7 specs |
+| AI-assisted process design | Implemented | `js/flowforge-designer/src/aiPanel.tsx` (`AiDraftPanel`), designer AI router |
+| Human task inbox, assignment, delegation, SLA escalation | Implemented | `python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/task_inbox.py`, `python/flowforge-fastapi/src/flowforge_fastapi/tasks_router.py` |
+| Real-time process monitoring dashboard | Implemented | FastAPI dashboard + `@flowforge/ops-console` + workspace SSE/resync |
+| Immutable tamper-evident audit | Implemented | `python/flowforge-audit-pg/`, audit ratchets |
+| RBAC/ABAC, RLS, signed audit, multi-tenancy | Implemented | ports + adapters; `make audit-2026-conformance-p0` |
+| Tracing, metrics, replay, conformance suite | Implemented | flowforge-otel/otel packages, replay simulator, conformance tests |
+| CLI + code generation + cross-runtime parity + deterministic regen | Implemented | `python/flowforge-cli/`, `scripts/check_all.sh` |
+| Sub-workflows, child isolation, close policies | Implemented | M3 specs + `test_subworkflow_links.py` |
+| Process versioning/deployment lifecycle | Partial | definition versions pinned at spawn; no deployment pipeline |
+| BPMN 2.0 compliance | Partial | subset import/export + fidelity check, not full BPMN |
+| Mobile-ready task UI | Partial | responsive React views; no native mobile app |
+| Webhook/event-bus triggers, connectors, document processing | Partial | runtime HTTP + outbox/notify + document ports; no Kafka/SQS/OCR adapters |
+| SSO/OAuth2/SAML federation | Partial | auth ports and static resolvers; no external IdP integration |
+| Agentic/MCP tool calling, iPaaS marketplace, RPA | Not implemented | no adapter or package |
+| Process mining, custom KPI/report builder, predictive analytics | Not implemented | rollup/process panel only |
+| Managed SaaS, blue/green/canary deployment | Not implemented | self-hosted workspace only |
+
+Conclusion: **not every capability** from the competitive research is implemented. The sota-parity plan deliberately scoped a portable framework plus AI/task/dashboard parity; those named units are complete. The remaining rows are product-strategy decisions, not unfinished work items in the plan.
