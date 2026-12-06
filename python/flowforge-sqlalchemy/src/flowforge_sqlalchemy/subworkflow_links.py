@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import String
+from sqlalchemy import Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, UuidStr
@@ -36,6 +36,15 @@ class WorkflowInstanceLink(Base):
         __import__("sqlalchemy").DateTime(timezone=True), nullable=True, default=None
     )
     created_at: Mapped[datetime] = mapped_column(__import__("sqlalchemy").DateTime(timezone=True), nullable=False, default=_utcnow)
+
+    __table_args__ = (
+        Index(
+            "uq_wil_one_running", "parent_instance_id", "state",
+            unique=True, postgresql_where=__import__("sqlalchemy").text(
+                "status = 'running'"
+            ),
+        ),
+    )
 
 
 class SqlAlchemySubworkflowLinks:

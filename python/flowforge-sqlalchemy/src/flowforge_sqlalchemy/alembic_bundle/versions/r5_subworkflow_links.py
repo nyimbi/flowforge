@@ -28,6 +28,12 @@ def upgrade() -> None:
     )
     op.create_index("ix_wil_parent", "workflow_instance_links", ["parent_instance_id"])
     op.create_index("ix_wil_child", "workflow_instance_links", ["child_instance_id"])
+    # One running child per (parent instance, parent state) (decision W-02).
+    op.create_index(
+        "uq_wil_one_running", "workflow_instance_links",
+        ["parent_instance_id", "state"], unique=True,
+        postgresql_where=sa.text("status = 'running'"),
+    )
 
 
 def downgrade() -> None:
