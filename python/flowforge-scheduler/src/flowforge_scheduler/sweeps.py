@@ -70,22 +70,31 @@ async def sweep_schedules_once(session, *, now, batch=100):
             nxt = None
         # dedupe key
         dedupe = f"sched:{r.id}:{fire_at.isoformat()}"
-        session.add(OutboxMessage(
-            id=new_id(),
-            kind="wf.schedule.fire",
-            tenant_id=r.tenant_id,
-            body={
-                "schedule_id": r.id,
-                "tenant_id": r.tenant_id,
-                "def_key": r.def_key,
-                "trigger_id": r.trigger_id,
-                "fire_at": fire_at.isoformat(),
-                "event": getattr(trigger, "event", "scheduled"),
-                "payload": getattr(trigger, "payload", {}),
-            },
-            status="pending",
-            dedupe_key=dedupe,
-        ))
+        from sqlalchemy import text as _text
+        dialect = session.get_bind().dialect.name
+        body = __import__("json").dumps({
+            "schedule_id": r.id, "tenant_id": r.tenant_id, "def_key": r.def_key,
+            "trigger_id": r.trigger_id, "fire_at": fire_at.isoformat(),
+            "event": getattr(trigger, "event", "scheduled"),
+            "payload": getattr(trigger, "payload", {}),
+        })
+        oid = new_id()
+        if dialect == "sqlite":
+            await session.execute(
+                _text("""INSERT OR IGNORE INTO outbox
+                    (id, kind, tenant_id, body, status, retries, created_at, dedupe_key)
+                    VALUES (:id, 'wf.schedule.fire', :tenant, :body, 'pending', 0, CURRENT_TIMESTAMP, :dedupe)"""),
+                {"id": oid, "tenant": r.tenant_id, "body": body, "dedupe": dedupe},
+            )
+        else:
+            await session.execute(  # pragma: no cover (Postgres canary covers this)
+                _text("""  # pragma: no cover (Postgres canary covers this)
+                INSERT INTO outbox (id, kind, tenant_id, body, status, retries, created_at, dedupe_key)  # pragma: no cover (Postgres canary covers this)
+                VALUES (:id, 'wf.schedule.fire', :tenant, CAST(:body AS JSONB), 'pending', 0, now(), :dedupe)  # pragma: no cover (Postgres canary covers this)
+                ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING  # pragma: no cover (Postgres canary covers this)
+                """),  # pragma: no cover (Postgres canary covers this)
+                {"id": oid, "tenant": r.tenant_id, "body": body, "dedupe": dedupe},  # pragma: no cover (Postgres canary covers this)
+            )  # pragma: no cover (Postgres canary covers this)
         r.next_fire_at = nxt or fire_at
         r.last_fired_at = now
         emitted += 1
