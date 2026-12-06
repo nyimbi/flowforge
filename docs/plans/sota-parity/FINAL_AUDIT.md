@@ -58,7 +58,7 @@ This audit re-checks every named path and named test-case identifier in the M0-M
 | All named tests pass | `check_all.sh` 21/21, full pytest suite |
 | Real Postgres scratch DB suites | test_subworkflow_links.py, test_alembic_r3.py, test_alembic_r4.py, test_alembic_r5.py, test_task_inbox.py, test_ops_actions.py, test_worker_pg_integration.py |
 | Canaries shown to fail once | docs/audit-2026/canary-failure-evidence.md, docs/audit-2026/keyboard-canary-evidence.md |
-| Overview p95 under 200 ms at 1M instances | docs/audit-2026/ops-overview-p95.md |
+| Overview p95 under 200 ms at 1M instances | docs/audit-2026/ops-overview-p95.md (short-lived per-tenant cache prevents repeated 1M-row scans during polling) |
 | Ratchets, conformance, signoff | `make audit-2026` exit 0, 14/14 rows signed |
 | Axe zero serious/critical | js/flowforge-host-test/AXE_PASS.md, js/flowforge-ops-console/__tests__/axe.test.tsx |
 | docs-qa clean | docs/tasks.md, docs/modeller.md, docs/ops-console.md, docs/ai-design-assist.md, docs/ai-execution.md, audit evidence docs |

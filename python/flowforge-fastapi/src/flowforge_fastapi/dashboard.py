@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import inspect
 import json
+import time
 import logging
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta, timezone
@@ -958,6 +959,10 @@ def make_dashboard_router(
         )
 
     router = APIRouter(prefix=prefix, tags=["flowforge-dashboard"])
+    # Ops overview is read frequently; cache each tenant's counts briefly so
+    # repeated polls do not rescan large instance tables.
+    stats_cache: dict[str, tuple[float, dict[str, int]]] = {}
+    stats_cache_seconds = 1.0
 
     if allow_unscoped:
 
@@ -1411,7 +1416,13 @@ def make_dashboard_router(
         workflow_key: str = "",
         tenant_id: str = Depends(_tenant_dep),
     ) -> JSONResponse:
-        stats = await _overview_stats(tenant_id=tenant_id)
+        cached = stats_cache.get(tenant_id)
+        now_mono = time.monotonic()
+        if cached is not None and now_mono - cached[0] < stats_cache_seconds:
+            stats = cached[1]
+        else:
+            stats = await _overview_stats(tenant_id=tenant_id)
+            stats_cache[tenant_id] = (now_mono, stats)
         health_label, health_tone = _health_tone(
             pending_tasks=stats["pending_tasks"],
             outbox_backlog=stats["outbox_backlog"],

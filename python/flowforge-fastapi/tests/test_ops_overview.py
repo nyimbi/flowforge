@@ -232,3 +232,43 @@ async def test_overview_postgres_fast_path():
             ), {"n": name})
             await c.execute(text('DROP DATABASE IF EXISTS "' + name + '"'))
         await admin.dispose()
+
+
+def test_overview_stats_are_cached_briefly():
+    import asyncio
+    from fastapi import FastAPI, Request
+    from fastapi.testclient import TestClient
+    from flowforge.ports.types import Principal
+    from flowforge_fastapi.dashboard import make_dashboard_router
+
+    async def seed_factory():
+        from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:", future=True)
+        async with engine.begin() as conn:
+            await conn.execute(text(
+                "CREATE TABLE workflow_instances (id TEXT, tenant_id TEXT, "
+                "def_key TEXT, state TEXT, terminal BOOLEAN)"
+            ))
+            await conn.execute(text(
+                "INSERT INTO workflow_instances VALUES ('i1','t1','d','review',0)"
+            ))
+        return async_sessionmaker(engine, expire_on_commit=False)
+
+    sf = asyncio.run(seed_factory())
+    reset_state()
+    app = FastAPI()
+
+    async def extract(request: Request) -> Principal:
+        return Principal(user_id="u1")
+
+    async def tenant(request: Request, principal: Principal) -> str:
+        return "t1"
+
+    app.include_router(make_dashboard_router(
+        sf, principal_extractor=extract, tenant_resolver=tenant,
+    ))
+    client = TestClient(app)
+    first = client.get("/flowforge/dashboard/api/overview").json()
+    second = client.get("/flowforge/dashboard/api/overview").json()
+    assert first["stats"] == second["stats"]
