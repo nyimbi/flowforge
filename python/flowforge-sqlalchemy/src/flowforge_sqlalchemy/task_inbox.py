@@ -16,9 +16,11 @@ from flowforge.ports.task_inbox import (
     TaskConflict,
     TaskNotFound,
     TaskNotAllowed,
+    TaskInvalid,
+    FieldError,
     TaskStatus,
 )
-from .human_task_models import HumanTask, HumanTaskCandidate
+from .human_task_models import HumanTask, HumanTaskCandidate, HumanTaskDelegation
 
 
 def _uuid7() -> str:
@@ -155,10 +157,22 @@ class SqlAlchemyTaskInbox:
             row = await s.get(HumanTask, task_id)
             if row is None or row.tenant_id != tenant_id:
                 raise TaskNotFound(task_id)
-            if row.assignee_id != principal_id:
-                raise TaskNotAllowed("not assignee")
+            caller_ok = row.assignee_id == principal_id
+            if not caller_ok:
+                delegate = await s.execute(
+                    select(HumanTaskDelegation).where(
+                        HumanTaskDelegation.task_id == task_id,
+                        HumanTaskDelegation.to_principal_id == principal_id,
+                        HumanTaskDelegation.until > now,
+                    )
+                )
+                caller_ok = delegate.scalars().first() is not None
+            if not caller_ok:
+                raise TaskNotAllowed("not assignee or delegate")
             if row.status != "claimed":
                 raise TaskConflict("not claimed")  # pragma: no cover
+            if decision not in (row.allowed_events or []):
+                raise TaskInvalid(errors=[FieldError("decision", "enum", "decision not allowed")])
             row.status = "completed"
             row.form_values = dict(values)
             row.version += 1
@@ -190,18 +204,30 @@ class SqlAlchemyTaskInbox:
             return self._to_view(row)
 
     async def delegate(self, *, task_id, tenant_id, from_principal_id, to_principal_id, until, now):
+        from datetime import timedelta
+        if until is None or until <= now:
+            raise TaskInvalid(errors=[FieldError("until", "format", "until must be in the future")])
+        if until - now > timedelta(days=14):
+            raise TaskInvalid(errors=[FieldError("until", "max", "delegation exceeds 14 days")])
         async with self._sf() as s:
             row = await s.get(HumanTask, task_id)
             if row is None or row.tenant_id != tenant_id:
                 raise TaskNotFound(task_id)
             if row.assignee_id != from_principal_id:
                 raise TaskNotAllowed("not assignee")
-            # record delegation (no-op persistence beyond task state for now)
-            row.assignee_id = to_principal_id
-            row.version += 1
+            s.add(HumanTaskDelegation(
+                id=_uuid7(), task_id=task_id, from_principal_id=from_principal_id,
+                to_principal_id=to_principal_id, until=until,
+            ))
             await s.commit()
-            await s.refresh(row)
-            return None
+        if self._audit is not None:
+            try:
+                from flowforge.ports.types import AuditEvent
+                await self._audit.record(AuditEvent(kind="task.delegated", subject_kind="human_task", subject_id=task_id, tenant_id=tenant_id, actor_user_id=from_principal_id, payload={"to": to_principal_id}))
+            except Exception as exc:  # pragma: no cover
+                import logging
+                logging.getLogger(__name__).debug("task.delegated audit failed: %s", exc)
+        return None
 
 
 async def handle_human_task_create(env, *, inbox: SqlAlchemyTaskInbox, rbac, now):

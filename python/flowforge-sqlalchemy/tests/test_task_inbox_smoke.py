@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 import pytest_asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from flowforge.ports.task_inbox import HumanTaskSpec
@@ -105,8 +105,8 @@ async def test_reassign_and_delegate(inbox):
     with pytest.raises(TaskNotFound):
         await inbox.reassign(task_id="00000000-0000-7000-8000-000000000099", tenant_id="t1", to_principal_id="u2", now=datetime.now(timezone.utc))
     with pytest.raises(TaskNotAllowed):
-        await inbox.delegate(task_id=tid, tenant_id="t1", from_principal_id="u1", to_principal_id="u3", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))
-    await inbox.delegate(task_id=tid, tenant_id="t1", from_principal_id="u2", to_principal_id="u3", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))
+        await inbox.delegate(task_id=tid, tenant_id="t1", from_principal_id="u1", to_principal_id="u3", until=datetime.now(timezone.utc) + timedelta(days=1), now=datetime.now(timezone.utc))
+    await inbox.delegate(task_id=tid, tenant_id="t1", from_principal_id="u2", to_principal_id="u3", until=datetime.now(timezone.utc) + timedelta(days=1), now=datetime.now(timezone.utc))
 
 
 @pytest.mark.asyncio
@@ -131,7 +131,7 @@ async def test_wrong_tenant_complete_delegate(inbox):
     with pytest.raises(TaskNotFound):
         await inbox.complete(task_id=tid, tenant_id="t2", principal_id="u1", decision="approve", values={}, now=datetime.now(timezone.utc))
     with pytest.raises(TaskNotFound):
-        await inbox.delegate(task_id=tid, tenant_id="t2", from_principal_id="u1", to_principal_id="u2", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))
+        await inbox.delegate(task_id=tid, tenant_id="t2", from_principal_id="u1", to_principal_id="u2", until=datetime.now(timezone.utc) + timedelta(days=1), now=datetime.now(timezone.utc))
 
 
 @pytest.mark.asyncio
