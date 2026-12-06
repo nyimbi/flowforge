@@ -1,0 +1,20 @@
+{
+  "key": "parent",
+  "version": "1",
+  "subject_kind": "s",
+  "initial_state": "start",
+  "states": [
+    {"name": "start", "kind": "automatic"},
+    {"name": "waiting", "kind": "subworkflow", "subworkflow_key": "child",
+     "subworkflow_close": "request_cancel",
+     "subworkflow_input": {"claim_ref": "context.claim_id"},
+     "subworkflow_output": {"result": "context.score"}},
+    {"name": "done", "kind": "terminal_success"},
+    {"name": "failed", "kind": "terminal_fail"}
+  ],
+  "transitions": [
+    {"id": "t0", "from_state": "start", "to_state": "waiting", "event": "begin"},
+    {"id": "t1", "from_state": "waiting", "to_state": "done", "event": "subworkflow_complete"},
+    {"id": "t2", "from_state": "waiting", "to_state": "failed", "event": "subworkflow_failed"}
+  ]
+}

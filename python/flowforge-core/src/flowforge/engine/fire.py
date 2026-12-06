@@ -1447,6 +1447,7 @@ def _enter_subworkflow(
 				"parent_def_key": wd.key,
 				"subworkflow_key": state_def.subworkflow_key,
 				"return_state": state_def.name,
+				"depth": _depth,
 				"input_mapping": getattr(state_def, "subworkflow_input", {}) or {},
 				"output_mapping": getattr(state_def, "subworkflow_output", {}) or {},
 				"close_policy": getattr(state_def, "subworkflow_close", "request_cancel"),

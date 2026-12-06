@@ -15,6 +15,12 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# Host-side chain bound (W-07). The engine has its own hard ceiling; this
+# host limit lets a sixth spawn be refused cleanly so the parent can take
+# its ``subworkflow_failed`` transition with reason ``depth_exceeded``.
+MAX_SUBWORKFLOW_DEPTH = 5
+
+
 class WorkflowInstanceLink(Base):
     __tablename__ = "workflow_instance_links"
 
@@ -26,6 +32,9 @@ class WorkflowInstanceLink(Base):
     child_def_key: Mapped[str] = mapped_column(String(255), nullable=False)
     child_def_version: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
+    closed_at: Mapped[datetime | None] = mapped_column(
+        __import__("sqlalchemy").DateTime(timezone=True), nullable=True, default=None
+    )
     created_at: Mapped[datetime] = mapped_column(__import__("sqlalchemy").DateTime(timezone=True), nullable=False, default=_utcnow)
 
 
@@ -71,6 +80,13 @@ class SqlAlchemySubworkflowLinks:
             await s.refresh(link)
             return link
 
+    async def set_closed(self, link_id, closed_at=None):
+        async with self._sf() as s:
+            link = await s.get(WorkflowInstanceLink, link_id)
+            if link is not None:
+                link.closed_at = closed_at or _utcnow()
+                await s.commit()
+
     async def set_status(self, link_id, status, result=None):
         async with self._sf() as s:
             link = await s.get(WorkflowInstanceLink, link_id)
@@ -89,6 +105,22 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     parent_state = body.get("return_state") or body.get("state")
     if await links.running_for(parent_id, parent_state) is not None:
         return None
+    depth = int(body.get("depth", 0) or 0)
+    if depth + 1 > MAX_SUBWORKFLOW_DEPTH:
+        # No child row and no link: the caller fires ``subworkflow_failed``
+        # with reason ``depth_exceeded`` on the parent (U3-5 test 9).
+        if audit is not None:
+            try:
+                from flowforge.ports.types import AuditEvent
+                await audit.record(AuditEvent(
+                    kind="subworkflow.failed", subject_kind="instance",
+                    subject_id=parent_id or "", tenant_id=tenant_id,
+                    actor_user_id=None, payload={"reason": "depth_exceeded"},
+                ))
+            except Exception as exc:  # pragma: no cover
+                import logging
+                logging.getLogger(__name__).debug("depth audit failed: %s", exc)
+        return {"status": "refused", "reason": "depth_exceeded", "parent_instance_id": parent_id}
     child_key = body.get("subworkflow_key")
     import inspect
     wd = None
@@ -109,6 +141,7 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     context = dict(body.get("input") or {})
     context["__subworkflow_depth__"] = int(body.get("depth", 0) or 0) + 1
     context["__parent_instance_id__"] = parent_id
+    context["__subworkflow_output_mapping__"] = dict(body.get("output_mapping") or {})
     child = new_instance(wd, instance_id=child_id, initial_context=context)
     await instances.create_instance(child, workflow_def=wd, tenant_id=tenant_id)
     await links.insert(
@@ -133,14 +166,27 @@ async def on_child_terminal(child, *, instances, links, definitions, now, audit=
 
     link = await links.for_child(child.id)
     if link is None or link.status != "running":
+        if audit is not None:
+            try:
+                await audit.record(AuditEvent(
+                    kind="subworkflow.late_completion", subject_kind="instance",
+                    subject_id=child.id,
+                    tenant_id=child.tenant_id if hasattr(child, "tenant_id") else "default",
+                    actor_user_id=None, payload={"child_instance_id": child.id},
+                ))
+            except Exception as exc:  # pragma: no cover
+                import logging
+                logging.getLogger(__name__).debug("late completion audit failed: %s", exc)
         return None
     if child.state == "terminal_success":
         event = "subworkflow_complete"
-        payload = {"child_instance_id": child.id}
+        payload = {"child_instance_id": child.id,
+                   "output": _mapped_outputs(child)}
         status = "completed"
     elif child.state == "terminal_fail":
         event = "subworkflow_failed"
-        payload = {"child_instance_id": child.id, "reason": "child_failed"}
+        payload = {"child_instance_id": child.id, "reason": "child_failed",
+                   "output": _mapped_outputs(child)}
         status = "failed"
     else:
         return None
@@ -154,7 +200,22 @@ async def on_child_terminal(child, *, instances, links, definitions, now, audit=
     return {"event": event, "payload": payload, "parent_instance_id": link.parent_instance_id}
 
 
-async def handle_subworkflow_close(envelope, *, instances, links, now):
+def _mapped_outputs(child) -> dict[str, Any]:
+    """Extract parent-bound output values from the child context."""
+    context = getattr(child, "context", None) or {}
+    mapping = context.get("__subworkflow_output_mapping__") or {}
+    out: dict[str, Any] = {}
+    for parent_key, child_path in mapping.items():
+        value: Any = context
+        for part in str(child_path).removeprefix("context.").split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+        out[parent_key] = value
+    return out
+
+
+async def handle_subworkflow_close(
+    envelope, *, instances, links, now, audit=None, fire_event=None,
+):
     """Apply a parent close policy to the child (U3-5)."""
     body = getattr(envelope, "body", {}) or {}
     # The engine carries tenancy on the envelope; older hosts put it in the
@@ -166,12 +227,34 @@ async def handle_subworkflow_close(envelope, *, instances, links, now):
     if link is None:
         return None
     policy = body.get("close_policy", "request_cancel")
-    if policy == "terminate":  # pragma: no branch
+    child = None
+    if policy == "terminate" or (policy == "request_cancel" and fire_event is not None):
         child = await instances.get_for_tenant(link.child_instance_id, tenant_id=tenant_id)
+    if policy == "terminate":
         if child is not None:
             child.state = "terminal_fail"
             await instances.put(child, tenant_id=tenant_id)
         await links.set_status(link.id, "cancelled")
+        await links.set_closed(link.id, now)
+    elif policy == "request_cancel":
+        if child is not None and fire_event is not None:
+            await fire_event(
+                child.id, "parent_cancelled",
+                idempotency_key=f"sub:cancel:{link.id}", tenant_id=tenant_id,
+            )
+        # The link stays running until the child's terminal state arrives.
     elif policy == "abandon":
         await links.set_status(link.id, "cancelled")
+        await links.set_closed(link.id, now)
+    if audit is not None:
+        try:
+            from flowforge.ports.types import AuditEvent
+            await audit.record(AuditEvent(
+                kind=f"subworkflow.{policy}", subject_kind="instance",
+                subject_id=link.child_instance_id, tenant_id=tenant_id,
+                actor_user_id=None, payload={"parent_instance_id": parent_id or ""},
+            ))
+        except Exception as exc:  # pragma: no cover
+            import logging
+            logging.getLogger(__name__).debug("close audit failed: %s", exc)
     return policy

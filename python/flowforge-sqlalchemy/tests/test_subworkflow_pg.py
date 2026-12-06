@@ -186,17 +186,19 @@ def _parent_wd():
             {"name": "waiting", "kind": "subworkflow", "subworkflow_key": "child",
              "subworkflow_close": "request_cancel"},
             {"name": "done", "kind": "terminal_success"},
+            {"name": "failed", "kind": "terminal_fail"},
         ],
         "transitions": [
             {"id": "t0", "from_state": "start", "to_state": "waiting", "event": "begin"},
             {"id": "t1", "from_state": "waiting", "to_state": "done", "event": "subworkflow_complete"},
+            {"id": "t2", "from_state": "waiting", "to_state": "failed", "event": "subworkflow_failed"},
         ],
     })
 
 
 @pytest.mark.asyncio
 async def test_engine_driven_depth_chain_real_db():
-    """Depth is enforced by fire(), and every allowed spawn writes a real row."""
+    """Five real children spawn; the sixth is refused with depth_exceeded."""
     from sqlalchemy import select
     from flowforge import config as ff
     from flowforge.engine import fire, new_instance
@@ -213,9 +215,9 @@ async def test_engine_driven_depth_chain_real_db():
         store = Store(sf)
 
         spawned = []
-        # W-07: depths 0..9 spawn (10 real children); depth 10 is refused
-        # by the engine itself — no test-side `continue` simulates the limit.
-        for depth in range(10):
+        # U3-5: five real children spawn; the sixth is refused by the host
+        # handler (no row) and the parent takes subworkflow_failed.
+        for depth in range(5):
             inst = new_instance(wd, initial_context={"__subworkflow_depth__": depth})
             result = await fire(wd, inst, "begin", tenant_id="t1")
             starts = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.start"]
@@ -228,14 +230,24 @@ async def test_engine_driven_depth_chain_real_db():
             assert child is not None
             spawned.append(child)
 
-        refused = new_instance(wd, initial_context={"__subworkflow_depth__": 10})
-        with pytest.raises(ValueError, match="depth limit"):
-            await fire(wd, refused, "begin", tenant_id="t1")
+        sixth = new_instance(wd, initial_context={"__subworkflow_depth__": 5})
+        result = await fire(wd, sixth, "begin", tenant_id="t1")
+        starts = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.start"]
+        assert len(starts) == 1
+        refused = await handle_subworkflow_start(
+            starts[0], instances=store, definitions=Definitions(_wd()),
+            links=links, now=datetime.now(timezone.utc),
+        )
+        assert refused == {"status": "refused", "reason": "depth_exceeded",
+                           "parent_instance_id": sixth.id}
+        fired = await fire(wd, sixth, "subworkflow_failed",
+                           payload={"reason": "depth_exceeded"}, tenant_id="t1")
+        assert fired.instance.state == "failed"
 
         async with sf() as s:
             rows = (await s.execute(select(WorkflowInstanceLink))).scalars().all()
             instances = (await s.execute(text("SELECT id, tenant_id FROM workflow_instances"))).mappings().all()
-        assert len(rows) == 10
+        assert len(rows) == 5
         assert set(spawned) <= {row["id"] for row in instances}
         assert all(row["tenant_id"] == "t1" for row in instances)
         assert {row.child_instance_id for row in rows} == set(spawned)

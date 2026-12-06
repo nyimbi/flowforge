@@ -1,0 +1,15 @@
+{
+  "key": "child",
+  "version": "1",
+  "subject_kind": "s",
+  "initial_state": "a",
+  "states": [
+    {"name": "a", "kind": "automatic"},
+    {"name": "b", "kind": "terminal_success"},
+    {"name": "c", "kind": "terminal_fail"}
+  ],
+  "transitions": [
+    {"id": "t1", "from_state": "a", "to_state": "b", "event": "go"},
+    {"id": "t2", "from_state": "a", "to_state": "c", "event": "parent_cancelled"}
+  ]
+}
