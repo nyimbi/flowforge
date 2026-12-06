@@ -19,13 +19,29 @@ at construction time when the SDK is missing.
 
 from .errors import OpenTelemetryNotInstalled
 from .metrics_adapter import OtelMetrics
+from .telemetry import (
+	TelemetryCollector,
+	TelemetryEvent,
+	PrivacyFilter,
+	funnel_counts,
+	heatmap_bins,
+	sus_grade,
+	sus_score,
+)
 from .tracing_adapter import OtelSpan, OtelTracing
 from .wiring import install
 
 __all__ = [
+	"PrivacyFilter",
+	"TelemetryCollector",
+	"TelemetryEvent",
 	"OpenTelemetryNotInstalled",
 	"OtelMetrics",
 	"OtelSpan",
 	"OtelTracing",
+	"funnel_counts",
+	"heatmap_bins",
 	"install",
+	"sus_grade",
+	"sus_score",
 ]

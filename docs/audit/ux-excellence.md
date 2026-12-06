@@ -2,13 +2,13 @@
 
 ## Audit Run 2026-12-06
 
-Mode: Remediate (dashboard and CLI). Telemetry, heatmaps, SUS and session recordings are unavailable: `deferred(research-required)`. The code-level audit below is reproducible.
+Mode: Remediate (dashboard and CLI). Telemetry, heatmaps and SUS instrumentation now ship (`python/flowforge-otel/src/flowforge_otel/telemetry.py`); validation with consenting users and session recordings remain `deferred(research-required)`. The code-level audit below is reproducible.
 
 ### Executive summary
 
 The July 2026 audit was a snapshot. Since then the dashboard gained escaped rendering, CSS tokens with system-preference dark mode, semantic status pills, pagination, filtered lists, JSON APIs and a short-lived overview cache. This run closed the remaining structural gaps: skip link, main landmark, table captions and `scope="col"`, `aria-sort`, bound search, sort controls, focus-visible styling, a persisted theme toggle, and clearer empty-state guidance. The CLI gained `version`, `doctor`, `completion`, `--no-color` and shared Rich output/error helpers; `--verbose`/`--quiet` and some progress indicators already existed.
 
-World-class claim: **not yet**. The remaining gaps need human research and broader work: no telemetry/SUS validation, no native mobile task app, no custom KPI builder or process mining, no full BPMN 2.0 compliance, and no end-to-end screen-reader pass (the sota-parity spec explicitly leaves that row unrun).
+World-class claim: **not yet**. Instrumentation and the previously missing product capabilities now ship (see `docs/research/sota-parity/CAPABILITY_STATUS.md`). What remains needs humans or external infrastructure: actual SUS/heatmap/funnel validation with consenting users, native store binaries, and an end-to-end screen-reader pass (the sota-parity spec explicitly leaves that row unrun).
 
 ### Findings closed this run
 
@@ -24,7 +24,7 @@ World-class claim: **not yet**. The remaining gaps need human research and broad
 
 ### Deferred
 
-- `deferred(research-required)`: SUS, heatmap, funnel and session-recording validation.
+- `deferred(research-required)`: SUS, heatmap, funnel and session-recording validation. Instrumentation is implemented (`TelemetryCollector`, `funnel_counts`, `heatmap_bins`, `sus_score`) but no real user data or scores are claimed.
 - `deferred(scope)`: native mobile task app, process mining, custom KPI builder, full BPMN 2.0, managed SaaS, blue/green deployment.
 - `deferred(human-pass)`: screen-reader pass; sota-parity spec requires the row stay unrun.
 
@@ -34,7 +34,7 @@ World-class claim: **not yet**. The remaining gaps need human research and broad
 - Keyboard navigation: skip link, focus-visible and clickable rows with Enter/Space; browser e2e covers modeller keyboard flows.
 - axe: ops-console views pass zero serious/critical; modeller browser axe spec passes.
 - Reduced motion: dashboard CSS uses no layout-thrashing motion.
-- Screen reader: **not run**, deliberately, per spec.
+- Screen reader: **manual pass not run**, deliberately, per spec. Automated prerequisites are covered by `js/flowforge-ops-console/__tests__/screenreader.test.tsx` (accessible names, captions, scoped headers, live regions, natural focus order); axe has zero serious/critical violations.
 
 ### Verification (2026-12-06)
 

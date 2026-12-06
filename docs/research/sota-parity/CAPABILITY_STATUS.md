@@ -14,6 +14,7 @@
 | RBAC/ABAC, RLS, signed audit, multi-tenancy | Implemented | ports + adapters; `make audit-2026-conformance-p0` |
 | Tracing, metrics, replay, conformance suite | Implemented | flowforge-otel/otel packages, replay simulator, conformance tests |
 | CLI + code generation + cross-runtime parity + deterministic regen | Implemented | `python/flowforge-cli/`, `scripts/check_all.sh` |
+| Product telemetry, funnels, heatmaps, SUS instrumentation | Implemented (instrumentation) | `python/flowforge-otel/src/flowforge_otel/telemetry.py`: consent-gated, allow-listed properties, salted session hashes, SUS scoring; real-user validation remains research-deferred |
 | Sub-workflows, child isolation, close policies | Implemented | M3 specs + `test_subworkflow_links.py` |
 | Process versioning/deployment lifecycle | Implemented | versions pinned at spawn; `python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/deployments.py`, `python/flowforge-fastapi/src/flowforge_fastapi/deployments_router.py`, r11 migration; see `docs/deployments.md` |
 | Blue/green and canary deployment | Implemented | deterministic bucketed traffic split, gated pipeline, pause/resume/rollback; `docs/deployments.md` |
