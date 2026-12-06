@@ -112,3 +112,50 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
             import logging
             logging.getLogger(__name__).debug("subworkflow.started audit failed: %s", exc)
     return child_id
+
+
+async def on_child_terminal(child, *, instances, links, definitions, now, audit=None):
+    """Handle a child reaching a terminal state (U3-5)."""
+    from flowforge.ports.types import AuditEvent
+
+    link = await links.for_child(child.id)
+    if link is None:
+        return None
+    if child.state == "terminal_success":
+        event = "subworkflow_complete"
+        payload = {"child_instance_id": child.id}
+        status = "completed"
+    elif child.state == "terminal_fail":
+        event = "subworkflow_failed"
+        payload = {"child_instance_id": child.id, "reason": "child_failed"}
+        status = "failed"
+    else:
+        return None
+    await links.set_status(link.id, status)
+    if audit is not None:
+        try:
+            await audit.record(AuditEvent(kind=f"subworkflow.{status}", subject_kind="instance", subject_id=child.id, tenant_id=child.tenant_id if hasattr(child, "tenant_id") else "default", actor_user_id=None, payload=payload))
+        except Exception as exc:  # pragma: no cover
+            import logging
+            logging.getLogger(__name__).debug("subworkflow terminal audit failed: %s", exc)
+    return {"event": event, "payload": payload, "parent_instance_id": link.parent_instance_id}
+
+
+async def handle_subworkflow_close(envelope, *, instances, links, now):
+    """Apply a parent close policy to the child (U3-5)."""
+    body = getattr(envelope, "body", {}) or {}
+    parent_id = body.get("parent_instance_id")
+    parent_state = body.get("state") or body.get("return_state")
+    link = await links.running_for(parent_id, parent_state)
+    if link is None:
+        return None
+    policy = body.get("close_policy", "request_cancel")
+    if policy == "terminate":  # pragma: no branch
+        child = await instances.get_for_tenant(link.child_instance_id, tenant_id=body.get("tenant_id", "default"))
+        if child is not None:
+            child.state = "terminal_fail"
+            await instances.put(child, tenant_id=body.get("tenant_id", "default"))
+        await links.set_status(link.id, "cancelled")
+    elif policy == "abandon":
+        await links.set_status(link.id, "cancelled")
+    return policy

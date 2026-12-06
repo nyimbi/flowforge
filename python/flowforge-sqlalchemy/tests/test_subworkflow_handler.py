@@ -103,3 +103,119 @@ async def test_set_status(sf):
 async def test_set_status_unknown(sf):
     links = SqlAlchemySubworkflowLinks(sf)
     await links.set_status("00000000-0000-7000-8000-000000000099", "cancelled")
+
+
+@pytest.mark.asyncio
+async def test_child_terminal_success(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, on_child_terminal
+    links = SqlAlchemySubworkflowLinks(sf)
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "p5", "return_state": "review", "subworkflow_key": "child"}, correlation_id="p5")
+    child_id = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    from types import SimpleNamespace
+    child = SimpleNamespace(id=child_id, state="terminal_success", context={}, tenant_id="t1")
+    result = await on_child_terminal(child, instances=FakeInstances(), links=links, definitions=FakeDefinitions(child), now=datetime.now(timezone.utc))
+    assert result["event"] == "subworkflow_complete"
+
+
+@pytest.mark.asyncio
+async def test_close_policy_terminate(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, handle_subworkflow_close
+    class Store(FakeInstances):
+        async def get_for_tenant(self, iid, tenant_id="default"):
+            return self.created[0] if self.created else None
+        async def put(self, inst, *, tenant_id="default"):
+            return None
+    links = SqlAlchemySubworkflowLinks(sf)
+    store = Store()
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "p6", "return_state": "review", "subworkflow_key": "child"}, correlation_id="p6")
+    await handle_subworkflow_start(env, instances=store, definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    close_env = OutboxEnvelope(kind="wf.subworkflow.cancel", tenant_id="t1", body={"parent_instance_id": "p6", "state": "review", "close_policy": "terminate"}, correlation_id="p6")
+    result = await handle_subworkflow_close(close_env, instances=store, links=links, now=datetime.now(timezone.utc))
+    assert result == "terminate"
+
+
+@pytest.mark.asyncio
+async def test_child_terminal_fail(sf):
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, on_child_terminal
+    links = SqlAlchemySubworkflowLinks(sf)
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "p7", "return_state": "review", "subworkflow_key": "child"}, correlation_id="p7")
+    child_id = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    child = SimpleNamespace(id=child_id, state="terminal_fail", tenant_id="t1")
+    r = await on_child_terminal(child, instances=FakeInstances(), links=links, definitions=FakeDefinitions(_child_wd()), now=datetime.now(timezone.utc))
+    assert r["event"] == "subworkflow_failed"
+
+
+@pytest.mark.asyncio
+async def test_child_terminal_no_link(sf):
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, on_child_terminal
+    r = await on_child_terminal(SimpleNamespace(id="none", state="terminal_success"), instances=FakeInstances(), links=SqlAlchemySubworkflowLinks(sf), definitions=FakeDefinitions(_child_wd()), now=datetime.now(timezone.utc))
+    assert r is None
+
+
+@pytest.mark.asyncio
+async def test_child_terminal_other_state(sf):
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, on_child_terminal
+    links = SqlAlchemySubworkflowLinks(sf)
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "p8", "return_state": "review", "subworkflow_key": "child"}, correlation_id="p8")
+    child_id = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    r = await on_child_terminal(SimpleNamespace(id=child_id, state="running"), instances=FakeInstances(), links=links, definitions=FakeDefinitions(_child_wd()), now=datetime.now(timezone.utc))
+    assert r is None
+
+
+@pytest.mark.asyncio
+async def test_close_policy_abandon_and_no_link(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_close
+    links = SqlAlchemySubworkflowLinks(sf)
+    env = OutboxEnvelope(kind="wf.subworkflow.cancel", tenant_id="t1", body={"parent_instance_id": "nope", "state": "review", "close_policy": "abandon"}, correlation_id="n")
+    assert await handle_subworkflow_close(env, instances=FakeInstances(), links=links, now=datetime.now(timezone.utc)) is None
+
+
+@pytest.mark.asyncio
+async def test_child_terminal_writes_audit(sf):
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, on_child_terminal
+    class Audit:
+        def __init__(self): self.events=[]
+        async def record(self, evt): self.events.append(evt)
+    audit = Audit()
+    links = SqlAlchemySubworkflowLinks(sf)
+    env = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "p9", "return_state": "review", "subworkflow_key": "child"}, correlation_id="p9")
+    child_id = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    await on_child_terminal(SimpleNamespace(id=child_id, state="terminal_success", tenant_id="t1"), instances=FakeInstances(), links=links, definitions=FakeDefinitions(_child_wd()), now=datetime.now(timezone.utc), audit=audit)
+    assert any(e.kind == "subworkflow.completed" for e in audit.events)
+
+
+@pytest.mark.asyncio
+async def test_close_policy_abandon_with_link(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, handle_subworkflow_close
+    links = SqlAlchemySubworkflowLinks(sf)
+    start = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "pa", "return_state": "review", "subworkflow_key": "child"}, correlation_id="pa")
+    await handle_subworkflow_start(start, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    close = OutboxEnvelope(kind="wf.subworkflow.cancel", tenant_id="t1", body={"parent_instance_id": "pa", "state": "review", "close_policy": "abandon"}, correlation_id="pa")
+    assert await handle_subworkflow_close(close, instances=FakeInstances(), links=links, now=datetime.now(timezone.utc)) == "abandon"
+
+
+@pytest.mark.asyncio
+async def test_close_policy_request_cancel(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, handle_subworkflow_close
+    links = SqlAlchemySubworkflowLinks(sf)
+    start = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "pb", "return_state": "review", "subworkflow_key": "child"}, correlation_id="pb")
+    await handle_subworkflow_start(start, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    close = OutboxEnvelope(kind="wf.subworkflow.cancel", tenant_id="t1", body={"parent_instance_id": "pb", "state": "review", "close_policy": "request_cancel"}, correlation_id="pb")
+    assert await handle_subworkflow_close(close, instances=FakeInstances(), links=links, now=datetime.now(timezone.utc)) == "request_cancel"
+
+
+@pytest.mark.asyncio
+async def test_close_policy_terminate_no_child(sf):
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, handle_subworkflow_close
+    class EmptyStore(FakeInstances):
+        async def get_for_tenant(self, iid, tenant_id="default"):
+            return None
+    links = SqlAlchemySubworkflowLinks(sf)
+    start = OutboxEnvelope(kind="wf.subworkflow.start", tenant_id="t1", body={"parent_instance_id": "pc", "return_state": "review", "subworkflow_key": "child"}, correlation_id="pc")
+    await handle_subworkflow_start(start, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    close = OutboxEnvelope(kind="wf.subworkflow.cancel", tenant_id="t1", body={"parent_instance_id": "pc", "state": "review", "close_policy": "terminate"}, correlation_id="pc")
+    assert await handle_subworkflow_close(close, instances=EmptyStore(), links=links, now=datetime.now(timezone.utc)) == "terminate"
