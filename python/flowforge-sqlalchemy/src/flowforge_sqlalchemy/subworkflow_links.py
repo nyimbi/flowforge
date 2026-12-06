@@ -21,8 +21,94 @@ class WorkflowInstanceLink(Base):
     id: Mapped[str] = mapped_column(UuidStr(), primary_key=True)
     parent_instance_id: Mapped[str] = mapped_column(UuidStr(), nullable=False, index=True)
     child_instance_id: Mapped[str] = mapped_column(UuidStr(), nullable=False, index=True)
+    state: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     parent_def_key: Mapped[str] = mapped_column(String(255), nullable=False)
     child_def_key: Mapped[str] = mapped_column(String(255), nullable=False)
     child_def_version: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="running")
     created_at: Mapped[datetime] = mapped_column(__import__("sqlalchemy").DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class SqlAlchemySubworkflowLinks:
+    """Persistence for sub-workflow links (U3-5)."""
+
+    def __init__(self, session_factory):
+        self._sf = session_factory
+
+    async def running_for(self, parent_instance_id, parent_state):
+        from sqlalchemy import select
+        async with self._sf() as s:
+            res = await s.execute(
+                select(WorkflowInstanceLink).where(
+                    WorkflowInstanceLink.parent_instance_id == parent_instance_id,
+                    WorkflowInstanceLink.state == parent_state,
+                    WorkflowInstanceLink.status == "running",
+                )
+            )
+            return res.scalars().first()
+
+    async def for_child(self, child_instance_id):
+        from sqlalchemy import select
+        async with self._sf() as s:
+            res = await s.execute(
+                select(WorkflowInstanceLink).where(
+                    WorkflowInstanceLink.child_instance_id == child_instance_id
+                )
+            )
+            return res.scalars().first()
+
+    async def insert(self, *, parent_instance_id, parent_def_key, child_instance_id, child_def_key, child_def_version, tenant_id, state="", status="running"):
+        from flowforge.ids import new_id
+        async with self._sf() as s:
+            link = WorkflowInstanceLink(
+                id=new_id(), parent_instance_id=parent_instance_id,
+                child_instance_id=child_instance_id, state=state, parent_def_key=parent_def_key,
+                child_def_key=child_def_key, child_def_version=child_def_version,
+                status=status,
+            )
+            s.add(link)
+            await s.commit()
+            await s.refresh(link)
+            return link
+
+    async def set_status(self, link_id, status, result=None):
+        async with self._sf() as s:
+            link = await s.get(WorkflowInstanceLink, link_id)
+            if link is not None:
+                link.status = status
+                await s.commit()
+
+
+async def handle_subworkflow_start(envelope, *, instances, definitions, links, now, audit=None):
+    """Spawn a child and record the link (U3-5)."""
+    body = getattr(envelope, "body", {}) or {}
+    parent_id = body.get("parent_instance_id")
+    parent_state = body.get("return_state") or body.get("state")
+    if await links.running_for(parent_id, parent_state) is not None:
+        return None
+    child_key = body.get("subworkflow_key")
+    wd = definitions.latest(child_key) if hasattr(definitions, "latest") else None
+    if wd is None:
+        return None
+    from flowforge.ids import new_id
+    from flowforge.engine import new_instance
+    child_id = new_id()
+    context = dict(body.get("input") or {})
+    context["__subworkflow_depth__"] = int(body.get("depth", 0) or 0) + 1
+    context["__parent_instance_id__"] = parent_id
+    child = new_instance(wd, instance_id=child_id, initial_context=context)
+    await instances.create_instance(child, workflow_def=wd, tenant_id=body.get("tenant_id", "default"))
+    await links.insert(
+        parent_instance_id=parent_id, parent_def_key=body.get("parent_def_key", ""),
+        child_instance_id=child_id, child_def_key=child_key,
+        child_def_version=wd.version, tenant_id=body.get("tenant_id", "default"),
+        state=parent_state,
+    )
+    if audit is not None:
+        try:
+            from flowforge.ports.types import AuditEvent
+            await audit.record(AuditEvent(kind="subworkflow.started", subject_kind="instance", subject_id=child_id, tenant_id=body.get("tenant_id", "default"), actor_user_id=None, payload={"parent": parent_id}))
+        except Exception as exc:  # pragma: no cover
+            import logging
+            logging.getLogger(__name__).debug("subworkflow.started audit failed: %s", exc)
+    return child_id

@@ -19,6 +19,7 @@ def upgrade() -> None:
         sa.Column("id", UuidStr(), primary_key=True),
         sa.Column("parent_instance_id", UuidStr(), nullable=False),
         sa.Column("child_instance_id", UuidStr(), nullable=False),
+        sa.Column("state", sa.String(128), nullable=False, server_default=""),
         sa.Column("parent_def_key", sa.String(255), nullable=False),
         sa.Column("child_def_key", sa.String(255), nullable=False),
         sa.Column("child_def_version", sa.String(64), nullable=False),
