@@ -142,10 +142,8 @@ async def test_overview_count_explain_and_p95():
 async def test_overview_endpoint_p95_1m_instances():
     """M5: the actual /api/overview endpoint at 1M instances.
 
-    The ceiling is deliberately looser than the SQL-level 200ms bound:
-    the endpoint fans out to eight queries and runs under parallel CI load.
-    The separate ``test_overview_count_explain_and_p95`` still enforces the
-    tight per-query target.
+    All eight counts are fetched in one Postgres round trip. The seed script
+    ``scripts/bench/ops_overview.sql`` records an independent measurement.
     """
     import httpx
     from fastapi import FastAPI, Request
@@ -223,7 +221,7 @@ async def test_overview_endpoint_p95_1m_instances():
                 assert response.status_code == 200
             p95 = sorted(timings)[18]
             print(f"M5 overview endpoint p95={p95:.2f}ms at 1M instances")
-            assert p95 < 2000
+            assert p95 < 200
     finally:
         await engine.dispose()
         await _drop(name)

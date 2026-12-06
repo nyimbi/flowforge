@@ -45,3 +45,5 @@ export function actionFor(row: { status: string }): OperatorAction {
 }
 
 export * from "./realtime.js";
+
+export * from "./views.js";

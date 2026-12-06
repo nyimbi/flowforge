@@ -5,7 +5,6 @@
 --   psql "$FLOWFORGE_TEST_PG_URL" -f scripts/bench/ops_overview.sql
 --   # target: p95 < 200 ms over 50 requests on the CI database
 
-BEGIN;
 
 DROP TABLE IF EXISTS workflow_metrics_rollup;
 DROP TABLE IF EXISTS audit_events;
@@ -75,7 +74,6 @@ INSERT INTO workflow_metrics_rollup
     (tenant_id, bucket_start, def_key, state, entered_count, breach_count)
 VALUES ('t1', now(), 'claim', 'review', 12500, 37);
 
-ANALYZE workflow_instances;
+VACUUM ANALYZE workflow_instances;
 ANALYZE workflow_metrics_rollup;
 
-COMMIT;

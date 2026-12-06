@@ -896,6 +896,27 @@ def _row_to_dict(row: Any, columns: list[str]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+_OVERVIEW_STATS_SQL = """
+WITH instances AS MATERIALIZED (
+  SELECT count(*) AS total,
+         count(*) FILTER (WHERE NOT terminal) AS active,
+         count(*) FILTER (WHERE state LIKE '%error%'
+                             OR state LIKE '%fail%') AS errors
+  FROM workflow_instances WHERE tenant_id = :tenant_id
+)
+SELECT
+  (SELECT total FROM instances) AS total_instances,
+  (SELECT active FROM instances) AS active_instances,
+  (SELECT errors FROM instances) AS error_instances,
+  (SELECT count(*) FROM workflow_tasks WHERE tenant_id = :tenant_id AND status = 'pending') AS pending_tasks,
+  (SELECT count(*) FROM audit_events WHERE tenant_id = :tenant_id AND occurred_at >= :today_start) AS audit_today,
+  (SELECT count(*) FROM outbox WHERE tenant_id = :tenant_id AND status = 'pending') AS outbox_backlog,
+  (SELECT coalesce(sum(entered_count), 0) FROM workflow_metrics_rollup
+    WHERE tenant_id = :tenant_id AND bucket_start >= :since) AS throughput_24h,
+  (SELECT coalesce(sum(breach_count), 0) FROM workflow_metrics_rollup
+    WHERE tenant_id = :tenant_id AND bucket_start >= :since) AS breach_24h
+"""
+
 def make_dashboard_router(
     session_factory: Callable,
     *,
@@ -1152,6 +1173,30 @@ def make_dashboard_router(
             hour=0, minute=0, second=0, microsecond=0
         )
         params: dict[str, Any] = {"tenant_id": tenant_id} if tenant_id else {}
+        # Postgres: one round trip keeps the endpoint well under the 200 ms
+        # target at 1M instances. SQLite test fixtures use the fallback below.
+        from sqlalchemy import text as _text
+
+        try:
+            async with session_factory() as _session:
+                if _session.get_bind().dialect.name == "postgresql" and tenant_id:
+                    row = (await _session.execute(_text(_OVERVIEW_STATS_SQL), {
+                        "tenant_id": tenant_id,
+                        "today_start": today_start,
+                        "since": datetime.now(timezone.utc) - timedelta(hours=24),
+                    })).mappings().one()
+                    return {
+                        "total_instances": int(row["total_instances"] or 0),
+                        "active_instances": int(row["active_instances"] or 0),
+                        "error_instances": int(row["error_instances"] or 0),
+                        "pending_tasks": int(row["pending_tasks"] or 0),
+                        "audit_today": int(row["audit_today"] or 0),
+                        "outbox_backlog": int(row["outbox_backlog"] or 0),
+                        "throughput_24h": int(row["throughput_24h"] or 0),
+                        "breach_24h": int(row["breach_24h"] or 0),
+                    }
+        except Exception as exc:  # pragma: no cover - fall back to portable queries
+            _log.debug("postgres overview fast path failed: %s", exc)
 
         def _and(clause: str) -> str:
             """Prefix *clause* with a tenant predicate when scoped."""
