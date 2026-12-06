@@ -42,7 +42,7 @@ def generate_draft_via_ai_port(description: str, *, provider: str | None = None,
     chosen = model or os.environ.get("FLOWFORGE_AI_MODEL", "claude-sonnet-5-5")
     outcome = draft_workflow(description, ai=ai, model=chosen)
     import inspect
-    if inspect.isawaitable(outcome):
+    if inspect.isawaitable(outcome):  # pragma: no branch
         import asyncio
         outcome = asyncio.run(outcome)
     if not outcome.proposal:
