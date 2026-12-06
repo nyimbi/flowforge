@@ -265,7 +265,7 @@ async def test_effect_planning_covers_audit_update_compensate_signal_and_jtbd_me
 	assert result.audit_events[0].payload["jtbd_id"] == "case_completion"
 	assert result.audit_events[0].payload["jtbd_version"] == "1.2.3"
 	assert result.audit_events[1].payload["context_snapshot"]["review"]["status"] == "ready"
-	effects = [env for env in result.outbox_envelopes if env.kind != "wf.state_changed"]
+	effects = [env for env in result.outbox_envelopes if env.kind not in ("wf.state_changed", "wf.human_task.cancel", "wf.human_task.create")]
 	assert [env.kind for env in effects] == ["wf.signal", "wf.notify"]
 	assert {k: effects[0].body[k] for k in ("signal", "instance_id")} == {
 		"signal": "case.completed",
@@ -504,7 +504,7 @@ async def test_outbox_dispatch_still_runs_when_audit_port_is_unconfigured() -> N
 	result = await fire(wd, inst, "complete", principal=Principal(user_id="u"))
 
 	assert result.new_state == "done"
-	assert [env.kind for env in config.outbox.dispatched if env.kind != "wf.state_changed"] == ["wf.notify"]
+	assert [env.kind for env in config.outbox.dispatched if env.kind not in ("wf.state_changed", "wf.human_task.cancel", "wf.human_task.create")] == ["wf.notify"]
 
 
 async def test_audit_dispatch_failure_restores_state_and_skips_outbox() -> None:
@@ -595,4 +595,4 @@ async def test_subworkflow_effect_is_stable_noop_for_unit_fire_path() -> None:
 
 	assert inst.state == "done"
 	assert [event.kind for event in result.audit_events] == ["wf.case_flow.transitioned"]
-	assert [e for e in result.outbox_envelopes if e.kind != "wf.state_changed"] == []
+	assert [e for e in result.outbox_envelopes if e.kind not in ("wf.state_changed", "wf.human_task.cancel", "wf.human_task.create")] == []

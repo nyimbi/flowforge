@@ -300,6 +300,27 @@ def _timer_envelope(
     )
 
 
+def _human_task_envelope(kind, *, instance, tenant_id, def_key, state, form_spec_id, allowed_events, due_at):
+    from datetime import datetime as _dt
+    return OutboxEnvelope(
+        kind=kind,
+        tenant_id=tenant_id,
+        body={
+            "instance_id": instance.id,
+            "tenant_id": tenant_id,
+            "def_key": def_key,
+            "state": state,
+            "seq": instance.seq,
+            "form_spec_id": form_spec_id,
+            "allowed_events": sorted(set(allowed_events)),
+            "due_at": due_at.isoformat() if due_at is not None else None,
+            "title": state,
+        },
+        correlation_id=instance.id,
+        dedupe_key=f"{'htask' if kind == 'wf.human_task.create' else 'htask-cancel'}:{instance.id}:{instance.seq}:{state}",
+    )
+
+
 def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tuple[list[AuditEvent], list[OutboxEnvelope]]:
 	audits: list[AuditEvent] = []
 	outboxes: list[OutboxEnvelope] = []
@@ -1009,6 +1030,12 @@ async def _fire_locked(
 		outboxes.extend(o)
 
 	prev_state = instance.state
+	if _cur_def is not None and _cur_def.kind == "manual_review":
+		outboxes.append(_human_task_envelope(
+			"wf.human_task.cancel", instance=instance, tenant_id=tenant_id,
+			def_key=wd.key, state=prev_state, form_spec_id=_cur_def.form_spec_id,
+			allowed_events=[], due_at=None,
+		))
 	if _cur_def is not None and _cur_def.kind == "subworkflow" and SUBWORKFLOW_KEY in instance.context:
 		instance.context[SUBWORKFLOW_KEY]["status"] = "complete"
 		_close_policy = getattr(_cur_def, "subworkflow_close", "request_cancel")
@@ -1032,6 +1059,19 @@ async def _fire_locked(
 	from .fork_config import forks_enabled, workflow_declares_fork
 	from ._fork import make_fork_tokens
 	_new_state_def = next((s for s in wd.states if s.name == instance.state), None)
+	if _new_state_def is not None and _new_state_def.kind == "manual_review":
+		_allowed = sorted({t.event for t in wd.transitions if t.from_state == instance.state})
+		_due = None
+		_sla = getattr(_new_state_def, "sla", None)
+		if _sla is not None and getattr(_sla, "breach_seconds", None):
+			from datetime import timedelta as _td
+			_due = _now + _td(seconds=_sla.breach_seconds)
+		outboxes.append(_human_task_envelope(
+			"wf.human_task.create", instance=instance, tenant_id=tenant_id,
+			def_key=wd.key, state=instance.state,
+			form_spec_id=_new_state_def.form_spec_id,
+			allowed_events=_allowed, due_at=_due,
+		))
 	if (
 		_new_state_def is not None
 		and _new_state_def.kind == "parallel_fork"
