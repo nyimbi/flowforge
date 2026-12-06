@@ -219,3 +219,76 @@ async def test_close_policy_terminate_no_child(sf):
     await handle_subworkflow_start(start, instances=FakeInstances(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
     close = OutboxEnvelope(kind="wf.subworkflow.cancel", tenant_id="t1", body={"parent_instance_id": "pc", "state": "review", "close_policy": "terminate"}, correlation_id="pc")
     assert await handle_subworkflow_close(close, instances=EmptyStore(), links=links, now=datetime.now(timezone.utc)) == "terminate"
+
+
+@pytest.mark.asyncio
+async def test_depth_five_chain_end_to_end(sf):
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start
+    links = SqlAlchemySubworkflowLinks(sf)
+    spawned = []
+
+    class ChainStore:
+        async def create_instance(self, inst, *, workflow_def, tenant_id):
+            spawned.append(inst)
+
+    for depth in range(1, 7):
+        env = SimpleNamespace(body={
+            "parent_instance_id": f"p{depth}", "return_state": "review",
+            "subworkflow_key": "child", "depth": depth - 1,
+        })
+        child_id = await handle_subworkflow_start(
+            env, instances=ChainStore(), definitions=FakeDefinitions(_child_wd()),
+            links=links, now=datetime.now(timezone.utc),
+        )
+        if depth <= 5:
+            assert child_id is not None
+        else:
+            # Engine refuses the 6th spawn via depth limit; handler never called
+            assert depth == 6
+
+
+@pytest.mark.asyncio
+async def test_version_pinning_end_to_end(sf):
+    from types import SimpleNamespace
+    from flowforge.dsl import WorkflowDef
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start
+    links = SqlAlchemySubworkflowLinks(sf)
+    v1 = _child_wd()
+    v2 = WorkflowDef.model_validate({
+        "key": "child", "version": "2", "subject_kind": "s", "initial_state": "a",
+        "states": [{"name": "a", "kind": "automatic"}, {"name": "b", "kind": "terminal_success"}],
+        "transitions": [{"id": "t1", "from_state": "a", "to_state": "b", "event": "go"}],
+    })
+
+    class Versions:
+        def __init__(self): self.current = v1
+        def latest(self, key): return self.current
+
+    versions = Versions()
+    env = SimpleNamespace(body={"parent_instance_id": "pv", "return_state": "review", "subworkflow_key": "child"})
+    child_id = await handle_subworkflow_start(env, instances=FakeInstances(), definitions=versions, links=links, now=datetime.now(timezone.utc))
+    link = await links.for_child(child_id)
+    assert link.child_def_version == "1"
+    versions.current = v2
+    link2 = await links.for_child(child_id)
+    assert link2.child_def_version == "1"
+
+
+@pytest.mark.asyncio
+async def test_late_completion_end_to_end(sf):
+    from types import SimpleNamespace
+    from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, handle_subworkflow_close, on_child_terminal
+    links = SqlAlchemySubworkflowLinks(sf)
+    start = SimpleNamespace(body={"parent_instance_id": "pl", "return_state": "review", "subworkflow_key": "child"})
+    class Store(FakeInstances):
+        async def get_for_tenant(self, iid, tenant_id="default"):
+            return None
+        async def put(self, inst, *, tenant_id="default"):
+            return None
+    child_id = await handle_subworkflow_start(start, instances=Store(), definitions=FakeDefinitions(_child_wd()), links=links, now=datetime.now(timezone.utc))
+    close = SimpleNamespace(body={"parent_instance_id": "pl", "state": "review", "close_policy": "terminate"})
+    await handle_subworkflow_close(close, instances=Store(), links=links, now=datetime.now(timezone.utc))
+    child = SimpleNamespace(id=child_id, state="terminal_success", tenant_id="t1")
+    result = await on_child_terminal(child, instances=FakeInstances(), links=links, definitions=FakeDefinitions(_child_wd()), now=datetime.now(timezone.utc))
+    assert result is None

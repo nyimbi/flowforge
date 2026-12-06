@@ -119,7 +119,7 @@ async def on_child_terminal(child, *, instances, links, definitions, now, audit=
     from flowforge.ports.types import AuditEvent
 
     link = await links.for_child(child.id)
-    if link is None:
+    if link is None or link.status != "running":
         return None
     if child.state == "terminal_success":
         event = "subworkflow_complete"
