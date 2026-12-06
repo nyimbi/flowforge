@@ -10,8 +10,10 @@ Protocol + the Claude default; E-15 layers in ``EmbeddingProvider`` /
 from __future__ import annotations
 
 from .llm import LlmProvider, LlmProviderError
+from .llm_ai_port import LlmProviderFromAiPort
 
 __all__ = [
 	"LlmProvider",
 	"LlmProviderError",
+	"LlmProviderFromAiPort",
 ]

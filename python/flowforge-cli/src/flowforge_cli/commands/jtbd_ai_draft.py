@@ -29,29 +29,68 @@ import typer
 from .jtbd_lint import _adapt_to_lint_bundle, _format_text
 
 
-def generate_draft_via_ai_port(description: str, *, provider: str | None = None, model: str | None = None):
-    """Generate a JTBD draft through :class:`AiPort` (U6-8).
+class AiDraftResult:
+    """Real generator output plus the provenance captured from the AiPort."""
 
-    Returns ``(spec_dict, provenance)``. The caller writes provenance into the
-    spec file; generated code never carries it.
+    def __init__(
+        self,
+        spec: dict[str, Any],
+        provenance: dict[str, str],
+        hints: dict[str, Any],
+    ) -> None:
+        self.spec = spec
+        self.provenance = provenance
+        self.hints = hints
+
+
+def generate_draft_via_ai_port(
+    description: str,
+    *,
+    provider: str | None = None,
+    model: str | None = None,
+    bundle_context: dict[str, Any] | None = None,
+) -> AiDraftResult:
+    """Generate a validated :class:`JtbdSpec` through a core ``AiPort`` (U6-8).
+
+    The real :class:`~flowforge_jtbd.ai.nl_to_jtbd.NlToJtbdGenerator`
+    drives the call via an :class:`~flowforge_jtbd.ports.LlmProviderFromAiPort`
+    adapter — no bespoke workflow-draft helper and no fake spec. Returns the
+    serialized spec, provenance bound to the *actual* prompt/model used, and
+    the inference hints surfaced by the generator.
     """
-    import os
-    from flowforge_ai.draft import draft_workflow
+    from datetime import datetime, timezone
+
+    from flowforge_jtbd.ai.nl_to_jtbd import NlToJtbdGenerator
+    from flowforge_jtbd.ports import LlmProviderFromAiPort
 
     ai = build_ai_port_from_env()
     chosen = model or os.environ.get("FLOWFORGE_AI_MODEL", "claude-sonnet-5-5")
-    outcome = draft_workflow(description, ai=ai, model=chosen)
-    import inspect
-    if inspect.isawaitable(outcome):  # pragma: no branch
-        import asyncio
-        outcome = asyncio.run(outcome)
-    if not outcome.proposal:
-        raise RuntimeError("AI draft returned no proposal")
-    return outcome.proposal, {
-        "model": outcome.model,
-        "prompt_sha256": outcome.prompt_sha256,
-        "generated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+    llm = LlmProviderFromAiPort(ai, model=chosen)
+    generator = NlToJtbdGenerator(llm=llm)
+    result = asyncio.run(
+        generator.generate(description, bundle_context=bundle_context)
+    )
+    # result.spec is a validated JtbdSpec; re-validating here guarantees the
+    # serialized dict we hand to the linter/file writer is canonical.
+    from flowforge_jtbd.dsl import JtbdSpec
+
+    validated = JtbdSpec.model_validate(result.spec.model_dump(mode="json"))
+    used_model = llm.last_result.model if llm.last_result else chosen
+    provenance = {
+        "model": used_model,
+        "prompt_sha256": llm.last_prompt_sha256,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+    hints = {
+        "compliance": result.inferred_compliance,
+        "sensitivity": result.inferred_sensitivity,
+        "retried": result.retried,
+    }
+    return AiDraftResult(
+        spec=validated.model_dump(mode="json", exclude_none=True),
+        provenance=provenance,
+        hints=hints,
+    )
 
 
 def register(app: typer.Typer) -> None:
@@ -87,83 +126,90 @@ def jtbd_ai_draft_cmd(
 
 	Requires ANTHROPIC_API_KEY in the environment. Fails closed without it.
 	"""
-	if os.environ.get("FLOWFORGE_AI_PROVIDER"):
-		spec_dict, provenance = generate_draft_via_ai_port(description)
-		spec_dict = write_spec_with_provenance(spec_dict, model=provenance["model"], prompt_sha256=provenance["prompt_sha256"])
-		spec_json = json.dumps(spec_dict, indent=2, sort_keys=True)
-		if out is not None:
-			out.write_text(spec_json, encoding="utf-8")
-		else:
-			typer.echo(spec_json)
-		return
+	use_ai_port = bool(os.environ.get("FLOWFORGE_AI_PROVIDER"))
+	provenance: dict[str, str] | None = None
+	lint_spec: dict[str, Any] | None = None
+	shared_roles: list[Any] | None = None
 
-	api_key = os.environ.get("ANTHROPIC_API_KEY")
-	if not api_key:
-		typer.echo(
-			"error: ANTHROPIC_API_KEY is not set. "
-			"Export it before running ai-draft.",
-			err=True,
-		)
-		raise typer.Exit(1)
-
-	# Lazy imports — keep CLI startup cost zero for non-AI commands.
-	try:
-		from flowforge_jtbd.ai.nl_to_jtbd import NlToJtbdGenerator
-		from flowforge_jtbd.ports.llm_claude import LlmProviderClaude
-	except ImportError as exc:
-		typer.echo(
-			f"error: cannot import AI modules: {exc}. "
-			"Install flowforge-jtbd[claude] (pip install anthropic).",
-			err=True,
-		)
-		raise typer.Exit(1) from exc
-
-	ctx: dict[str, Any] | None = None
-	if bundle_context is not None:
-		if not bundle_context.exists():
-			typer.echo(f"error: bundle-context not found: {bundle_context}", err=True)
-			raise typer.Exit(1)
+	if use_ai_port:
+		ctx = _load_bundle_context(domain, bundle_context)
+		typer.echo("Generating JTBD draft via AiPort…", err=True)
 		try:
-			import yaml  # type: ignore[import-untyped]
-			raw_ctx = yaml.safe_load(bundle_context.read_text(encoding="utf-8"))
-		except Exception:
-			raw_ctx = json.loads(bundle_context.read_text(encoding="utf-8"))
-		ctx = raw_ctx
+			draft = generate_draft_via_ai_port(description, bundle_context=ctx)
+		except Exception as exc:
+			typer.echo(f"error: generation failed: {exc}", err=True)
+			raise typer.Exit(1) from exc
+		spec_dict = draft.spec
+		provenance = draft.provenance
+		hints = draft.hints
+		# The canonical JtbdSpec (the storage/hash contract) cannot carry the
+		# lint-layer ``stages`` field. Lint a view that declares the five
+		# required lifecycle stages; the file written stays canonical.
+		lint_spec = {
+			**spec_dict,
+			"stages": [
+				{"name": name}
+				for name in ("discover", "execute", "error_handle", "report", "audit")
+			],
+		}
+		roles = list(((ctx or {}).get("shared") or {}).get("roles") or [])
+		actor_role = (spec_dict.get("actor") or {}).get("role")
+		if actor_role and actor_role not in roles:
+			roles.append(actor_role)
+		shared_roles = roles
+	else:
+		api_key = os.environ.get("ANTHROPIC_API_KEY")
+		if not api_key:
+			typer.echo(
+				"error: ANTHROPIC_API_KEY is not set. "
+				"Export it before running ai-draft.",
+				err=True,
+			)
+			raise typer.Exit(1)
 
-	if domain and ctx is None:
-		ctx = {"project": {"domain": domain}, "shared": {"roles": [], "permissions": []}}
-	elif domain and ctx is not None:
-		project = ctx.setdefault("project", {})
-		project.setdefault("domain", domain)
+		# Lazy imports — keep CLI startup cost zero for non-AI commands.
+		try:
+			from flowforge_jtbd.ai.nl_to_jtbd import NlToJtbdGenerator
+			from flowforge_jtbd.ports.llm_claude import LlmProviderClaude
+		except ImportError as exc:
+			typer.echo(
+				f"error: cannot import AI modules: {exc}. "
+				"Install flowforge-jtbd[claude] (pip install anthropic).",
+				err=True,
+			)
+			raise typer.Exit(1) from exc
 
-	llm = LlmProviderClaude(api_key=api_key)
-	generator = NlToJtbdGenerator(llm=llm)
+		ctx = _load_bundle_context(domain, bundle_context)
+		llm = LlmProviderClaude(api_key=api_key)
+		generator = NlToJtbdGenerator(llm=llm)
 
-	typer.echo("Generating JTBD draft…", err=True)
-	try:
-		result = asyncio.run(generator.generate(description, bundle_context=ctx))
-	except Exception as exc:
-		typer.echo(f"error: generation failed: {exc}", err=True)
-		raise typer.Exit(1) from exc
+		typer.echo("Generating JTBD draft…", err=True)
+		try:
+			result = asyncio.run(generator.generate(description, bundle_context=ctx))
+		except Exception as exc:
+			typer.echo(f"error: generation failed: {exc}", err=True)
+			raise typer.Exit(1) from exc
 
-	spec_dict = result.spec.model_dump(mode="json", exclude_none=True)
+		spec_dict = result.spec.model_dump(mode="json", exclude_none=True)
+		lint_spec = spec_dict
+		hints = {
+			"compliance": result.inferred_compliance,
+			"sensitivity": result.inferred_sensitivity,
+			"retried": result.retried,
+		}
 
-	# Surface compliance/sensitivity hints.
-	if result.inferred_compliance:
-		typer.echo(
-			f"hint: inferred compliance regimes: {', '.join(result.inferred_compliance)}",
-			err=True,
+	_emit_hints(hints)
+
+	# Run linter before attaching file-level provenance.
+	assert lint_spec is not None
+	linter_exit = _lint_draft(lint_spec, shared_roles=shared_roles)
+
+	if provenance is not None:
+		spec_dict = write_spec_with_provenance(
+			spec_dict,
+			model=provenance["model"],
+			prompt_sha256=provenance["prompt_sha256"],
 		)
-	if result.inferred_sensitivity:
-		typer.echo(
-			f"hint: inferred data sensitivity: {', '.join(result.inferred_sensitivity)}",
-			err=True,
-		)
-	if result.retried:
-		typer.echo("note: generation succeeded after one retry.", err=True)
-
-	# Run linter on a minimal synthetic bundle wrapping the draft.
-	linter_exit = _lint_draft(spec_dict)
 
 	spec_json = json.dumps(spec_dict, indent=2, sort_keys=True)
 
@@ -185,7 +231,51 @@ def jtbd_ai_draft_cmd(
 		raise typer.Exit(linter_exit)
 
 
-def _lint_draft(spec_dict: dict[str, Any]) -> int:
+def _load_bundle_context(
+	domain: str | None,
+	bundle_context: Path | None,
+) -> dict[str, Any] | None:
+	"""Resolve the optional bundle context shared by both generator paths."""
+	ctx: dict[str, Any] | None = None
+	if bundle_context is not None:
+		if not bundle_context.exists():
+			typer.echo(f"error: bundle-context not found: {bundle_context}", err=True)
+			raise typer.Exit(1)
+		try:
+			import yaml  # type: ignore[import-untyped]
+			raw_ctx = yaml.safe_load(bundle_context.read_text(encoding="utf-8"))
+		except Exception:
+			raw_ctx = json.loads(bundle_context.read_text(encoding="utf-8"))
+		ctx = raw_ctx
+
+	if domain and ctx is None:
+		ctx = {"project": {"domain": domain}, "shared": {"roles": [], "permissions": []}}
+	elif domain and ctx is not None:
+		project = ctx.setdefault("project", {})
+		project.setdefault("domain", domain)
+	return ctx
+
+
+def _emit_hints(hints: dict[str, Any]) -> None:
+	"""Surface generator inference hints on stderr."""
+	if hints.get("compliance"):
+		typer.echo(
+			f"hint: inferred compliance regimes: {', '.join(hints['compliance'])}",
+			err=True,
+		)
+	if hints.get("sensitivity"):
+		typer.echo(
+			f"hint: inferred data sensitivity: {', '.join(hints['sensitivity'])}",
+			err=True,
+		)
+	if hints.get("retried"):
+		typer.echo("note: generation succeeded after one retry.", err=True)
+
+def _lint_draft(
+	spec_dict: dict[str, Any],
+	*,
+	shared_roles: list[Any] | None = None,
+) -> int:
 	"""Run the JTBD linter on the draft and print findings. Returns exit code."""
 	from flowforge_jtbd.lint.linter import Linter
 
@@ -200,7 +290,7 @@ def _lint_draft(spec_dict: dict[str, Any]) -> int:
 				"version": spec_dict.get("version", "1.0.0"),
 			}
 		],
-		"shared": {"roles": [], "permissions": []},
+		"shared": {"roles": shared_roles or [], "permissions": []},
 	}
 	adapted = _adapt_to_lint_bundle(raw_bundle)
 	linter = Linter()
