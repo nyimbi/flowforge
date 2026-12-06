@@ -391,17 +391,17 @@ async def test_depth_five_chain(pg, defs, parent_wd):
         spawned.append(child_id)
         parents.append(parent)
 
-    sixth = new_instance(parent_wd, initial_context={"claim_id": "C-6"})
+    sixth = new_instance(parent_wd, initial_context={
+        "claim_id": "C-6", "__subworkflow_depth__": 5,
+    })
     result = await fire(parent_wd, sixth, "begin", tenant_id=TENANT)
-    envelope = next(e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.start")
-    from types import SimpleNamespace
-
-    refused = await handle_subworkflow_start(
-        SimpleNamespace(body={**envelope.body, "depth": 5}, tenant_id=envelope.tenant_id),
-        instances=store, definitions=defs, links=links, now=NOW, audit=audit,
-    )
-    assert refused == {"status": "refused", "reason": "depth_exceeded",
-                       "parent_instance_id": sixth.id}
+    assert not any(e.kind == "wf.subworkflow.start" for e in result.outbox_envelopes)
+    failures = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.fail_local"]
+    assert len(failures) == 1 and failures[0].body["reason"] == "depth_exceeded"
+    from flowforge_sqlalchemy.subworkflow_links import handle_subworkflow_fail_local
+    local = await handle_subworkflow_fail_local(failures[0], now=NOW, audit=audit)
+    assert local == {"event": "subworkflow_failed",
+                     "payload": {"reason": "depth_exceeded"}}
     fired = await fire(parent_wd, sixth, "subworkflow_failed",
                        payload={"reason": "depth_exceeded"}, tenant_id=TENANT)
     assert fired.instance.state == "failed"
@@ -414,3 +414,35 @@ async def test_depth_five_chain(pg, defs, parent_wd):
             WorkflowInstance.def_key == "child"
         ))).scalars().all()
     assert set(child_ids) == set(spawned)
+
+
+@pytest.mark.asyncio
+async def test_host_depth_guard_rejects_legacy_envelope(pg, defs, parent_wd):
+    """Legacy hosts that send an oversized child depth get no child row."""
+    from types import SimpleNamespace
+
+    from flowforge_sqlalchemy.subworkflow_links import handle_subworkflow_fail_local
+
+    store, links, audit = InstanceStore(pg), SqlAlchemySubworkflowLinks(pg), AuditRecorder()
+    parent = new_instance(parent_wd, initial_context={"claim_id": "C-9"})
+    envelope = SimpleNamespace(
+        body={"parent_instance_id": parent.id, "return_state": "waiting",
+              "subworkflow_key": "child", "depth": 6},
+        tenant_id=TENANT,
+    )
+    refused = await handle_subworkflow_start(
+        envelope, instances=store, definitions=defs, links=links,
+        now=NOW, audit=audit,
+    )
+    assert refused["reason"] == "depth_exceeded"
+    assert await _counts(pg) == (0, 0)
+    no_audit = await handle_subworkflow_start(
+        envelope, instances=store, definitions=defs, links=links, now=NOW,
+    )
+    assert no_audit == refused
+    # fail_local without an audit sink is still a pure event translation.
+    local = await handle_subworkflow_fail_local(
+        SimpleNamespace(body={"reason": "depth_exceeded", "parent_instance_id": parent.id}),
+        now=NOW,
+    )
+    assert local["event"] == "subworkflow_failed"

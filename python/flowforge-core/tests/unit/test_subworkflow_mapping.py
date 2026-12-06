@@ -54,3 +54,50 @@ def test_output_mapping_missing():
     from flowforge.engine.subworkflow_mapping import apply_output_mapping
     out = apply_output_mapping({"total": "missing"}, {}, {})
     assert out["total"] is None
+
+
+def test_resolves_nested():
+    from flowforge.engine.subworkflow_mapping import resolve_path
+
+    assert resolve_path({"context": {"a": {"b": 3}}}, "context.a.b") == 3
+
+
+def test_missing_segment():
+    import pytest
+    from flowforge.engine.subworkflow_mapping import MappingError, resolve_path
+
+    with pytest.raises(MappingError, match="missing path: context.a.zz"):
+        resolve_path({"context": {"a": {"b": 3}}}, "context.a.zz")
+
+
+def test_unprefixed_path_rejected():
+    import pytest
+    from flowforge.engine.subworkflow_mapping import MappingError, resolve_path
+
+    with pytest.raises(MappingError, match="missing path"):
+        resolve_path({"a": 1}, "a")
+
+
+def test_input_copies_values():
+    from flowforge.engine.subworkflow_mapping import apply_input
+
+    parent = {"claim": {"amount": 500}}
+    assert apply_input(parent, {"amount": "context.claim.amount"}) == {"amount": 500}
+
+
+def test_output_writes_back():
+    from flowforge.engine.subworkflow_mapping import apply_output
+
+    child = {"result": {"amount": 450}}
+    assert apply_output(child, {"approved": "context.result.amount"}) == {"approved": 450}
+
+
+def test_values_are_copied_not_shared():
+    import copy
+    from flowforge.engine.subworkflow_mapping import apply_input
+
+    parent = {"claim": {"amount": 500}}
+    out = apply_input(parent, {"amount": "context.claim.amount"})
+    out["amount"] = 0
+    assert parent == {"claim": {"amount": 500}}
+    assert copy.deepcopy(parent) == parent

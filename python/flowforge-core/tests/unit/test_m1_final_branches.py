@@ -42,9 +42,12 @@ async def test_subworkflow_cancel_envelope():
 async def test_subworkflow_depth_limit():
     ff.reset_to_fakes()
     wd = _wd("request_cancel")
-    inst = new_instance(wd, initial_context={"__subworkflow_depth__": 10})
-    with pytest.raises(ValueError, match="depth limit"):
-        await fire(wd, inst, "begin", tenant_id="t1")
+    inst = new_instance(wd, initial_context={"__subworkflow_depth__": 5})
+    result = await fire(wd, inst, "begin", tenant_id="t1")
+    failures = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.fail_local"]
+    assert len(failures) == 1
+    assert failures[0].body["reason"] == "depth_exceeded"
+    assert not any(e.kind == "wf.subworkflow.start" for e in result.outbox_envelopes)
 
 
 def test_escalation_without_state():

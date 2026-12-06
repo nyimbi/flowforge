@@ -64,3 +64,49 @@ def apply_output_mapping(mapping: dict[str, str], child_context: dict[str, Any],
         else:
             _set(out, dst, val)
     return out
+
+
+class MappingError(ValueError):
+    """A mapped context path could not be resolved."""
+
+
+def resolve_path(root: dict[str, Any], dotted: str) -> Any:
+    """Resolve a ``context.``-prefixed dotted path against *root*.
+
+    The first segment is dropped; remaining segments walk nested dicts.
+    Raises :class:`MappingError` when a segment is absent.
+    """
+    parts = dotted.split(".")
+    if not parts or parts[0] != "context":
+        raise MappingError(f"missing path: {dotted}")
+    # Callers may pass either a wrapped root ({"context": ...}) or a plain
+    # context dict; keep one resolver for both.
+    segments = parts if isinstance(root, dict) and "context" in root else parts[1:]
+    cursor: Any = root
+    for part in segments:
+        if not isinstance(cursor, dict) or part not in cursor:
+            raise MappingError(f"missing path: {dotted}")
+        cursor = cursor[part]
+    return cursor
+
+
+def apply_input(parent_context: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
+    """Copy mapped parent values into a fresh child context."""
+    import copy
+
+    wrapped = {"context": parent_context}
+    return {
+        key: copy.deepcopy(resolve_path(wrapped, path))
+        for key, path in (mapping or {}).items()
+    }
+
+
+def apply_output(child_context: dict[str, Any], mapping: dict[str, str]) -> dict[str, Any]:
+    """Return parent-bound values copied from the child context."""
+    import copy
+
+    wrapped = {"context": child_context}
+    return {
+        key: copy.deepcopy(resolve_path(wrapped, path))
+        for key, path in (mapping or {}).items()
+    }

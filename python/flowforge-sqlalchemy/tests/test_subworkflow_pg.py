@@ -233,13 +233,11 @@ async def test_engine_driven_depth_chain_real_db():
         sixth = new_instance(wd, initial_context={"__subworkflow_depth__": 5})
         result = await fire(wd, sixth, "begin", tenant_id="t1")
         starts = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.start"]
-        assert len(starts) == 1
-        refused = await handle_subworkflow_start(
-            starts[0], instances=store, definitions=Definitions(_wd()),
-            links=links, now=datetime.now(timezone.utc),
-        )
-        assert refused == {"status": "refused", "reason": "depth_exceeded",
-                           "parent_instance_id": sixth.id}
+        assert starts == []
+        failures = [e for e in result.outbox_envelopes
+                    if e.kind == "wf.subworkflow.fail_local"]
+        assert len(failures) == 1
+        assert failures[0].body["reason"] == "depth_exceeded"
         fired = await fire(wd, sixth, "subworkflow_failed",
                            payload={"reason": "depth_exceeded"}, tenant_id="t1")
         assert fired.instance.state == "failed"

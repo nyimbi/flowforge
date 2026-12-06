@@ -1069,6 +1069,19 @@ async def _fire_locked(
 	if _cur_def is not None and _cur_def.kind == "subworkflow" and SUBWORKFLOW_KEY in instance.context:
 		instance.context[SUBWORKFLOW_KEY]["status"] = "complete"
 		_close_policy = getattr(_cur_def, "subworkflow_close", "request_cancel")
+		outboxes.append(
+			OutboxEnvelope(
+				kind="wf.subworkflow.close",
+				tenant_id=tenant_id,
+				body={
+					"parent_instance_id": instance.id,
+					"parent_state": prev_state,
+					"policy": _close_policy,
+				},
+				correlation_id=instance.id,
+				dedupe_key=f"sub:close:{instance.id}:{instance.seq}:{prev_state}",
+			)
+		)
 		if _close_policy == "terminate":
 			outboxes.append(
 				OutboxEnvelope(
@@ -1175,6 +1188,7 @@ async def _fire_locked(
 			else:
 				_entry_audits, _entry_outboxes = [], _enter_subworkflow(
 					wd, instance, _new_state_def, tenant_id=tenant_id,
+					principal_id=principal.user_id if principal else None,
 				)
 		except Exception:
 			_restore_instance(instance, pre_snapshot)
@@ -1451,6 +1465,7 @@ def _enter_subworkflow(
 	state_def: State,
 	*,
 	tenant_id: str,
+	principal_id: str | None = None,
 ) -> list[OutboxEnvelope]:
 	"""Record the running child and request its start from the host.
 
@@ -1459,9 +1474,27 @@ def _enter_subworkflow(
 	when the child reaches a terminal state.
 	"""
 	# Depth limit (W-07): count existing subworkflow links in context
+	from .subworkflow_mapping import apply_input
+
+	_principal_id = principal_id
 	_depth = instance.context.get("__subworkflow_depth__", 0)
-	if _depth >= 10:
-		raise ValueError("subworkflow depth limit exceeded")
+	if _depth + 1 > 5:
+		# W-07: refusal happens in the engine so no host child row is created.
+		failure = {"reason": "depth_exceeded"}
+		instance.context.setdefault(SUBWORKFLOW_KEY, {})["failure"] = failure
+		return [
+			OutboxEnvelope(
+				kind="wf.subworkflow.fail_local",
+				tenant_id=tenant_id,
+				body={
+					"parent_instance_id": instance.id,
+					"parent_state": state_def.name,
+					"reason": "depth_exceeded",
+				},
+				correlation_id=instance.id,
+				dedupe_key=f"sub:fail:{instance.id}:{instance.seq}:{state_def.name}",
+			)
+		]
 	instance.context["__subworkflow_depth__"] = _depth + 1
 	instance.context[SUBWORKFLOW_KEY] = {
 		"key": state_def.subworkflow_key,
@@ -1478,13 +1511,20 @@ def _enter_subworkflow(
 				"parent_def_key": wd.key,
 				"subworkflow_key": state_def.subworkflow_key,
 				"return_state": state_def.name,
-				"depth": _depth,
+				"parent_state": state_def.name,
+				"depth": _depth + 1,
+				"input": apply_input(
+					instance.context,
+					getattr(state_def, "subworkflow_input", {}) or {},
+				),
+				"principal_id": _principal_id,
 				"input_mapping": getattr(state_def, "subworkflow_input", {}) or {},
 				"output_mapping": getattr(state_def, "subworkflow_output", {}) or {},
 				"close_policy": getattr(state_def, "subworkflow_close", "request_cancel"),
 				"timeout_seconds": getattr(state_def, "subworkflow_timeout_seconds", None),
 			},
 			correlation_id=instance.id,
+			dedupe_key=f"sub:start:{instance.id}:{instance.seq}:{state_def.name}",
 		)
 	]
 

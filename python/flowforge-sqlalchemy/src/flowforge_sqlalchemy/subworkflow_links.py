@@ -106,7 +106,10 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     if await links.running_for(parent_id, parent_state) is not None:
         return None
     depth = int(body.get("depth", 0) or 0)
-    if depth + 1 > MAX_SUBWORKFLOW_DEPTH:
+    # The engine puts the *child* depth on the envelope; legacy hosts omit it
+    # and pass the parent depth, in which case the child is one level deeper.
+    child_depth = depth if "depth" in body else depth + 1
+    if child_depth > MAX_SUBWORKFLOW_DEPTH:
         # No child row and no link: the caller fires ``subworkflow_failed``
         # with reason ``depth_exceeded`` on the parent (U3-5 test 9).
         if audit is not None:
@@ -139,7 +142,7 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     from flowforge.engine import new_instance
     child_id = new_id()
     context = dict(body.get("input") or {})
-    context["__subworkflow_depth__"] = int(body.get("depth", 0) or 0) + 1
+    context["__subworkflow_depth__"] = child_depth
     context["__parent_instance_id__"] = parent_id
     context["__subworkflow_output_mapping__"] = dict(body.get("output_mapping") or {})
     child = new_instance(wd, instance_id=child_id, initial_context=context)
@@ -258,3 +261,27 @@ async def handle_subworkflow_close(
             import logging
             logging.getLogger(__name__).debug("close audit failed: %s", exc)
     return policy
+
+
+async def handle_subworkflow_fail_local(envelope, *, now, audit=None):
+    """Record a local spawn refusal so the parent can fire ``subworkflow_failed``.
+
+    The engine emits ``wf.subworkflow.fail_local`` when the depth limit is
+    hit; no child row exists. The host turns it into the parent event (U3-5).
+    """
+    body = getattr(envelope, "body", {}) or {}
+    tenant_id = body.get("tenant_id") or getattr(envelope, "tenant_id", None) or "default"
+    reason = body.get("reason", "depth_exceeded")
+    if audit is not None:
+        try:
+            from flowforge.ports.types import AuditEvent
+            await audit.record(AuditEvent(
+                kind="subworkflow.failed", subject_kind="instance",
+                subject_id=body.get("parent_instance_id", ""),
+                tenant_id=tenant_id, actor_user_id=None,
+                payload={"reason": reason},
+            ))
+        except Exception as exc:  # pragma: no cover
+            import logging
+            logging.getLogger(__name__).debug("fail_local audit failed: %s", exc)
+    return {"event": "subworkflow_failed", "payload": {"reason": reason}}
