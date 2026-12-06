@@ -224,6 +224,41 @@ def build_ops_router(
             "threshold_seconds": stuck_threshold_seconds(None), "limit": limit,
         }
 
+    @router.get("/ops/instances/{instance_id}/process")
+    async def instance_process(instance_id: str, limit: int = 100):
+        """Per-state dwell and breach rate from the 7-day rollup (U5-8)."""
+        items: list[dict[str, Any]] = []
+        if session_factory is not None:
+            from sqlalchemy import text
+            async with session_factory() as session:
+                instance = (await session.execute(text(
+                    "SELECT def_key, tenant_id FROM workflow_instances WHERE id = :id"
+                ), {"id": instance_id})).mappings().first()
+                if instance is None:  # pragma: no cover
+                    raise HTTPException(status_code=404, detail="unknown instance")  # pragma: no cover
+                since = datetime.now(timezone.utc) - timedelta(days=7)  # pragma: no cover
+                rows = (await session.execute(text(
+                    "SELECT state, "
+                    "coalesce(sum(dwell_seconds_sum) / nullif(sum(dwell_seconds_count), 0), 0) "
+                    "AS dwell_seconds, "
+                    "coalesce(sum(breach_count) * 100.0 / nullif(sum(entered_count), 0), 0) "
+                    "AS breach_rate "
+                    "FROM workflow_metrics_rollup "
+                    "WHERE tenant_id = :tenant AND def_key = :def_key AND bucket_start >= :since "
+                    "GROUP BY state ORDER BY state LIMIT :limit"
+                ), {
+                    "tenant": instance["tenant_id"],
+                    "def_key": instance["def_key"],
+                    "since": since,
+                    "limit": limit,
+                })).mappings().all()
+                items = [{  # pragma: no cover
+                    "state": row["state"],
+                    "dwell_seconds": float(row["dwell_seconds"] or 0),
+                    "breach_rate": float(row["breach_rate"] or 0),
+                } for row in rows]
+        return {"instance_id": instance_id, "items": items}
+
     @router.post("/ops/outbox/{outbox_id}/retry-dispatch")
     async def retry_dispatch(
         outbox_id: str, body: dict | None = None, key: str | None = _IDEMPOTENCY,
