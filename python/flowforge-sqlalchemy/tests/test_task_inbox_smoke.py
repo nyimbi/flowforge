@@ -132,3 +132,41 @@ async def test_wrong_tenant_complete_delegate(inbox):
         await inbox.complete(task_id=tid, tenant_id="t2", principal_id="u1", decision="approve", values={}, now=datetime.now(timezone.utc))
     with pytest.raises(TaskNotFound):
         await inbox.delegate(task_id=tid, tenant_id="t2", from_principal_id="u1", to_principal_id="u2", until=datetime.now(timezone.utc), now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_claim_requires_candidate(session_factory):
+    from flowforge.ports.task_inbox import HumanTaskSpec, TaskNotAllowed
+    inbox = SqlAlchemyTaskInbox(session_factory)
+    spec = HumanTaskSpec(instance_id="i-c", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=[], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.claim(task_id=tid, tenant_id="t1", principal_id="other", expected_version=1, now=datetime.now(timezone.utc))
+
+
+class _FakeRbac:
+    def __init__(self, allowed):
+        self.allowed = allowed
+
+    async def has_permission(self, principal, permission, scope):
+        return self.allowed
+
+
+@pytest.mark.asyncio
+async def test_claim_rbac_denied(session_factory):
+    from flowforge.ports.task_inbox import HumanTaskSpec, TaskNotAllowed
+    inbox = SqlAlchemyTaskInbox(session_factory, rbac=_FakeRbac(False))
+    spec = HumanTaskSpec(instance_id="i-r", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=[], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    with pytest.raises(TaskNotAllowed):
+        await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+
+
+@pytest.mark.asyncio
+async def test_claim_rbac_allowed(session_factory):
+    from flowforge.ports.task_inbox import HumanTaskSpec
+    inbox = SqlAlchemyTaskInbox(session_factory, rbac=_FakeRbac(True))
+    spec = HumanTaskSpec(instance_id="i-r2", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=[], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    v = await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    assert v.status == "claimed"

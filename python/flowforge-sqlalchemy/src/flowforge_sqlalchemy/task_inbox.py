@@ -9,6 +9,7 @@ from uuid import uuid4
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from flowforge.ports.types import Principal
 from flowforge.ports.task_inbox import (
     HumanTaskSpec,
     HumanTaskView,
@@ -111,6 +112,22 @@ class SqlAlchemyTaskInbox:
                 raise TaskConflict("version mismatch")
             if row.status != "open":
                 raise TaskConflict("not open")
+            if self._rbac is not None:
+                from flowforge.ports.types import Scope
+                scope = Scope(tenant_id=tenant_id, resource_id=row.instance_id, resource_kind="instance")
+                allowed = await self._rbac.has_permission(
+                    Principal(user_id=principal_id), "workflow.task.claim", scope
+                )
+                if not allowed:
+                    raise TaskNotAllowed("no claim permission")
+            cand = await s.execute(
+                select(HumanTaskCandidate).where(
+                    HumanTaskCandidate.task_id == task_id,
+                    HumanTaskCandidate.principal_id == principal_id,
+                )
+            )
+            if cand.scalars().first() is None:
+                raise TaskNotAllowed("not a candidate")
             row.status = "claimed"
             row.assignee_id = principal_id
             row.version += 1
