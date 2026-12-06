@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { AiPanel as AiDraftPanel } from "../src/AiDraftPanel";
+import { AiPanel as AiDraftPanel } from "../src/aiPanel";
 import type { WorkflowDef } from "../src/types";
 
 const current: WorkflowDef = {
