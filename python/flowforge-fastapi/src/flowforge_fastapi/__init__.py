@@ -61,6 +61,7 @@ from .registry import (
 from .protocols import OptimisticSnapshotStore, RuntimeUnitOfWork
 from .router_designer import build_designer_router
 from .router_runtime import build_runtime_router
+from .resync import ResyncStore, get_resync_store
 from .ws import WorkflowEventsHub, build_ws_router, get_events_hub
 from .tasks_router import build_tasks_router
 from .ops_router import build_ops_router
@@ -201,6 +202,9 @@ def mount_routers(
 	app_hub = WorkflowEventsHub(max_queue_size=ws_max_queue_size, fanout=ws_fanout)
 	app.state.flowforge_events_hub = app_hub
 	app.dependency_overrides[get_events_hub] = lambda: app_hub
+	app_resync_store = ResyncStore()
+	app.state.flowforge_resync_store = app_resync_store
+	app.dependency_overrides[get_resync_store] = lambda: app_resync_store
 	if ws_fanout is not None:
 		add_event_handler = getattr(app, "add_event_handler")  # pragma: no cover
 		add_event_handler("startup", app_hub.start_fanout)  # pragma: no cover

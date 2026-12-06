@@ -136,3 +136,85 @@ async def test_overview_count_explain_and_p95():
     finally:
         await engine.dispose()
         await _drop(name)
+
+
+@pytest.mark.asyncio
+async def test_overview_endpoint_p95_1m_instances():
+    """M5: the actual /api/overview endpoint at 1M instances, p95 < 500ms."""
+    import httpx
+    from fastapi import FastAPI, Request
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from flowforge.ports.types import Principal
+    from flowforge_fastapi.dashboard import make_dashboard_router
+
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.execute(text("""
+                CREATE TABLE workflow_instances (
+                    id TEXT PRIMARY KEY, tenant_id TEXT, def_key TEXT, state TEXT,
+                    terminal BOOLEAN, updated_at TIMESTAMPTZ
+                )
+            """))
+            await c.execute(text("""
+                INSERT INTO workflow_instances
+                SELECT 'i-' || g, 't1', 'd', CASE WHEN g % 2 = 0 THEN 'review' ELSE 'done' END,
+                       (g % 2 = 0), now() FROM generate_series(1, 1000000) g
+            """))
+            await c.execute(text("CREATE INDEX ix_instances_terminal_state ON workflow_instances (tenant_id, terminal, state)"))
+            await c.execute(text("""
+                CREATE TABLE workflow_tasks (id TEXT, tenant_id TEXT, status TEXT)
+            """))
+            await c.execute(text("""
+                CREATE TABLE audit_events (
+                    id TEXT, tenant_id TEXT, kind TEXT, subject_kind TEXT, subject_id TEXT,
+                    actor_user_id TEXT, occurred_at TIMESTAMPTZ
+                )
+            """))
+            await c.execute(text("CREATE TABLE outbox (id TEXT, tenant_id TEXT, status TEXT)"))
+            await c.execute(text("""
+                CREATE TABLE workflow_metrics_rollup (
+                    tenant_id TEXT, bucket_start TIMESTAMPTZ, def_key TEXT, state TEXT,
+                    entered_count INTEGER, breach_count INTEGER
+                )
+            """))
+            await c.execute(text("""
+                INSERT INTO workflow_metrics_rollup
+                VALUES ('t1', now(), 'd', 'review', 7, 2)
+            """))
+            await c.execute(text("ANALYZE workflow_instances"))
+
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+
+        async def extract(request: Request) -> Principal:
+            return Principal(user_id="u1")
+
+        async def tenant(request: Request, principal: Principal) -> str:
+            return "t1"
+
+        app = FastAPI()
+        app.include_router(
+            make_dashboard_router(
+                sf, principal_extractor=extract, tenant_resolver=tenant
+            )
+        )
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            first = await client.get("/flowforge/dashboard/api/overview")
+            assert first.status_code == 200, first.text
+            stats = first.json()["stats"]
+            assert stats["total_instances"] == 1_000_000
+            assert stats["throughput_24h"] == 7 and stats["breach_24h"] == 2
+
+            timings = []
+            for _ in range(30):
+                t0 = time.perf_counter()
+                response = await client.get("/flowforge/dashboard/api/overview")
+                timings.append((time.perf_counter() - t0) * 1000)
+                assert response.status_code == 200
+            p95 = sorted(timings)[28]
+            print(f"M5 overview endpoint p95={p95:.2f}ms at 1M instances")
+            assert p95 < 500
+    finally:
+        await engine.dispose()
+        await _drop(name)

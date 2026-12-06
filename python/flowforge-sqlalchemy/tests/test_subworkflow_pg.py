@@ -175,3 +175,111 @@ async def test_tenant_isolation_real_db():
     finally:
         await engine.dispose()
         await _drop(name)
+
+
+def _parent_wd():
+    """Workflow whose second state spawns a child through the real engine."""
+    return WorkflowDef.model_validate({
+        "key": "parent", "version": "1", "subject_kind": "s", "initial_state": "start",
+        "states": [
+            {"name": "start", "kind": "automatic"},
+            {"name": "waiting", "kind": "subworkflow", "subworkflow_key": "child",
+             "subworkflow_close": "request_cancel"},
+            {"name": "done", "kind": "terminal_success"},
+        ],
+        "transitions": [
+            {"id": "t0", "from_state": "start", "to_state": "waiting", "event": "begin"},
+            {"id": "t1", "from_state": "waiting", "to_state": "done", "event": "subworkflow_complete"},
+        ],
+    })
+
+
+@pytest.mark.asyncio
+async def test_engine_driven_depth_chain_real_db():
+    """Depth is enforced by fire(), and every allowed spawn writes a real row."""
+    from sqlalchemy import select
+    from flowforge import config as ff
+    from flowforge.engine import fire, new_instance
+    from flowforge_sqlalchemy.subworkflow_links import WorkflowInstanceLink
+
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        ff.reset_to_fakes()
+        wd = _parent_wd()
+        links = SqlAlchemySubworkflowLinks(sf)
+        store = Store(sf)
+
+        spawned = []
+        # W-07: depths 0..9 spawn (10 real children); depth 10 is refused
+        # by the engine itself — no test-side `continue` simulates the limit.
+        for depth in range(10):
+            inst = new_instance(wd, initial_context={"__subworkflow_depth__": depth})
+            result = await fire(wd, inst, "begin", tenant_id="t1")
+            starts = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.start"]
+            assert len(starts) == 1, [e.kind for e in result.outbox_envelopes]
+            child = await handle_subworkflow_start(
+                starts[0],
+                instances=store, definitions=Definitions(_wd()), links=links,
+                now=datetime.now(timezone.utc),
+            )
+            assert child is not None
+            spawned.append(child)
+
+        refused = new_instance(wd, initial_context={"__subworkflow_depth__": 10})
+        with pytest.raises(ValueError, match="depth limit"):
+            await fire(wd, refused, "begin", tenant_id="t1")
+
+        async with sf() as s:
+            rows = (await s.execute(select(WorkflowInstanceLink))).scalars().all()
+            instances = (await s.execute(text("SELECT id, tenant_id FROM workflow_instances"))).mappings().all()
+        assert len(rows) == 10
+        assert set(spawned) <= {row["id"] for row in instances}
+        assert all(row["tenant_id"] == "t1" for row in instances)
+        assert {row.child_instance_id for row in rows} == set(spawned)
+    finally:
+        await engine.dispose()
+        await _drop(name)
+
+
+@pytest.mark.asyncio
+async def test_engine_driven_tenant_isolation_real_db():
+    """The engine's envelope carries the tenant; the host refuses a foreign definition."""
+    from sqlalchemy import select
+    from flowforge import config as ff
+    from flowforge.engine import fire, new_instance
+    from flowforge_sqlalchemy.subworkflow_links import WorkflowInstanceLink
+
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        ff.reset_to_fakes()
+        wd = _parent_wd()
+        links = SqlAlchemySubworkflowLinks(sf)
+
+        inst = new_instance(wd)
+        result = await fire(wd, inst, "begin", tenant_id="t2")
+        starts = [e for e in result.outbox_envelopes if e.kind == "wf.subworkflow.start"]
+        assert len(starts) == 1 and starts[0].tenant_id == "t2"
+
+        class TenantScopedDefinitions:
+            def latest(self, key, tenant_id=None):
+                return _wd() if tenant_id == "t1" else None
+
+        child = await handle_subworkflow_start(
+            starts[0],
+            instances=Store(sf), definitions=TenantScopedDefinitions(), links=links,
+            now=datetime.now(timezone.utc),
+        )
+        assert child is None
+        async with sf() as s:
+            rows = (await s.execute(select(WorkflowInstanceLink))).scalars().all()
+            instances = (await s.execute(text("SELECT id FROM workflow_instances"))).scalars().all()
+        assert rows == [] and instances == []
+    finally:
+        await engine.dispose()
+        await _drop(name)

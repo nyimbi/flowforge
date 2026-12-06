@@ -45,6 +45,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from flowforge.ports.types import Principal
 
 from .auth import ConfigError, PrincipalExtractor, TenantResolver
+from .resync import (
+    ResyncStore,
+    collect_resync_from_store,
+    get_resync_store,
+    publish_state_change,
+)
+from .ws import WorkflowEventsHub, get_events_hub
 
 _log = logging.getLogger(__name__)
 
@@ -1138,9 +1145,12 @@ def make_dashboard_router(
             }
 
     async def _overview_stats(*, tenant_id: str) -> dict[str, int]:
+        # Bind real datetimes, not ISO strings: asyncpg deduces the parameter
+        # type from the comparison column (TIMESTAMPTZ) and rejects a text
+        # bind with AmbiguousParameterError (which _scalar would swallow).
         today_start = datetime.now(timezone.utc).replace(
             hour=0, minute=0, second=0, microsecond=0
-        ).isoformat()
+        )
         params: dict[str, Any] = {"tenant_id": tenant_id} if tenant_id else {}
 
         def _and(clause: str) -> str:
@@ -1208,7 +1218,7 @@ def make_dashboard_router(
         rollup_scope = " WHERE bucket_start >= :since" + (" AND tenant_id = :tenant_id" if tenant_id else "")
         rollup_params: dict[str, Any] = {
             **params,
-            "since": (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat(),
+            "since": datetime.now(timezone.utc) - timedelta(hours=24),
         }
         throughput = int(await _scalar(
             "SELECT COALESCE(SUM(entered_count),0) FROM workflow_metrics_rollup" + rollup_scope,
@@ -1375,6 +1385,41 @@ def make_dashboard_router(
                 tenant_id=tenant_id, def_key=workflow_key
             )
         return _json(payload)
+
+    @router.post("/api/overview/resync", response_class=JSONResponse)
+    async def overview_resync_publish(
+        body: dict[str, Any],
+        hub: WorkflowEventsHub = Depends(get_events_hub),
+        store: ResyncStore = Depends(get_resync_store),
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> JSONResponse:
+        """Publish a state change to the tenant's live-resync topic (O-06)."""
+        if body.get("tenant_id", tenant_id) != tenant_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="resync topic is tenant-scoped",
+            )
+        delivered = await publish_state_change(
+            hub,
+            tenant_id=tenant_id,
+            instance_id=str(body.get("instance_id", "")),
+            state=str(body.get("state", "")),
+            store=store,
+        )
+        return _json({"delivered": delivered, "topic": f"state:{tenant_id}"})
+
+    @router.get("/api/overview/resync", response_class=JSONResponse)
+    async def overview_resync_collect(
+        max_events: int = 10,
+        store: ResyncStore = Depends(get_resync_store),
+        tenant_id: str = Depends(_tenant_dep),
+    ) -> JSONResponse:
+        """Drain pending resync envelopes for the tenant's topic."""
+        bounded = max(1, min(max_events, 100))
+        events = await collect_resync_from_store(
+            store, topic=f"state:{tenant_id}", max_events=bounded
+        )
+        return _json({"events": events, "count": len(events)})
 
     @router.get("/api/health", response_class=JSONResponse)
     async def health_api(tenant_id: str = Depends(_tenant_dep)) -> JSONResponse:

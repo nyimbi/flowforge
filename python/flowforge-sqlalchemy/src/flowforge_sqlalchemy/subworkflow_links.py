@@ -82,6 +82,9 @@ class SqlAlchemySubworkflowLinks:
 async def handle_subworkflow_start(envelope, *, instances, definitions, links, now, audit=None):
     """Spawn a child and record the link (U3-5)."""
     body = getattr(envelope, "body", {}) or {}
+    # The engine carries tenancy on the envelope; older hosts put it in the
+    # body. Prefer the envelope so children never land in the default tenant.
+    tenant_id = body.get("tenant_id") or getattr(envelope, "tenant_id", None) or "default"
     parent_id = body.get("parent_instance_id")
     parent_state = body.get("return_state") or body.get("state")
     if await links.running_for(parent_id, parent_state) is not None:
@@ -93,7 +96,7 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
         kw = {}
         try:
             if "tenant_id" in inspect.signature(definitions.latest).parameters:
-                kw["tenant_id"] = body.get("tenant_id", "default")
+                kw["tenant_id"] = tenant_id
         except (TypeError, ValueError) as exc:  # pragma: no cover
             import logging
             logging.getLogger(__name__).debug("definition signature lookup failed: %s", exc)
@@ -107,17 +110,17 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
     context["__subworkflow_depth__"] = int(body.get("depth", 0) or 0) + 1
     context["__parent_instance_id__"] = parent_id
     child = new_instance(wd, instance_id=child_id, initial_context=context)
-    await instances.create_instance(child, workflow_def=wd, tenant_id=body.get("tenant_id", "default"))
+    await instances.create_instance(child, workflow_def=wd, tenant_id=tenant_id)
     await links.insert(
         parent_instance_id=parent_id, parent_def_key=body.get("parent_def_key", ""),
         child_instance_id=child_id, child_def_key=child_key,
-        child_def_version=wd.version, tenant_id=body.get("tenant_id", "default"),
+        child_def_version=wd.version, tenant_id=tenant_id,
         state=parent_state,
     )
     if audit is not None:
         try:
             from flowforge.ports.types import AuditEvent
-            await audit.record(AuditEvent(kind="subworkflow.started", subject_kind="instance", subject_id=child_id, tenant_id=body.get("tenant_id", "default"), actor_user_id=None, payload={"parent": parent_id}))
+            await audit.record(AuditEvent(kind="subworkflow.started", subject_kind="instance", subject_id=child_id, tenant_id=tenant_id, actor_user_id=None, payload={"parent": parent_id}))
         except Exception as exc:  # pragma: no cover
             import logging
             logging.getLogger(__name__).debug("subworkflow.started audit failed: %s", exc)
@@ -154,6 +157,9 @@ async def on_child_terminal(child, *, instances, links, definitions, now, audit=
 async def handle_subworkflow_close(envelope, *, instances, links, now):
     """Apply a parent close policy to the child (U3-5)."""
     body = getattr(envelope, "body", {}) or {}
+    # The engine carries tenancy on the envelope; older hosts put it in the
+    # body. Prefer the envelope so children never land in the default tenant.
+    tenant_id = body.get("tenant_id") or getattr(envelope, "tenant_id", None) or "default"
     parent_id = body.get("parent_instance_id")
     parent_state = body.get("state") or body.get("return_state")
     link = await links.running_for(parent_id, parent_state)
@@ -161,10 +167,10 @@ async def handle_subworkflow_close(envelope, *, instances, links, now):
         return None
     policy = body.get("close_policy", "request_cancel")
     if policy == "terminate":  # pragma: no branch
-        child = await instances.get_for_tenant(link.child_instance_id, tenant_id=body.get("tenant_id", "default"))
+        child = await instances.get_for_tenant(link.child_instance_id, tenant_id=tenant_id)
         if child is not None:
             child.state = "terminal_fail"
-            await instances.put(child, tenant_id=body.get("tenant_id", "default"))
+            await instances.put(child, tenant_id=tenant_id)
         await links.set_status(link.id, "cancelled")
     elif policy == "abandon":
         await links.set_status(link.id, "cancelled")
