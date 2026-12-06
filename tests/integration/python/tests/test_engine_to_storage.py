@@ -270,7 +270,7 @@ async def test_sqlalchemy_fire_and_commit_persists_audit_snapshot_event_and_outb
 				)
 			)
 		).all()
-		assert set(row.kind for row in outbox_rows) == {"wf.notify", "wf.state_changed"}
+		assert {"wf.notify", "wf.state_changed"} <= set(row.kind for row in outbox_rows)
 		notify_row = next(r for r in outbox_rows if r.kind == "wf.notify")
 		assert notify_row.body["template"] == "claim.approved.email"
 
@@ -332,6 +332,8 @@ async def test_sqlalchemy_fire_and_commit_outbox_rows_are_drain_worker_compatibl
 			return None
 
 		registry.register("wf.state_changed", _noop)
+		registry.register("wf.human_task.create", _noop)
+		registry.register("wf.human_task.cancel", _noop)
 		async with aiosqlite.connect(db_path) as conn:
 			worker = DrainWorker(conn, registry, sqlite_compat=True)
 			result = await worker.run_once()

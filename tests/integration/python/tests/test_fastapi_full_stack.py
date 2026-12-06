@@ -249,7 +249,7 @@ async def test_full_round_trip_designer_runtime(
 				)
 			)
 		).all()
-		assert set(row.kind for row in outbox_rows) == {"wf.notify", "wf.state_changed"}
+		assert {"wf.notify", "wf.state_changed"} <= set(row.kind for row in outbox_rows)
 
 		audit_count = await session.scalar(
 			select(func.count()).select_from(ff_audit_events)
