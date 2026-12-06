@@ -62,8 +62,8 @@ from .protocols import OptimisticSnapshotStore, RuntimeUnitOfWork
 from .router_designer import build_designer_router
 from .router_runtime import build_runtime_router
 from .ws import WorkflowEventsHub, build_ws_router, get_events_hub
-from .tasks_router import router as tasks_router
-from .ops_router import router as ops_router
+from .tasks_router import build_tasks_router
+from .ops_router import build_ops_router
 from .tree_router import build_tree_router
 
 __version__ = "0.5.0"
@@ -125,6 +125,7 @@ def mount_routers(
 	ws_max_queue_size: int = 256,
 	verify_on_startup: bool = False,
 	session_factory: Any | None = None,
+	task_inbox: Any | None = None,
 	expected_fingerprints: "Mapping[str, str] | None" = None,
 ) -> None:
 	"""Attach designer + runtime + WS routers to *app*.
@@ -261,8 +262,14 @@ def mount_routers(
 	app.include_router(designer, prefix=prefix)
 	app.include_router(runtime, prefix=prefix)
 	app.include_router(ws, prefix=prefix)
-	app.include_router(tasks_router, prefix=prefix)
-	app.include_router(ops_router, prefix=prefix)
+	app.include_router(build_tasks_router(
+		inbox=task_inbox,
+		principal_extractor=principal_extractor,
+		allow_test_defaults=allow_test_defaults,
+	), prefix=prefix)
+	app.include_router(build_ops_router(
+		instance_store=instance_store, session_factory=session_factory,
+	), prefix=prefix)
 	app.include_router(build_tree_router(
 		session_factory=session_factory,
 		principal_extractor=principal_extractor,
