@@ -1300,7 +1300,7 @@ export const Designer = ({
 			{ id: "add-state", label: "Add state node", run: () => addNode((activeNodePalette[0]?.type ?? "state") as NodePaletteType) },
 			{ id: "undo", label: "Undo (Cmd/Ctrl+Z)", run: () => undo() },
 			{ id: "redo", label: "Redo (Cmd/Ctrl+Shift+Z)", run: () => redo() },
-			...currentWorkflow.states.map((st) => ({ id: `state-${st.id}`, label: `Select state: ${st.name || st.id}`, run: () => { if (connectingFromRef.current && connectingFromRef.current !== st.id) completeConnect(connectingFromRef.current, st.id); setSelectedNodeIds([st.id]); setSelectedTransitionIds([]); store.getState().select({ kind: "state", id: st.id }); setTab("canvas"); setFocusNodeId(st.id); } })),
+			...currentWorkflow.states.map((st) => ({ id: `state-${st.id}`, label: `Select state: ${st.name || st.id}`, run: () => { if (connectingFromRef.current && connectingFromRef.current !== st.id) { completeConnect(connectingFromRef.current, st.id); return; } setSelectedNodeIds([st.id]); setSelectedTransitionIds([]); store.getState().select({ kind: "state", id: st.id }); setTab("canvas"); setFocusNodeId(st.id); } })),
 			...currentWorkflow.transitions.map((tr) => ({ id: `tr-${tr.id}`, label: `Select transition: ${tr.id} (${tr.event || "event"})`, run: () => { setSelectedTransitionIds([tr.id]); setSelectedNodeIds([]); store.getState().select({ kind: "transition", id: tr.id }); setTab("canvas"); } })),
 		];
 		return q ? items.filter((i) => i.label.toLowerCase().includes(q)) : items;

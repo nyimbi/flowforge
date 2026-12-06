@@ -49,12 +49,16 @@ test("arrow key moves a selected state", async ({ page }) => {
   await expect(page.getByTestId("keyboard-status")).toContainText("Moved selection 20px horizontally");
 });
 
-test("c starts a connect and announces it", async ({ page }) => {
+test("c then selecting a target connects them", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("tab-canvas").click();
+  const before = Number((await page.getByTestId("status-transitions").innerText()).match(/\d+/)?.[0] ?? "0");
   await selectState(page, "Submitted");
   await page.keyboard.press("c");
   await expect(page.getByTestId("keyboard-status")).toContainText("Connect from submitted");
+  await selectState(page, "Closed");
+  await expect(page.getByTestId("keyboard-status")).toContainText("Connected");
+  await expect(page.getByTestId("status-transitions")).toContainText(String(before + 1));
 });
 
 test("s splices a selected transition", async ({ page }) => {
