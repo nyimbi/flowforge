@@ -1,0 +1,124 @@
+"""Real Postgres scratch-DB tests for M3 sub-workflow scenarios."""
+
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from types import SimpleNamespace
+from urllib.parse import urlsplit, urlunsplit
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+
+from flowforge.dsl import WorkflowDef
+from flowforge_sqlalchemy import Base
+from flowforge_sqlalchemy.subworkflow_links import SqlAlchemySubworkflowLinks, handle_subworkflow_start, handle_subworkflow_close, on_child_terminal
+
+PG_URL = os.environ.get("FLOWFORGE_TEST_PG_URL")
+pytestmark = pytest.mark.skipif(not PG_URL, reason="FLOWFORGE_TEST_PG_URL not set")
+
+
+class Definitions:
+    def __init__(self, wd):
+        self.wd = wd
+
+    def latest(self, key, tenant_id=None):
+        return self.wd
+
+
+def _wd(version="1"):
+    return WorkflowDef.model_validate({
+        "key": "child", "version": version, "subject_kind": "s", "initial_state": "a",
+        "states": [{"name": "a", "kind": "automatic"}, {"name": "b", "kind": "terminal_success"}],
+        "transitions": [{"id": "t1", "from_state": "a", "to_state": "b", "event": "go"}],
+    })
+
+
+class Store:
+    """Persists instances to a real workflow_instances row."""
+
+    def __init__(self, sf):
+        self.sf = sf
+        self.children = []
+
+    async def create_instance(self, inst, *, workflow_def, tenant_id):
+        self.children.append(inst)
+        async with self.sf() as s:
+            await s.execute(text("""
+                INSERT INTO workflow_instances (id, tenant_id, def_key, def_version, subject_kind, state, terminal, context, created_at, updated_at)
+                VALUES (:id, :tenant, :key, :ver, 's', :state, false, '{}'::jsonb, now(), now())
+            """), {"id": inst.id, "tenant": tenant_id, "key": workflow_def.key, "ver": workflow_def.version, "state": inst.state})
+            await s.commit()
+
+    async def get_for_tenant(self, iid, tenant_id="default"):
+        async with self.sf() as s:
+            row = (await s.execute(text("SELECT id, state FROM workflow_instances WHERE id=:id AND tenant_id=:t"), {"id": iid, "t": tenant_id})).mappings().first()
+            return SimpleNamespace(id=row["id"], state=row["state"]) if row else None
+
+    async def put(self, inst, *, tenant_id="default"):
+        return None
+
+
+async def _scratch():
+    import uuid
+    name = f"ff_sub_{uuid.uuid4().hex[:10]}"
+    parts = urlsplit(PG_URL)
+    admin = urlunsplit((parts.scheme, parts.netloc, "/postgres", "", ""))
+    target = urlunsplit((parts.scheme, parts.netloc, f"/{name}", "", ""))
+    ae = create_async_engine(admin.replace("postgresql://", "postgresql+asyncpg://"))
+    async with ae.connect() as conn:
+        await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await conn.execute(text('CREATE DATABASE "' + name + '"'))
+    await ae.dispose()
+    te = create_async_engine(target.replace("postgresql://", "postgresql+asyncpg://"))
+    return te, name
+
+
+async def _drop(name):
+    parts = urlsplit(PG_URL)
+    admin = urlunsplit((parts.scheme, parts.netloc, "/postgres", "", ""))
+    ae = create_async_engine(admin.replace("postgresql://", "postgresql+asyncpg://"))
+    async with ae.connect() as conn:
+        await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await conn.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :n"), {"n": name})
+        await conn.execute(text('DROP DATABASE IF EXISTS "' + name + '"'))
+    await ae.dispose()
+
+
+@pytest.mark.asyncio
+async def test_version_pin_real_db():
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        links = SqlAlchemySubworkflowLinks(sf)
+        store = Store(sf)
+        env = SimpleNamespace(body={"parent_instance_id": "p1", "return_state": "review", "subworkflow_key": "child", "tenant_id": "t1", "input": {}})
+        child_id = await handle_subworkflow_start(env, instances=store, definitions=Definitions(_wd()), links=links, now=datetime.now(timezone.utc))
+        row = await links.for_child(child_id)
+        assert row.child_def_version == "1"
+    finally:
+        await engine.dispose()
+        await _drop(name)
+
+
+@pytest.mark.asyncio
+async def test_late_completion_real_db():
+    engine, name = await _scratch()
+    try:
+        async with engine.begin() as c:
+            await c.run_sync(Base.metadata.create_all)
+        sf = async_sessionmaker(engine, expire_on_commit=False)
+        links = SqlAlchemySubworkflowLinks(sf)
+        store = Store(sf)
+        start = SimpleNamespace(body={"parent_instance_id": "p2", "return_state": "review", "subworkflow_key": "child", "tenant_id": "t1", "input": {}})
+        child_id = await handle_subworkflow_start(start, instances=store, definitions=Definitions(_wd()), links=links, now=datetime.now(timezone.utc))
+        close = SimpleNamespace(body={"parent_instance_id": "p2", "state": "review", "close_policy": "terminate", "tenant_id": "t1"})
+        await handle_subworkflow_close(close, instances=store, links=links, now=datetime.now(timezone.utc))
+        result = await on_child_terminal(SimpleNamespace(id=child_id, state="terminal_success", tenant_id="t1"), instances=store, links=links, definitions=Definitions(_wd()), now=datetime.now(timezone.utc))
+        assert result is None
+    finally:
+        await engine.dispose()
+        await _drop(name)

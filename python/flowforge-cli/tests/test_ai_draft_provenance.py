@@ -29,3 +29,19 @@ def test_build_ai_port_from_env(monkeypatch):
     assert hasattr(build_ai_port_from_env(), "complete")
     spec = write_spec_with_provenance({"key": "x"}, model="m", prompt_sha256="abc")
     assert spec["provenance"]["model"] == "m"
+
+
+def test_generate_draft_via_ai_port(monkeypatch):
+    from flowforge_cli.commands.jtbd_ai_draft import generate_draft_via_ai_port
+
+    class FakeAi:
+        async def complete(self, request):
+            from flowforge.ports.ai import AiResult, AiUsage
+            return AiResult(text='{"id":"draft","name":"Draft"}', usage=AiUsage(input_tokens=1, output_tokens=1), model=request.model)
+
+    import flowforge_cli.commands.jtbd_ai_draft as mod
+    monkeypatch.setattr(mod, "build_ai_port_from_env", lambda: FakeAi())
+    monkeypatch.setenv("FLOWFORGE_AI_PROVIDER", "anthropic")
+    spec, prov = generate_draft_via_ai_port("a claim workflow")
+    assert spec["id"] == "draft"
+    assert set(prov) == {"model", "prompt_sha256", "generated_at"}

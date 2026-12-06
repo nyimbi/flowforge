@@ -29,6 +29,31 @@ import typer
 from .jtbd_lint import _adapt_to_lint_bundle, _format_text
 
 
+def generate_draft_via_ai_port(description: str, *, provider: str | None = None, model: str | None = None):
+    """Generate a JTBD draft through :class:`AiPort` (U6-8).
+
+    Returns ``(spec_dict, provenance)``. The caller writes provenance into the
+    spec file; generated code never carries it.
+    """
+    import os
+    from flowforge_ai.draft import draft_workflow
+
+    ai = build_ai_port_from_env()
+    chosen = model or os.environ.get("FLOWFORGE_AI_MODEL", "claude-sonnet-5-5")
+    outcome = draft_workflow(description, ai=ai, model=chosen)
+    import inspect
+    if inspect.isawaitable(outcome):
+        import asyncio
+        outcome = asyncio.run(outcome)
+    if not outcome.proposal:
+        raise RuntimeError("AI draft returned no proposal")
+    return outcome.proposal, {
+        "model": outcome.model,
+        "prompt_sha256": outcome.prompt_sha256,
+        "generated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+    }
+
+
 def register(app: typer.Typer) -> None:
 	app.command(
 		"ai-draft",
@@ -62,6 +87,16 @@ def jtbd_ai_draft_cmd(
 
 	Requires ANTHROPIC_API_KEY in the environment. Fails closed without it.
 	"""
+	if os.environ.get("FLOWFORGE_AI_PROVIDER"):
+		spec_dict, provenance = generate_draft_via_ai_port(description)
+		spec_dict = write_spec_with_provenance(spec_dict, model=provenance["model"], prompt_sha256=provenance["prompt_sha256"])
+		spec_json = json.dumps(spec_dict, indent=2, sort_keys=True)
+		if out is not None:
+			out.write_text(spec_json, encoding="utf-8")
+		else:
+			typer.echo(spec_json)
+		return
+
 	api_key = os.environ.get("ANTHROPIC_API_KEY")
 	if not api_key:
 		typer.echo(

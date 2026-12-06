@@ -107,6 +107,15 @@ async def handle_ai_call(envelope, *, ai, settings, metrics=None, db=None, insta
             except Exception as exc:  # pragma: no cover
                 logger.debug("metric emit failed: %s", exc)
         sha = hashlib.sha256(prompt.encode()).hexdigest()
+        event_kind = "wf.human_task.create" if body.get("review") else "wf.ai.result"
+        # Record the call and fire the event in one transaction (G-03). If the
+        # adapter supports finish_call it owns both writes; otherwise fall back
+        # to separate calls.
+        if db is not None and hasattr(db, "finish_call"):
+            await db.finish_call(body, output, sha, result, attempts, event_kind)
+            return {"status": "awaiting_review" if body.get("review") else "succeeded",
+                    "output": output, "attempts": attempts, "prompt_sha256": sha,
+                    "event": event_kind}
         if body.get("review"):
             if db is not None:
                 try:

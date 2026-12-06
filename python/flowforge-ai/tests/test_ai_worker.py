@@ -228,3 +228,35 @@ async def test_review_task_emit_failure_still_returns():
 async def test_review_without_db():
     r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=None)
     assert r["status"] == "awaiting_review"
+
+
+@pytest.mark.asyncio
+async def test_transactional_finish_call_emits_review_task():
+    class TxDb(Db):
+        def __init__(self):
+            super().__init__()
+            self.events = []
+
+        async def finish_call(self, body, output, sha, result, attempts, event_kind):
+            self.events.append((event_kind, output))
+
+    db = TxDb()
+    r = await handle_ai_call(SimpleNamespace(body={**BASE, "review": True}), ai=Ai(), settings=_settings(), db=db)
+    assert r["event"] == "wf.human_task.create"
+    assert db.events == [("wf.human_task.create", {"score": 1})]
+
+
+@pytest.mark.asyncio
+async def test_transactional_finish_call_emits_result():
+    class TxDb(Db):
+        def __init__(self):
+            super().__init__()
+            self.events = []
+
+        async def finish_call(self, body, output, sha, result, attempts, event_kind):
+            self.events.append((event_kind, output))
+
+    db = TxDb()
+    r = await handle_ai_call(SimpleNamespace(body=BASE), ai=Ai(), settings=_settings(), db=db)
+    assert r["event"] == "wf.ai.result"
+    assert db.events[0][0] == "wf.ai.result"
