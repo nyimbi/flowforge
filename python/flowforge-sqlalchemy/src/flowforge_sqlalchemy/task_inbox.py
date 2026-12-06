@@ -74,8 +74,9 @@ class SqlAlchemyTaskInbox:
                     actor_user_id=None,
                     payload={"instance_id": spec.instance_id, "state": spec.state},
                 ))
-            except Exception:  # pragma: no cover
-                pass
+            except Exception as exc:  # pragma: no cover
+                import logging
+                logging.getLogger(__name__).debug("task.created audit failed: %s", exc)
         return tid
 
     async def list(self, *, tenant_id: str, principal_id: str, scope: str, status: TaskStatus, limit: int, cursor: str | None):
