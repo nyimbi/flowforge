@@ -142,7 +142,7 @@ async def pg():
     admin = await _admin_engine()
     async with admin.connect() as conn:
         await conn.execution_options(isolation_level="AUTOCOMMIT")
-        await conn.execute(text(f'CREATE DATABASE "{name}"'))
+        await conn.execute(text('CREATE DATABASE "' + name + '"'))
     await admin.dispose()
 
     engine = create_async_engine(
@@ -161,7 +161,7 @@ async def pg():
             await conn.execute(text(
                 "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = :n"
             ), {"n": name})
-            await conn.execute(text(f'DROP DATABASE IF EXISTS "{name}"'))
+            await conn.execute(text('DROP DATABASE IF EXISTS "' + name + '"'))
         await admin.dispose()
 
 
