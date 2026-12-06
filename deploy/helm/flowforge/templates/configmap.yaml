@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "flowforge.name" . }}-config
+data:
+  FLOWFORGE_APP_MODULE: {{ .Values.app.module | quote }}
+  FLOWFORGE_DATABASE_URL: {{ .Values.app.databaseUrl | quote }}

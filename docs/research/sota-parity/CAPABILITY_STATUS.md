@@ -24,6 +24,7 @@
 | SSO/OAuth2/SAML federation | Implemented (OIDC) | `python/flowforge-fastapi/src/flowforge_fastapi/federation.py`: discovery, JWKS, RS256 verification; SAML not included |
 | Agentic/MCP tool calling, iPaaS marketplace, RPA | Implemented | `python/flowforge-ai/src/flowforge_ai/mcp.py`, `flowforge_connectors/registry.py`, `flowforge_connectors/rpa.py`; see `docs/integrations-p3.md` |
 | Process mining, custom KPI/report builder, predictive analytics | Implemented | `python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/intelligence.py`, `python/flowforge-fastapi/src/flowforge_fastapi/intelligence_router.py`; see `docs/process-intelligence.md` |
-| Managed SaaS, blue/green/canary deployment | Not implemented | self-hosted workspace only |
+| Blue/green/canary deployment | Implemented | `docs/deployments.md` rollout controller + `deploy/` manifests |
+| Managed SaaS | Not implemented (externally blocked) | self-hostable Docker Compose/Kubernetes/Helm path in `docs/saas-deployment.md`; vendor-hosted control plane, billing and SLA require infrastructure and credentials outside this repo |
 
 Conclusion: **not every capability** from the competitive research is implemented. The sota-parity plan deliberately scoped a portable framework plus AI/task/dashboard parity; those named units are complete. The remaining rows are product-strategy decisions, not unfinished work items in the plan.

@@ -246,6 +246,33 @@ def test_r11_deployments_migration(monkeypatch: pytest.MonkeyPatch) -> None:
 	]
 
 
+def test_r12_active_index_migration(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""r12 chains from r11 and emits/removes the partial active index."""
+	import importlib
+
+	migration = importlib.import_module(
+		"flowforge_sqlalchemy.alembic_bundle.versions.r12_instances_active_index"
+	)
+	calls: list[tuple[str, Any]] = []
+
+	class FakeOp:
+		@staticmethod
+		def create_index(name: str, table: str, columns: list[str], **kwargs: Any) -> None:
+			calls.append(("create_index", name))
+
+		@staticmethod
+		def drop_index(name: str, *, table_name: str) -> None:
+			calls.append(("drop_index", name))
+
+	monkeypatch.setattr(migration, "op", FakeOp)
+	assert migration.down_revision == "r11_deployments"
+	migration.upgrade()
+	assert calls == [("create_index", "ix_instances_active")]
+	calls.clear()
+	migration.downgrade()
+	assert calls == [("drop_index", "ix_instances_active")]
+
+
 @pytest.mark.skipif(
 	not os.environ.get("FLOWFORGE_TEST_PG_URL"),
 	reason="postgres URL not provided (set FLOWFORGE_TEST_PG_URL to enable)",

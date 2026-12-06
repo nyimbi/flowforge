@@ -70,6 +70,10 @@ async def test_inbox_first_page_explain_and_p95():
                 SELECT 'c-' || g, 't-' || g, 'u1' FROM generate_series(1, 100000) g
             """))
             await c.execute(text("CREATE INDEX ix_human_tasks_inbox ON human_tasks (tenant_id, status, due_at, priority, id)"))
+            # Match the inbox ORDER BY exactly (NULLS LAST, priority DESC) and
+            # let the candidate lookup use an index instead of a heap scan.
+            await c.execute(text("CREATE INDEX ix_human_tasks_inbox_order ON human_tasks (tenant_id, status, due_at NULLS LAST, priority DESC, id)"))
+            await c.execute(text("CREATE INDEX ix_human_task_candidates_principal ON human_task_candidates (principal_id, task_id)"))
             await c.execute(text("ANALYZE human_tasks"))
             await c.execute(text("ANALYZE human_task_candidates"))
 
@@ -117,6 +121,7 @@ async def test_overview_count_explain_and_p95():
                        (g % 2 = 0), now() FROM generate_series(1, 1000000) g
             """))
             await c.execute(text("CREATE INDEX ix_instances_terminal_state ON workflow_instances (tenant_id, terminal, state)"))
+            await c.execute(text("CREATE INDEX ix_instances_active ON workflow_instances (tenant_id) WHERE terminal=false"))
             await c.execute(text("ANALYZE workflow_instances"))
             explain = (await c.execute(text("""
                 EXPLAIN SELECT COUNT(*) FROM workflow_instances WHERE tenant_id='t1' AND terminal=false

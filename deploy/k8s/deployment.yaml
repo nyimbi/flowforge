@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flowforge
+  labels:
+    app: flowforge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flowforge
+  template:
+    metadata:
+      labels:
+        app: flowforge
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/nyimbi/flowforge:0.5.0
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: flowforge-config
+          env:
+            - name: FLOWFORGE_SIGNING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: flowforge-secrets
+                  key: signing-secret
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi

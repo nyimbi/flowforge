@@ -46,12 +46,12 @@ are terminal.
 
 Tenant comes from the trusted `TenantResolver`, never the request body;
 all store queries are tenant-scoped. Storage is the `workflow_deployments`
-table added by Alembic revision `r11_deployments`.
+table added by Alembic revision `r11_deployments`. The active-instance partial index for fast counts is `r12_instances_active_index`.
 
 ## Tests
 
 - `python/flowforge-sqlalchemy/tests/test_deployments.py`: strategy math,
   gate evaluation, transitions, real-SQLite store CRUD/tenant isolation.
-- `python/flowforge-sqlalchemy/tests/test_alembic_upgrade.py`: r11 chain.
+- `python/flowforge-sqlalchemy/tests/test_alembic_upgrade.py`: r11 and r12 migration chains.
 - `python/flowforge-fastapi/tests/test_deployments_router.py`: end-to-end
   router flow against a real SQLite store.

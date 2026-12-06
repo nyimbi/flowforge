@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "flowforge.name" . }}
+  labels:
+    app: {{ include "flowforge.name" . }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ include "flowforge.name" . }}
+  template:
+    metadata:
+      labels:
+        app: {{ include "flowforge.name" . }}
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: {{ include "flowforge.name" . }}-config
+          env:
+            - name: FLOWFORGE_SIGNING_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.app.signingSecretName }}
+                  key: signing-secret
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

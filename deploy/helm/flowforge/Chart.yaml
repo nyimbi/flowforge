@@ -1,0 +1,6 @@
+apiVersion: v2
+name: flowforge
+description: Self-hosted FlowForge workflow framework
+type: application
+version: 0.5.0
+appVersion: "0.5.0"

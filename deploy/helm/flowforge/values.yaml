@@ -1,0 +1,18 @@
+replicaCount: 2
+image:
+  repository: ghcr.io/nyimbi/flowforge
+  tag: "0.5.0"
+service:
+  port: 80
+app:
+  module: my_host.app:app
+  databaseUrl: postgresql+asyncpg://flowforge:flowforge@postgres:5432/flowforge
+  signingSecretName: flowforge-secrets
+resources:
+  requests: { cpu: 250m, memory: 256Mi }
+  limits: { cpu: "1", memory: 512Mi }
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPU: 70

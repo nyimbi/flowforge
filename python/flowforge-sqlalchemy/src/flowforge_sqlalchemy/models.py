@@ -133,6 +133,11 @@ class WorkflowInstance(Base):
 
 	__table_args__ = (
 		Index("ix_workflow_instances_tenant_def", "tenant_id", "def_key"),
+		# Partial index keeps active-instance counts fast at 1M+ rows (r12).
+		Index(
+			"ix_instances_active", "tenant_id",
+			postgresql_where=__import__("sqlalchemy").text("terminal = false"),
+		),
 		UniqueConstraint("tenant_id", "id", name="uq_workflow_instances_tenant_id"),
 	)
 

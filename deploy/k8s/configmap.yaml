@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flowforge-config
+data:
+  FLOWFORGE_APP_MODULE: "my_host.app:app"
+  FLOWFORGE_DATABASE_URL: "postgresql+asyncpg://flowforge:flowforge@postgres:5432/flowforge"
+  FLOWFORGE_TEST_REDIS_URL: "redis://redis:6379/0"
