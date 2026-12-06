@@ -719,7 +719,7 @@ async def test_snapshot_store_fire_and_commit_writes_durable_side_effects(
 				)
 			)
 		).all()
-		effect_kinds = [row.kind for row in outbox_rows if row.kind != "wf.state_changed"]
+		effect_kinds = [row.kind for row in outbox_rows if row.kind not in ("wf.state_changed", "wf.human_task.create", "wf.human_task.cancel")]
 		assert effect_kinds == ["wf.notify"]
 		assert [row.kind for row in outbox_rows].count("wf.state_changed") == 2
 

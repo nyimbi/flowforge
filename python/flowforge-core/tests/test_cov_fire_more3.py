@@ -20,7 +20,7 @@ async def test_fork_items_propagates_jtbd_and_exec():
     })
     inst=new_instance(wd, initial_context={"items":[1,2]})
     res = await fire(wd, inst, "go", tenant_id="t1", jtbd_id="j1", jtbd_version="1")
-    assert len([e for e in res.outbox_envelopes if e.kind != "wf.state_changed"])==2
+    assert len([e for e in res.outbox_envelopes if e.kind not in ("wf.state_changed", "wf.human_task.create", "wf.human_task.cancel")])==2
     assert res.outbox_envelopes[0].body["jtbd_id"]=="j1"
     assert res.outbox_envelopes[0].body["execution"]["max_attempts"]==2
 

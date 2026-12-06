@@ -17,7 +17,7 @@ from flowforge.ports.task_inbox import (
     TaskNotAllowed,
     TaskStatus,
 )
-from .human_task_models import HumanTask
+from .human_task_models import HumanTask, HumanTaskCandidate
 
 
 def _uuid7() -> str:
@@ -26,12 +26,24 @@ def _uuid7() -> str:
 
 
 class SqlAlchemyTaskInbox:
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession]):
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], rbac=None, audit=None):
         self._sf = session_factory
+        self._rbac = rbac
+        self._audit = audit
 
     async def create(self, spec: HumanTaskSpec, *, now: datetime) -> str:
-        tid = _uuid7()
         async with self._sf() as s:
+            existing = await s.execute(
+                select(HumanTask).where(
+                    HumanTask.instance_id == spec.instance_id,
+                    HumanTask.state == spec.state,
+                    HumanTask.seq == spec.seq,
+                )
+            )
+            found = existing.scalars().first()
+            if found is not None:
+                return found.id
+            tid = _uuid7()
             row = HumanTask(
                 id=tid,
                 tenant_id=spec.tenant_id,
@@ -47,7 +59,22 @@ class SqlAlchemyTaskInbox:
                 due_at=spec.due_at,
             )
             s.add(row)
+            for pid in spec.candidate_ids[:500]:
+                s.add(HumanTaskCandidate(id=_uuid7(), task_id=tid, principal_id=pid))
             await s.commit()
+        if self._audit is not None:
+            try:
+                from flowforge.ports.types import AuditEvent
+                await self._audit.record(AuditEvent(
+                    kind="task.created",
+                    subject_kind="human_task",
+                    subject_id=tid,
+                    tenant_id=spec.tenant_id,
+                    actor_user_id=None,
+                    payload={"instance_id": spec.instance_id, "state": spec.state},
+                ))
+            except Exception:  # pragma: no cover
+                pass
         return tid
 
     async def list(self, *, tenant_id: str, principal_id: str, scope: str, status: TaskStatus, limit: int, cursor: str | None):
@@ -157,3 +184,34 @@ class SqlAlchemyTaskInbox:
             await s.commit()
             await s.refresh(row)
             return None
+
+
+async def handle_human_task_create(env, *, inbox: SqlAlchemyTaskInbox, rbac, now):
+    """Resolve candidates via RBAC and create the human task (U2-5)."""
+    body = getattr(env, "body", {}) or {}
+    from flowforge.ports.task_inbox import HumanTaskSpec
+    from flowforge.ports.types import Scope
+
+    tenant_id = body.get("tenant_id", "default")
+    def_key = body.get("def_key", "")
+    scope = Scope(tenant_id=tenant_id, resource_id=def_key, resource_kind="def")
+    principals = await rbac.list_principals_with(permission="workflow.task.claim", scope=scope)
+    candidate_ids = sorted({p.user_id for p in principals})[:500]
+    due_at = body.get("due_at")
+    if due_at:
+        from datetime import datetime
+        due_at = datetime.fromisoformat(due_at)
+    spec = HumanTaskSpec(
+        instance_id=body.get("instance_id", ""),
+        tenant_id=tenant_id,
+        def_key=def_key,
+        state=body.get("state", ""),
+        seq=body.get("seq", 0),
+        title=body.get("title") or body.get("state", ""),
+        form_spec_id=body.get("form_spec_id"),
+        allowed_events=list(body.get("allowed_events") or []),
+        form_values={},
+        due_at=due_at,
+        candidate_ids=candidate_ids,
+    )
+    return await inbox.create(spec, now=now)
