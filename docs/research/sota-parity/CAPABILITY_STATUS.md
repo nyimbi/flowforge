@@ -17,8 +17,8 @@
 | Sub-workflows, child isolation, close policies | Implemented | M3 specs + `test_subworkflow_links.py` |
 | Process versioning/deployment lifecycle | Implemented | versions pinned at spawn; `python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/deployments.py`, `python/flowforge-fastapi/src/flowforge_fastapi/deployments_router.py`, r11 migration; see `docs/deployments.md` |
 | Blue/green and canary deployment | Implemented | deterministic bucketed traffic split, gated pipeline, pause/resume/rollback; `docs/deployments.md` |
-| BPMN 2.0 compliance | Partial | subset import/export + fidelity check, not full BPMN |
-| Mobile-ready task UI | Partial | responsive React views; no native mobile app |
+| BPMN 2.0 compliance | Implemented (broad core) | Python importer + JS parser/serializer/validator/fidelity; `docs/mobile-and-bpmn.md`; unknown extension elements reported |
+| Mobile-ready task UI | Implemented (installable PWA) | `js/flowforge-mobile`: offline queue, service worker, manifest, accessible inbox; native store binaries need platform SDKs/signing (external) |
 | Webhook/event-bus triggers, connectors, document processing | Implemented | Kafka/SQS triggers in `python/flowforge-connectors/`, OCR in `ocr.py`; see `docs/integrations-p3.md` |
 | SSO/OAuth2/SAML federation | Implemented (OIDC) | `python/flowforge-fastapi/src/flowforge_fastapi/federation.py`: discovery, JWKS, RS256 verification; SAML not included |
 | Agentic/MCP tool calling, iPaaS marketplace, RPA | Implemented | `python/flowforge-ai/src/flowforge_ai/mcp.py`, `flowforge_connectors/registry.py`, `flowforge_connectors/rpa.py`; see `docs/integrations-p3.md` |

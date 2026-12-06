@@ -1,0 +1,12 @@
+{
+  "name": "FlowForge Tasks",
+  "short_name": "Tasks",
+  "description": "Offline-capable human task inbox for FlowForge",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

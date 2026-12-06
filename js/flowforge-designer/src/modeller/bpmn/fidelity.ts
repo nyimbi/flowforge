@@ -1,13 +1,28 @@
-/** BPMN fidelity check (M4 U4-13). */
+/** BPMN fidelity check: report extension/unknown constructs the parser drops. */
 
 export interface FidelityResult {
-  ok: boolean;
-  unsupported: string[];
+	ok: boolean;
+	unsupported: string[];
 }
 
+const SUPPORTED = new Set([
+	"definitions", "process", "laneSet", "lane", "flowNodeRef",
+	"startEvent", "endEvent", "intermediateCatchEvent", "intermediateThrowEvent",
+	"boundaryEvent", "task", "userTask", "serviceTask", "scriptTask",
+	"subProcess", "callActivity", "adHocSubProcess", "transaction",
+	"choreographyTask", "callChoreography",
+	"exclusiveGateway", "parallelGateway", "inclusiveGateway",
+	"eventBasedGateway", "complexGateway",
+	"sequenceFlow", "conditionExpression",
+	"timerEventDefinition", "messageEventDefinition", "signalEventDefinition",
+	"errorEventDefinition", "compensateEventDefinition", "escalationEventDefinition",
+	"documentation", "dataObject", "dataObjectReference", "dataStoreReference",
+	"textAnnotation", "association", "messageFlow",
+	"BPMNDiagram", "BPMNPlane", "BPMNShape", "BPMNEdge", "Bounds", "waypoint",
+]);
+
 export function checkFidelity(bpmnXml: string): FidelityResult {
-  const unsupported: string[] = [];
-  if (bpmnXml.includes("bpmn:subProcess")) unsupported.push("subProcess");
-  if (bpmnXml.includes("bpmn:callActivity")) unsupported.push("callActivity");
-  return { ok: unsupported.length === 0, unsupported };
+	const found = [...bpmnXml.matchAll(/<(?:[\w-]+:)?([A-Za-z][\w-]*)/g)].map((match) => match[1]!);
+	const unsupported = [...new Set(found.filter((tag) => !SUPPORTED.has(tag)))];
+	return { ok: unsupported.length === 0, unsupported };
 }

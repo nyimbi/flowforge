@@ -5,6 +5,7 @@ packages:
   - "flowforge-step-adapters"
   - "flowforge-designer"
   - "flowforge-ops-console"
+  - "flowforge-mobile"
   - "flowforge-jtbd-editor"
   - "flowforge-integration-tests"
   - "flowforge-host-test"

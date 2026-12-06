@@ -1,5 +1,3 @@
-/** BPMN export (M4 U4-13). Minimal. */
+/** BPMN export (M4 U4-13). Full serializer lives in ./serialize. */
 
-export function toBpmn(name: string): string {
-  return `<?xml version="1.0"?><bpmn:definitions><bpmn:process id="p1" name="${name}"/></bpmn:definitions>`;
-}
+export { toBpmn, toBpmnModel, escapeXml } from "./serialize.js";

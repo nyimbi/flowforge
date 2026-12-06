@@ -115,8 +115,8 @@ describe("M4 named cases", () => {
     expect(parseBpmnName('<bpmn:process id="p" name="claim"/>')).toBe("claim");
   });
   it("reports_unsupported", () => {
-    const result = checkFidelity("<bpmn:subProcess/>");
+    const result = checkFidelity("<bpmn:customExtension/>");
     expect(result.ok).toBe(false);
-    expect(result.unsupported).toContain("subProcess");
+    expect(result.unsupported).toContain("customExtension");
   });
 });
