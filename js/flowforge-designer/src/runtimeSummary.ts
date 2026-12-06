@@ -64,3 +64,18 @@ export const fetchOverviewSummary = async (
 	}
 	return summaryFromOverview((await response.json()) as OverviewPayload, now().toISOString());
 };
+
+/** Ops overview embed view model (M5 U5-9). */
+export interface OpsOverviewEmbed {
+  total_instances: number;
+  active_instances: number;
+  outbox_backlog: number;
+}
+
+export function embedOverview(stats: Record<string, number>): OpsOverviewEmbed {
+  return {
+    total_instances: stats.total_instances ?? 0,
+    active_instances: stats.active_instances ?? 0,
+    outbox_backlog: stats.outbox_backlog ?? 0,
+  };
+}
