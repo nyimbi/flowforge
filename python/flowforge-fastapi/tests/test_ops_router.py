@@ -111,3 +111,86 @@ def test_ops_instances_store_without_list():
     mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, instance_store=object())
     c = TestClient(app)
     assert c.get("/ops/instances").json() == {"items": []}
+
+
+def test_ops_operator_actions_and_bulk():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from flowforge_fastapi import mount_routers, reset_state, StaticPrincipalExtractor, StaticTenantResolver
+    from flowforge.ports.types import Principal
+    from flowforge_fastapi.ops_router import OpsNotAllowed
+
+    class Actions:
+        def __init__(self): self.calls = []
+        async def apply(self, *, instance_id, action, payload):
+            self.calls.append((instance_id, action))
+            if action == "denied":
+                raise OpsNotAllowed("nope")
+            return {"instance_id": instance_id, "action": action, "status": "applied"}
+
+    actions = Actions()
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, ops_actions=actions)
+    c = TestClient(app)
+    r = c.post("/ops/actions/i1/retry", json={})
+    assert r.status_code == 200 and r.json()["status"] == "applied"
+    assert c.post("/ops/actions/i1/denied", json={}).status_code == 403
+    r = c.post("/ops/actions/bulk", json={"instance_ids": ["a", "b"], "action": "inspect"})
+    assert r.json()["count"] == 2
+    assert c.get("/ops/roles").json()["permissions"]
+
+
+def test_ops_action_rbac_denied():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from flowforge_fastapi import mount_routers, reset_state, StaticPrincipalExtractor, StaticTenantResolver
+    from flowforge.ports.types import Principal
+
+    class Rbac:
+        async def has_permission(self, principal, permission, scope):
+            return False
+
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, rbac_resolver=Rbac())
+    c = TestClient(app)
+    assert c.post("/ops/actions/i1/retry", json={}).status_code == 403
+
+
+def test_ops_actions_no_adapters():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from flowforge_fastapi import mount_routers, reset_state, StaticPrincipalExtractor, StaticTenantResolver
+    from flowforge.ports.types import Principal
+
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True)
+    c = TestClient(app)
+    assert c.post("/ops/actions/i1/retry", json={}).json()["status"] == "noop"
+    assert c.post("/ops/actions/bulk", json={"instance_ids": ["a"], "action": "retry"}).json()["count"] == 0
+
+
+def test_ops_action_rbac_allowed():
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from flowforge_fastapi import mount_routers, reset_state, StaticPrincipalExtractor, StaticTenantResolver
+    from flowforge.ports.types import Principal
+    from flowforge_fastapi.ops_router import OpsNotAllowed
+
+    class Rbac:
+        async def has_permission(self, principal, permission, scope):
+            return True
+
+    class Actions:
+        async def apply(self, *, instance_id, action, payload):
+            if action == "denied":
+                raise OpsNotAllowed("nope")
+            return {"ok": True}
+
+    reset_state()
+    app = FastAPI()
+    mount_routers(app, principal_extractor=StaticPrincipalExtractor(Principal(user_id="u1")), tenant_resolver=StaticTenantResolver("t1"), allow_inmemory_idempotency=True, rbac_resolver=Rbac(), ops_actions=Actions())
+    c = TestClient(app)
+    assert c.post("/ops/actions/i1/retry", json={}).status_code == 200

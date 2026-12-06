@@ -9,7 +9,11 @@ from fastapi import APIRouter
 from flowforge.engine.stuck import stuck_threshold_seconds
 
 
-def build_ops_router(*, instance_store: Any | None = None, session_factory: Callable | None = None) -> APIRouter:
+class OpsNotAllowed(Exception):
+    pass
+
+
+def build_ops_router(*, instance_store: Any | None = None, session_factory: Callable | None = None, actions: Any | None = None, rbac: Any | None = None) -> APIRouter:
     router = APIRouter(prefix="/ops", tags=["ops"])
 
     @router.get("/health")
@@ -64,6 +68,40 @@ def build_ops_router(*, instance_store: Any | None = None, session_factory: Call
                             "threshold_seconds": threshold,
                         })
         return {"items": items, "threshold_seconds": stuck_threshold_seconds(p90), "limit": limit}
+
+    @router.post("/actions/{instance_id}/{action}")
+    async def operator_action(instance_id: str, action: str, body: dict | None = None):
+        from fastapi import HTTPException
+        if rbac is not None:
+            from flowforge.ports.types import Principal, Scope
+            allowed = await rbac.has_permission(
+                Principal(user_id=(body or {}).get("principal_id", "operator")),
+                "workflow.ops.act", Scope(tenant_id="default", resource_id=instance_id),
+            )
+            if not allowed:
+                raise HTTPException(status_code=403, detail="workflow.ops.act required")
+        if actions is None:
+            return {"instance_id": instance_id, "action": action, "status": "noop"}
+        try:
+            result = await actions.apply(instance_id=instance_id, action=action, payload=body or {})
+        except OpsNotAllowed as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+        return result
+
+    @router.post("/actions/bulk")
+    async def bulk_actions(body: dict):
+        from fastapi import HTTPException
+        ids = body.get("instance_ids") or []
+        action = body.get("action", "")
+        results = []
+        if actions is not None:
+            for iid in ids:
+                results.append(await actions.apply(instance_id=iid, action=action, payload=body))
+        return {"results": results, "count": len(results)}
+
+    @router.get("/roles")
+    async def roles():
+        return {"permissions": ["workflow.ops.act", "workflow.overview.read"]}
 
     return router
 
