@@ -94,8 +94,9 @@ async def handle_subworkflow_start(envelope, *, instances, definitions, links, n
         try:
             if "tenant_id" in inspect.signature(definitions.latest).parameters:
                 kw["tenant_id"] = body.get("tenant_id", "default")
-        except Exception:  # pragma: no cover
-            pass
+        except (TypeError, ValueError) as exc:  # pragma: no cover
+            import logging
+            logging.getLogger(__name__).debug("definition signature lookup failed: %s", exc)
         wd = definitions.latest(child_key, **kw)
     if wd is None:
         return None
