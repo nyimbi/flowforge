@@ -449,7 +449,8 @@ interface EditableCanvasProps {
 	onAddNode: (type: NodePaletteType, position?: CanvasPosition) => void;
 	onSelectedNodeIdsChange: (ids: string[]) => void;
 	onSelectedTransitionIdsChange: (ids: string[]) => void;
-	onStatus?: (message: string) => void;
+	connectingFrom: string | null;
+	onConnectComplete: (source: string, target: string) => void;
 	validationIssues: ValidationIssue[];
 }
 
@@ -465,7 +466,8 @@ const EditableCanvas = ({
 	onAddNode,
 	onSelectedNodeIdsChange,
 	onSelectedTransitionIdsChange,
-	onStatus,
+	connectingFrom,
+	onConnectComplete,
 	validationIssues,
 }: EditableCanvasProps): JSX.Element => {
 	const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -568,22 +570,12 @@ const EditableCanvas = ({
 		return edges.map((edge) => ({ ...edge, data: { ...edge.data, points: plan[edge.id] } }));
 	}, [edges, layoutMode, routeStrategy, workflow]);
 
-	const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
-
 	const syncSelection = useCallback(
 		(nextNodeIds: string[], nextTransitionIds: string[]): void => {
 			onSelectedNodeIdsChange(nextNodeIds);
 			onSelectedTransitionIdsChange(nextTransitionIds);
 			if (connectingFrom && nextNodeIds.length === 1 && nextNodeIds[0] !== connectingFrom) {
-				const source = connectingFrom;
-				const target = nextNodeIds[0];
-				if (!store.getState().workflow.transitions.some(
-					(t) => t.from === source && t.to === target,
-				)) {
-					addTransition({ id: `${source}_${target}`, from: source, to: target, event: `to_${target}` });
-					onStatus?.(`Connected ${source} to ${target}`);
-				}
-				setConnectingFrom(null);
+				onConnectComplete(connectingFrom, nextNodeIds[0]);
 			}
 			if (nextNodeIds.length === 1 && nextTransitionIds.length === 0) {
 				select({ kind: "state", id: nextNodeIds[0] });
@@ -593,7 +585,7 @@ const EditableCanvas = ({
 				select({ kind: "none" });
 			}
 		},
-		[addTransition, connectingFrom, onSelectedNodeIdsChange, onSelectedTransitionIdsChange, onStatus, select, store],
+		[connectingFrom, onConnectComplete, onSelectedNodeIdsChange, onSelectedTransitionIdsChange, select],
 	);
 
 	const onNodeClick: NodeMouseHandler = (_event, node) => {
@@ -1052,6 +1044,22 @@ export const Designer = ({
 	const [commandOpen, setCommandOpen] = useState(false);
 	const [commandQuery, setCommandQuery] = useState("");
 	const [keyboardStatus, setKeyboardStatus] = useState("");
+	const [connectingFrom, setConnectingFrom] = useState<string | null>(null);
+	const connectingFromRef = useRef<string | null>(null);
+	const completeConnect = useCallback((source: string, target: string) => {
+		if (connectingFromRef.current !== source) return;
+		connectingFromRef.current = null;
+		if (!store.getState().workflow.transitions.some(
+			(t) => t.from === source && t.to === target,
+		)) {
+			store.getState().addTransition({
+				id: `${source}_${target}`, from: source, to: target,
+				event: `to_${target}`,
+			});
+			setKeyboardStatus(`Connected ${source} to ${target}`);
+		}
+		setConnectingFrom(null);
+	}, [store]);
 	const selectedNodeIdsRef = useRef<string[]>(selectedNodeIds);
 	const selectedTransitionIdsRef = useRef<string[]>(selectedTransitionIds);
 	const currentWorkflowRef = useRef<WorkflowDef | null>(null);
@@ -1173,6 +1181,8 @@ export const Designer = ({
 			if (command === "connect") {
 				const source = selectedNodeIdsRef.current[0];
 				if (source) {
+					connectingFromRef.current = source;
+					setConnectingFrom(source);
 					setKeyboardStatus(`Connect from ${source}: select a target state`);
 					event.preventDefault();
 				}
@@ -1189,7 +1199,31 @@ export const Designer = ({
 				event.preventDefault();
 				return;
 			}
+			if (command === "splice") {
+				const transitionId = selectedTransitionIdsRef.current[0];
+				const transition = store.getState().workflow.transitions.find(
+					(t) => t.id === transitionId,
+				);
+				if (transition) {
+					const nodeId = `splice_${transitionId}`;
+					store.getState().addNode({
+						type: "automatic", position: { x: 200, y: 120 },
+					});
+					store.getState().removeTransition(transitionId);
+					store.getState().addTransition({ ...transition, to: nodeId });
+					store.getState().addTransition({
+						id: `${transitionId}_tail`,
+						from: nodeId, to: transition.to,
+						event: `to_${transition.to}`,
+					});
+					setKeyboardStatus(`Spliced ${transitionId} at ${nodeId}`);
+					event.preventDefault();
+				}
+				return;
+			}
 			if (command === "add") {
+				const target = event.target as HTMLElement | null;
+				if (target && ["BUTTON", "INPUT", "TEXTAREA"].includes(target.tagName)) return;
 				addNode((activeNodePalette[0]?.type ?? "state") as NodePaletteType);
 				setKeyboardStatus("State added");
 				event.preventDefault();
@@ -1266,11 +1300,11 @@ export const Designer = ({
 			{ id: "add-state", label: "Add state node", run: () => addNode((activeNodePalette[0]?.type ?? "state") as NodePaletteType) },
 			{ id: "undo", label: "Undo (Cmd/Ctrl+Z)", run: () => undo() },
 			{ id: "redo", label: "Redo (Cmd/Ctrl+Shift+Z)", run: () => redo() },
-			...currentWorkflow.states.map((st) => ({ id: `state-${st.id}`, label: `Select state: ${st.name || st.id}`, run: () => { setSelectedNodeIds([st.id]); setSelectedTransitionIds([]); store.getState().select({ kind: "state", id: st.id }); setTab("canvas"); setFocusNodeId(st.id); } })),
+			...currentWorkflow.states.map((st) => ({ id: `state-${st.id}`, label: `Select state: ${st.name || st.id}`, run: () => { if (connectingFromRef.current && connectingFromRef.current !== st.id) completeConnect(connectingFromRef.current, st.id); setSelectedNodeIds([st.id]); setSelectedTransitionIds([]); store.getState().select({ kind: "state", id: st.id }); setTab("canvas"); setFocusNodeId(st.id); } })),
 			...currentWorkflow.transitions.map((tr) => ({ id: `tr-${tr.id}`, label: `Select transition: ${tr.id} (${tr.event || "event"})`, run: () => { setSelectedTransitionIds([tr.id]); setSelectedNodeIds([]); store.getState().select({ kind: "transition", id: tr.id }); setTab("canvas"); } })),
 		];
 		return q ? items.filter((i) => i.label.toLowerCase().includes(q)) : items;
-	}, [commandQuery, activeNodePalette, addNode, currentWorkflow.states, currentWorkflow.transitions, redo, store, undo]);
+	}, [addNode, commandQuery, activeNodePalette, completeConnect, currentWorkflow.states, currentWorkflow.transitions, redo, store, undo]);
 
 	return (
 		<div
@@ -1335,6 +1369,7 @@ export const Designer = ({
 						<tbody>
 							<tr><td>Add state</td><td>Enter</td></tr>
 							<tr><td>Connect</td><td>C</td></tr>
+							<tr><td>Splice edge</td><td>S</td></tr>
 							<tr><td>Move 20px</td><td>Left/Right arrow</td></tr>
 							<tr><td>Move 100px</td><td>Shift+Left/Right</td></tr>
 							<tr><td>Cancel</td><td>Escape</td></tr>
@@ -1393,7 +1428,8 @@ export const Designer = ({
 							onAddNode={addNode}
 							onSelectedNodeIdsChange={setSelectedNodeIds}
 							onSelectedTransitionIdsChange={setSelectedTransitionIds}
-							onStatus={setKeyboardStatus}
+							connectingFrom={connectingFrom}
+							onConnectComplete={completeConnect}
 							validationIssues={validationIssues}
 						/>
 						<PropertyPanel store={store} />

@@ -2,7 +2,7 @@
 
 export type Command =
   | "add" | "delete" | "undo" | "redo" | "copy" | "paste"
-  | "connect" | "move" | "move_fast" | "cancel";
+  | "connect" | "move" | "move_fast" | "cancel" | "splice";
 
 export function mapKey(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean }): Command | null {
   const mod = e.metaKey || e.ctrlKey;
@@ -14,6 +14,7 @@ export function mapKey(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; s
   if (e.key === "Enter") return "add";
   if (e.key === "Escape") return "cancel";
   if (e.key.toLowerCase() === "c" && !mod) return "connect";
+  if (e.key.toLowerCase() === "s" && !mod) return "splice";
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     return e.shiftKey ? "move_fast" : "move";
   }

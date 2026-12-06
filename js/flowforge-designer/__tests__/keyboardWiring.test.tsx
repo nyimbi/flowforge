@@ -1,13 +1,15 @@
-/** U4-6: keyboard commands are wired into the Designer, not just mapKey. */
+/** U4-6: keyboard commands are wired into the Designer. */
 
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Designer } from "../src/Designer";
 import { createDesignerStore } from "../src/store";
 import { sampleWorkflow } from "../src/fixtures";
 
-function selectViaPalette(_store: unknown, id: string) {
+afterEach(cleanup);
+
+function selectViaPalette(id: string) {
   fireEvent.click(screen.getByTestId("command-palette-open"));
   fireEvent.change(screen.getByTestId("command-palette-input"), {
     target: { value: `Select state: ${id}` },
@@ -28,7 +30,7 @@ describe("keyboard wiring", () => {
     const help = screen.getByTestId("keyboard-help");
     fireEvent.click(help.querySelector("summary")!);
     const text = help.textContent ?? "";
-    for (const command of ["Add state", "Connect", "Move 20px", "Move 100px", "Cancel", "Delete", "Undo", "Command palette"]) {
+    for (const command of ["Add state", "Connect", "Splice edge", "Move 20px", "Move 100px", "Cancel", "Delete", "Undo", "Command palette"]) {
       expect(text).toContain(command);
     }
   });
@@ -47,30 +49,39 @@ describe("keyboard wiring", () => {
     store.setState({
       nodes: { ...store.getState().nodes, [state.id]: { position: { x: 0, y: 0 } } },
     });
-    selectViaPalette(store, state.id);
+    selectViaPalette(state.id);
     const before = store.getState().nodes[state.id]?.position?.x ?? 0;
     fireEvent.keyDown(window, { key: "ArrowRight" });
-    const after = store.getState().nodes[state.id]?.position?.x ?? 0;
-    expect(after - before).toBe(20);
+    expect((store.getState().nodes[state.id]?.position?.x ?? 0) - before).toBe(20);
     expect(screen.getByTestId("keyboard-status").textContent).toContain("Moved selection 20px");
   });
 
-  it("c starts a connect and Escape announces cancellation", () => {
+  it("c starts a connect and Escape clears selection", () => {
     const store = mount();
     const state = store.getState().workflow.states[0];
-    selectViaPalette(store, state.id);
+    selectViaPalette(state.id);
     fireEvent.keyDown(window, { key: "c" });
     expect(screen.getByTestId("keyboard-status").textContent).toContain("Connect from");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.getByTestId("status-selection").textContent).toContain("Selection:");
   });
-});
 
-  it("Delete removes the selected state and announces it", () => {
+  it("Delete removes the selected state", () => {
     const store = mount();
     const state = store.getState().workflow.states[0];
-    selectViaPalette(store, state.id);
+    selectViaPalette(state.id);
     const before = store.getState().workflow.states.length;
     fireEvent.keyDown(window, { key: "Delete" });
     expect(store.getState().workflow.states.length).toBe(before - 1);
   });
+
+  it("S splices the selected transition and announces it", () => {
+    const store = mount();
+    const transition = store.getState().workflow.transitions[0];
+    fireEvent.click(screen.getByTestId(`canvas-transition-${transition.id}`));
+    const before = store.getState().workflow.transitions.length;
+    fireEvent.keyDown(window, { key: "s" });
+    expect(store.getState().workflow.transitions.length).toBe(before + 1);
+    expect(screen.getByTestId("keyboard-status").textContent).toContain("Spliced");
+  });
+});
