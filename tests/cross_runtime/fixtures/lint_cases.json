@@ -1,0 +1,1 @@
+{"cases": [{"definition": {"kind": "timer"}, "expected": ["timer_seconds"]}, {"definition": {"kind": "signal_wait"}, "expected": ["signal_name"]}]}

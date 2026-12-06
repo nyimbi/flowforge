@@ -1,0 +1,20 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from flowforge_cli.ai_provenance import build_provenance, with_provenance
+
+
+def test_provenance_recorded():
+    p = build_provenance(model="m", prompt_sha256="abc", generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    assert set(p) == {"model", "prompt_sha256", "generated_at"}
+    spec = with_provenance({"key": "x"}, p)
+    assert spec["provenance"]["model"] == "m"
+
+
+def test_regen_identical_with_provenance():
+    import json
+    p = build_provenance(model="m", prompt_sha256="abc", generated_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    a = json.dumps(with_provenance({"key": "x"}, p), sort_keys=True)
+    b = json.dumps(with_provenance({"key": "x"}, p), sort_keys=True)
+    assert a == b
