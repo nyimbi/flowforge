@@ -133,6 +133,8 @@ flowforge-notify-multichannel = { workspace = true }
 flowforge-connectors = { workspace = true }
 flowforge-otel = { workspace = true }
 flowforge-cli = { workspace = true }
+flowforge-ai = { workspace = true }
+flowforge-scheduler = { workspace = true }
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
