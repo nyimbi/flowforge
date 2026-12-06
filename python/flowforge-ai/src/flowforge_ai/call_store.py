@@ -8,6 +8,26 @@ from typing import Any
 
 
 
+def _review_body(body: dict[str, Any], output: dict[str, Any], event_kind: str) -> dict[str, Any]:
+    """Envelope body shared by result and review-task events."""
+    payload: dict[str, Any] = {
+        "instance_id": body.get("instance_id", ""),
+        "call_id": body.get("call_id", ""),
+        "output": output,
+    }
+    if event_kind == "wf.human_task.create":
+        payload.update({
+            "tenant_id": body.get("tenant_id", "default"),
+            "def_key": body.get("def_key", ""),
+            "state": body.get("state", ""),
+            "seq": int(body.get("seq", 0) or 0),
+            "title": body.get("title") or "AI result review",
+            "form_spec_id": body.get("form_spec_id"),
+            "allowed_events": ["approve", "reject"],
+        })
+    return payload
+
+
 class SqlAlchemyAiCallStore:
     def __init__(self, session_factory):
         self._sf = session_factory
@@ -65,8 +85,7 @@ class SqlAlchemyAiCallStore:
             session.add(OutboxMessage(
                 id=new_id(), kind=event_kind,
                 tenant_id=body.get("tenant_id", "default"),
-                body={"instance_id": body.get("instance_id", ""), "call_id": body.get("call_id", ""),
-                      "output": output},
+                body=_review_body(body, output, event_kind),
                 status="pending", retries=0,
                 correlation_id=body.get("instance_id"),
                 dedupe_key=f"ai:{body.get('call_id')}:{event_kind}",
