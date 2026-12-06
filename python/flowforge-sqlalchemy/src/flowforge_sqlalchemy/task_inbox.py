@@ -29,10 +29,30 @@ def _uuid7() -> str:
 
 
 class SqlAlchemyTaskInbox:
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], rbac=None, audit=None):
+    def __init__(self, session_factory: async_sessionmaker[AsyncSession], rbac=None, audit=None, hub=None):
         self._sf = session_factory
         self._rbac = rbac
         self._audit = audit
+        self._hub = hub
+
+    async def _publish(self, kind: str, view) -> None:
+        if self._hub is None:
+            return
+        try:
+            await self._hub.publish({
+                "kind": kind,
+                "topic": f"tasks:{view.tenant_id}",
+                "payload": {
+                    "id": view.id,
+                    "status": view.status,
+                    "version": view.version,
+                    "instance_id": view.instance_id,
+                    "state": view.state,
+                },
+            })
+        except Exception as exc:  # pragma: no cover
+            import logging
+            logging.getLogger(__name__).debug("task event publish failed: %s", exc)
 
     async def create(self, spec: HumanTaskSpec, *, now: datetime) -> str:
         async with self._sf() as s:
@@ -197,7 +217,9 @@ class SqlAlchemyTaskInbox:
             row.version += 1
             await s.commit()
             await s.refresh(row)
-            return self._to_view(row)
+            view = self._to_view(row)
+        await self._publish("task.claimed", view)
+        return view
 
     async def release(self, *, task_id, tenant_id, principal_id, now):
         async with self._sf() as s:
@@ -239,7 +261,9 @@ class SqlAlchemyTaskInbox:
             row.version += 1
             await s.commit()
             await s.refresh(row)
-            return self._to_view(row)
+            view = self._to_view(row)
+        await self._publish("task.completed", view)
+        return view
 
     async def cancel(self, *, instance_id, state, seq, now):
         async with self._sf() as s:

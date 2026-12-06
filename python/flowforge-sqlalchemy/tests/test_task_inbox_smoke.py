@@ -258,3 +258,20 @@ async def test_list_unknown_scope(session_factory):
     inbox = SqlAlchemyTaskInbox(session_factory)
     views, _ = await inbox.list(tenant_id="t1", principal_id="u1", scope="bogus")
     assert isinstance(views, list)
+
+
+@pytest.mark.asyncio
+async def test_task_events_published(session_factory):
+    class Hub:
+        def __init__(self):
+            self.events = []
+
+        async def publish(self, envelope):
+            self.events.append(envelope)
+
+    hub = Hub()
+    inbox = SqlAlchemyTaskInbox(session_factory, hub=hub)
+    spec = HumanTaskSpec(instance_id="i-e", tenant_id="t1", def_key="d", state="review", seq=1, title="R", form_spec_id=None, allowed_events=["approve"], form_values={}, due_at=None, candidate_ids=["u1"])
+    tid = await inbox.create(spec, now=datetime.now(timezone.utc))
+    await inbox.claim(task_id=tid, tenant_id="t1", principal_id="u1", expected_version=1, now=datetime.now(timezone.utc))
+    assert any(e["kind"] == "task.claimed" and e["payload"]["version"] == 2 for e in hub.events)
