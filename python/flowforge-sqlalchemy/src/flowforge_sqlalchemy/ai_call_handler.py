@@ -22,7 +22,7 @@ def make_ai_call_handler(*, session_factory: Any = None, ai_port: Any = None):
         model = body.get("model", "claude-sonnet-5-5")
         prompt = body.get("prompt", "")
         async with session_factory() as s:
-            call = AiCall(id=rid, tenant_id=body.get("tenant_id", "default"), instance_id=body.get("instance_id"), model=model, prompt_sha256=__import__("hashlib").sha256(prompt.encode()).hexdigest(), output_text="", status="pending")
+            call = AiCall(id=rid, tenant_id=body.get("tenant_id", "default"), instance_id=body.get("instance_id"), model=model, prompt_sha256=__import__("hashlib").sha256(prompt.encode()).hexdigest(), output_text="", status="refused")
             s.add(call)
             await s.commit()
         if ai_port is not None:
@@ -34,13 +34,13 @@ def make_ai_call_handler(*, session_factory: Any = None, ai_port: Any = None):
                         row.output_text = res.text
                         row.input_tokens = res.usage.input_tokens
                         row.output_tokens = res.usage.output_tokens
-                        row.status = "ok"
+                        row.status = "succeeded"
                         await s.commit()
             except Exception as exc:  # pragma: no cover
                 async with session_factory() as s:
                     row = await s.get(AiCall, rid)
                     if row is not None:
-                        row.status = "error"
+                        row.status = "failed"
                         row.error = str(exc)
                         await s.commit()
         return None

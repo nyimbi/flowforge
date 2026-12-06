@@ -24,7 +24,7 @@ async def test_ai_call_insert(sf):
         c = AiCall(id="00000000-0000-7000-8000-000000000020", tenant_id="t1", model="m", prompt_sha256="abc", output_text="hi")
         s.add(c)
         await s.commit()
-        assert c.status == "ok"
+        assert c.status == "succeeded"
 
 
 def test_r7_migration_module():
@@ -36,3 +36,9 @@ def test_r7_migration_module():
     spec.loader.exec_module(mod)
     assert mod.revision == "r7_ai_calls"
     assert mod.down_revision == "r6_metrics_rollup"
+
+
+def test_output_text_default_empty():
+    from flowforge_sqlalchemy.ai_call_models import AiCall
+    c = AiCall(id="00000000-0000-7000-8000-000000000021", tenant_id="t1", model="m", prompt_sha256="x")
+    assert c.output_text == ""

@@ -34,7 +34,7 @@ async def test_ai_call_handler_records(sf):
     async with sf() as s:
         rows = (await s.execute(__import__("sqlalchemy").select(AiCall))).scalars().all()
         assert len(rows) == 1
-        assert rows[0].status == "ok"
+        assert rows[0].status == "succeeded"
         assert rows[0].output_text == "hello"
 
 
@@ -60,4 +60,4 @@ async def test_ai_call_handler_no_ai_port(sf):
     async with sf() as s:
         rows = (await s.execute(select(AiCall))).scalars().all()
         assert len(rows) == 1
-        assert rows[0].status == "pending"
+        assert rows[0].status == "refused"
