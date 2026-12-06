@@ -10,3 +10,18 @@ describe("ops console", () => {
     expect(stuckSummary(items)).toEqual({ count: 2, worst: 300 });
   });
 });
+
+import { overviewFromCounts, actionFor } from "../src/index";
+
+describe("ops console overview", () => {
+  it("builds overview from counts", () => {
+    const o = overviewFromCounts(5, 2, { pending: 1, inFlight: 0, dead: 0 });
+    expect(o.active).toBe(5);
+    expect(o.queue.dead).toBe(0);
+  });
+  it("maps row status to next action", () => {
+    expect(actionFor({ status: "dead" })).toBe("retry");
+    expect(actionFor({ status: "pending" })).toBe("inspect");
+    expect(actionFor({ status: "dispatched" })).toBe("open_instance");
+  });
+});
