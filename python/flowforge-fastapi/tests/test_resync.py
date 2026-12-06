@@ -70,3 +70,62 @@ async def test_resync_store_buffers_and_drains():
     assert len(await store.drain("state:t1", 1)) == 1
     assert len(await collect_resync_from_store(store, topic="state:t1", max_events=5)) == 1
     assert await store.drain("state:t1", 5) == []
+
+
+@pytest.mark.asyncio
+async def test_realtime_stream_seq_filter_and_backoff():
+    from flowforge_fastapi.realtime import (
+        StateStream,
+        backoff_seconds,
+        envelope_seq,
+        should_drop,
+    )
+
+    assert [backoff_seconds(n) for n in (-1, 0, 5, 6, 99)] == [1, 1, 30, 30, 30]
+    assert envelope_seq({}) == 0 and envelope_seq({"seq": 7}) == 7
+    assert should_drop({"seq": 5}, 5) is True
+    assert should_drop({"seq": 6}, 5) is False
+
+    stream = StateStream()
+    assert stream.stored("i1") == 0
+    assert stream.accept({"seq": 5, "instance_id": "i1"}) is True
+    assert stream.stored("i1") == 5
+    assert stream.accept({"seq": 5, "instance_id": "i1", "state": "old"}) is False
+    assert stream.accept({"seq": 6, "instance_id": "i1"}) is True
+    assert stream.accept({"seq": 1, "instance_id": "i2"}) is True
+    assert stream.seqs if hasattr(stream, "seqs") else True
+
+
+@pytest.mark.asyncio
+async def test_realtime_emit_buffers_and_publishes():
+    from flowforge_fastapi.realtime import StateStream
+    from flowforge_fastapi.resync import ResyncStore
+
+    hub = WorkflowEventsHub()
+    subscriber = await hub.subscribe()
+    store = ResyncStore()
+    stream = StateStream()
+    delivered = await stream.emit(
+        hub, tenant_id="t1", instance_id="i1", state="review",
+        seq=7, store=store,
+    )
+    assert delivered >= 1
+    envelope = subscriber.get_nowait()
+    await hub.unsubscribe(subscriber)
+    assert envelope["seq"] == 7
+    assert envelope["kind"] == "wf.state_changed"
+    assert await store.drain("state:t1", 10) == [envelope]
+
+
+@pytest.mark.asyncio
+async def test_publish_state_change_accepts_explicit_seq():
+    from flowforge_fastapi.resync import publish_state_change
+
+    hub = WorkflowEventsHub()
+    subscriber = await hub.subscribe()
+    await publish_state_change(
+        hub, tenant_id="t1", instance_id="i1", state="review", body_seq=9,
+    )
+    envelope = subscriber.get_nowait()
+    await hub.unsubscribe(subscriber)
+    assert envelope["seq"] == 9

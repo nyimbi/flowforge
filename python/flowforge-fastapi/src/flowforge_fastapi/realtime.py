@@ -48,3 +48,74 @@ def state_change_handler(hub: WorkflowEventsHub) -> Callable[[OutboxEnvelope], A
 
 
 __all__ = ["STATE_CHANGED_KIND", "state_change_handler"]
+
+
+# --- seq-based resync helpers (M5 U5-4) -----------------------------------
+
+# 1, 2, 4, 8, 16, then 30 seconds forever (O-06).
+BACKOFF_SECONDS: tuple[int, ...] = (1, 2, 4, 8, 16, 30)
+
+
+def backoff_seconds(attempt: int) -> int:
+    return BACKOFF_SECONDS[min(max(attempt, 0), len(BACKOFF_SECONDS) - 1)]
+
+
+def envelope_seq(envelope: dict[str, Any]) -> int:
+    return int(envelope.get("seq") or 0)
+
+
+def should_drop(envelope: dict[str, Any], stored_seq: int) -> bool:
+    """True when *envelope* was already applied (seq <= stored)."""
+    return envelope_seq(envelope) <= stored_seq
+
+
+class StateStream:
+    """Tracks the last applied seq per instance and emits stream envelopes."""
+
+    def __init__(self) -> None:
+        self._last: dict[str, int] = {}
+
+    def stored(self, instance_id: str) -> int:
+        return self._last.get(instance_id, 0)
+
+    def accept(self, envelope: dict[str, Any]) -> bool:
+        """Apply *envelope* only when its seq is newer than the stored one."""
+        instance_id = str(envelope.get("instance_id", ""))
+        if should_drop(envelope, self.stored(instance_id)):
+            return False
+        self._last[instance_id] = envelope_seq(envelope)
+        return True
+
+    async def emit(
+        self,
+        hub: WorkflowEventsHub,
+        *,
+        tenant_id: str,
+        instance_id: str,
+        state: str,
+        seq: int,
+        store=None,
+    ) -> int:
+        """Publish a sequenced state change and optionally buffer it."""
+        envelope: dict[str, Any] = {
+            "type": "instance.state_changed",
+            "kind": STATE_CHANGED_KIND,
+            "topic": f"state:{tenant_id}",
+            "instance_id": instance_id,
+            "state": state,
+            "seq": seq,
+        }
+        if store is not None:
+            await store.record(envelope["topic"], envelope)
+        return await hub.publish(envelope)
+
+
+__all__ = [
+    "BACKOFF_SECONDS",
+    "STATE_CHANGED_KIND",
+    "StateStream",
+    "backoff_seconds",
+    "envelope_seq",
+    "should_drop",
+    "state_change_handler",
+]

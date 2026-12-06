@@ -54,17 +54,15 @@ async def publish_state_change(
     instance_id: str,
     state: str,
     store: ResyncStore | None = None,
+    body_seq: int | None = None,
 ) -> int:
     """Publish a state-change envelope and buffer it for polling clients."""
-    envelope: dict[str, Any] = {
-        "kind": "wf.state_changed",
-        "topic": f"state:{tenant_id}",
-        "instance_id": instance_id,
-        "state": state,
-    }
-    if store is not None:
-        await store.record(envelope["topic"], envelope)
-    return await hub.publish(envelope)
+    from .realtime import StateStream
+
+    return await StateStream().emit(
+        hub, tenant_id=tenant_id, instance_id=instance_id,
+        state=state, seq=int(body_seq or 0), store=store,
+    )
 
 
 async def collect_resync(
