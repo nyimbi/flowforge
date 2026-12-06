@@ -25,8 +25,8 @@ If a spec and the summary plan disagree, the spec wins. If a spec and `decisions
 | M3 Sub-workflows | M0, M1 | M4 | done |
 | M4 Modeller | M0, M1, M3 | none | done |
 | M5 Ops console and operator | M1, M2 | none | done |
-| M6 AI design assist | M0 | M7 | not started |
-| M7 AI execution | M2, M6 | none | not started |
+| M6 AI design assist | M0 | M7 | done |
+| M7 AI execution | M2, M6 | none | done |
 
 Update this table in the same commit that finishes a milestone. Use the words "not started", "in progress", or "done".
 
