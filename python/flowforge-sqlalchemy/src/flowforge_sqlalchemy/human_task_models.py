@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .base import Base, JsonB, UuidStr
@@ -35,15 +35,39 @@ class HumanTask(Base):
     candidates_truncated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     form_values: Mapped[dict[str, Any]] = mapped_column(JsonB(), nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    completion_event: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    completion_payload: Mapped[dict[str, Any] | None] = mapped_column(JsonB(), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("instance_id", "state", "seq",
+                         name="uq_human_task_instance_state_seq"),
+        CheckConstraint("priority between -10 and 10", name="ck_human_task_priority"),
+        CheckConstraint("status in ('open','claimed','completed','cancelled')",
+                        name="ck_human_task_status"),
+        Index("ix_human_tasks_inbox", "tenant_id", "status", "due_at", "id"),
+        Index("ix_human_tasks_assignee", "tenant_id", "assignee_id", "status"),
+    )
 
 
 class HumanTaskCandidate(Base):
     __tablename__ = "human_task_candidates"
 
     id: Mapped[str] = mapped_column(UuidStr(), primary_key=True)
-    task_id: Mapped[str] = mapped_column(UuidStr(), nullable=False, index=True)
+    task_id: Mapped[str] = mapped_column(
+        UuidStr(), ForeignKey("human_tasks.id", ondelete="CASCADE"),
+        nullable=False, index=True,
+    )
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False, default="default")
     principal_id: Mapped[str] = mapped_column(String(128), nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("task_id", "principal_id", name="uq_htc_task_principal"),
+        Index("ix_candidates_principal", "tenant_id", "principal_id"),
+    )
 
 
 class HumanTaskDelegation(Base):

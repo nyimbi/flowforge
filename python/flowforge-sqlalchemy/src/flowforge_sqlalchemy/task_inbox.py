@@ -83,7 +83,10 @@ class SqlAlchemyTaskInbox:
             )
             s.add(row)
             for pid in spec.candidate_ids[:500]:
-                s.add(HumanTaskCandidate(id=_uuid7(), task_id=tid, principal_id=pid))
+                s.add(HumanTaskCandidate(
+                    id=_uuid7(), task_id=tid, principal_id=pid,
+                    tenant_id=spec.tenant_id,
+                ))
             await s.commit()
         if self._audit is not None:
             try:
@@ -99,6 +102,18 @@ class SqlAlchemyTaskInbox:
             except Exception as exc:  # pragma: no cover
                 import logging
                 logging.getLogger(__name__).debug("task.created audit failed: %s", exc)
+            if self._audit is not None and len(spec.candidate_ids) > 500:
+                try:
+                    from flowforge.ports.types import AuditEvent
+                    await self._audit.record(AuditEvent(
+                        kind="task.candidates_truncated", subject_kind="human_task",
+                        subject_id=tid, tenant_id=spec.tenant_id,
+                        actor_user_id=None,
+                        payload={"candidates": len(spec.candidate_ids), "stored": 500},
+                    ))
+                except Exception as exc:  # pragma: no cover
+                    import logging
+                    logging.getLogger(__name__).debug("truncation audit failed: %s", exc)
         return tid
 
     async def list(self, *, tenant_id: str, principal_id: str, scope: str = "group", status: TaskStatus = "open", limit: int = 50, cursor: str | None = None):
@@ -212,9 +227,23 @@ class SqlAlchemyTaskInbox:
             )
             if cand.scalars().first() is None:
                 raise TaskNotAllowed("not a candidate")
-            row.status = "claimed"
-            row.assignee_id = principal_id
-            row.version += 1
+            # Atomic version check (T-05): the WHERE clause is what makes
+            # concurrent claims single-winner.
+            from sqlalchemy import update
+            result = await s.execute(
+                update(HumanTask).where(
+                    HumanTask.id == task_id,
+                    HumanTask.tenant_id == tenant_id,
+                    HumanTask.status == "open",
+                    HumanTask.version == expected_version,
+                ).values(
+                    status="claimed", assignee_id=principal_id,
+                    version=HumanTask.version + 1, claimed_at=now,
+                    updated_at=now,
+                )
+            )
+            if result.rowcount != 1:  # pragma: no cover - lost race after pre-check
+                raise TaskConflict("task is no longer open")
             await s.commit()
             await s.refresh(row)
             view = self._to_view(row)
