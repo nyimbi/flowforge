@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
@@ -108,3 +109,69 @@ async def test_pause_resume_preserves_remaining_calendar():
     monday = datetime(2026, 6, 8, 9, 40, tzinfo=timezone.utc)
     # One hour before the weekend plus 40 minutes after it.
     assert business_seconds_between(friday, monday, calendar) == 3600 + 2400
+
+
+@pytest.mark.asyncio
+async def test_dst_gap_fires_once():
+    from datetime import datetime, timezone
+
+    from flowforge.dsl.workflow_def import Trigger
+    from flowforge.engine.schedule import first_fire_at, next_fire_after
+
+    trigger = Trigger(
+        id="daily", kind="cron", expr="0 2 * * *",
+        timezone="America/New_York", event="tick",
+    )
+    before_gap = datetime(2026, 3, 8, 6, 30, tzinfo=timezone.utc)
+    shifted = datetime(2026, 3, 8, 7, 0, tzinfo=timezone.utc)
+    assert first_fire_at(trigger, now=before_gap) == shifted
+    assert next_fire_after(trigger, after=before_gap) == shifted
+
+
+@pytest.mark.asyncio
+async def test_handle_schedule_fire_duplicate_suppressed():
+    from flowforge_outbox_pg.registry import OutboxEnvelope
+    from flowforge_scheduler.handlers import make_schedule_fire_handler
+
+    class Store:
+        def __init__(self):
+            self.instances = []
+
+        async def get_for_tenant(self, iid, tenant_id="default"):
+            return next((i for i in self.instances if i["id"] == iid), None)
+
+        async def create_instance(self, inst, *, tenant_id="default"):
+            self.instances.append(inst)
+
+    class Metrics:
+        def __init__(self):
+            self.events = []
+
+        def emit(self, name, value, tags):
+            self.events.append((name, value, tags))
+
+    store, metrics = Store(), Metrics()
+    handler = make_schedule_fire_handler(instance_store=store, metrics=metrics)
+    env = OutboxEnvelope(kind="wf.schedule.fire", tenant_id="t1", body={
+        "schedule_id": "s1", "instance_id": "i1", "def_key": "d",
+    })
+    first = await handler(env)
+    second = await handler(env)
+    assert first["status"] == "ok" and second["status"] == "duplicate"
+    assert len(store.instances) == 1
+    assert metrics.events[0][0] == "flowforge_schedule_duplicate_suppressed_total"
+
+
+@pytest.mark.asyncio
+async def test_schedule_handler_without_metrics_and_existing_instance():
+    from flowforge_scheduler.handlers import make_schedule_fire_handler
+
+    class Store:
+        async def get_for_tenant(self, iid, tenant_id="default"):
+            return {"id": iid}
+
+    handler = make_schedule_fire_handler(instance_store=Store())
+    env = SimpleNamespace(body={"schedule_id": "s2", "instance_id": "i2"})
+    first = await handler(env)
+    second = await handler(env)
+    assert first["status"] == "ok" and second["status"] == "duplicate"

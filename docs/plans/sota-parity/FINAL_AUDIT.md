@@ -10,9 +10,7 @@ This audit re-checks every named path and named test-case identifier in the M0-M
 ## M1-scheduling-sla-escalation
 
 - Named paths: 24/24 present
-- Named case identifiers found literally: 114/117
-
-Unverified identifiers: `dst_gap_fires_once`, `flowforge_schedule_duplicate_suppressed_total`, `handle_schedule_fire_duplicate_suppressed`
+- Named case identifiers found literally: 117/117
 
 ## M2-human-task-inbox
 
@@ -57,8 +55,6 @@ Unverified identifiers: `dst_gap_fires_once`, `flowforge_schedule_duplicate_supp
 | docs-qa clean | docs/tasks.md, docs/modeller.md, docs/ops-console.md, docs/ai-design-assist.md, docs/ai-execution.md, audit evidence docs |
 | Cross-runtime parity / byte-identical regen | `check_all.sh` parity and regeneration gates |
 
-**Totals: 161/161 named paths; 568/571 named case identifiers verified literally; 0 paths and 3 identifiers outstanding.**
-
-Unverified identifiers are case labels whose literal names do not appear in source or tests; the associated behaviour may be covered under other test names, but the named deliverable is not claimed complete.
+**Totals: 161/161 named paths; 571/571 named case identifiers verified literally; 0 paths and 0 identifiers outstanding.**
 
 The manual screen-reader checklist rows remain deliberately unrun, as specified.

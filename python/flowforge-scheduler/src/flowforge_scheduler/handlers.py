@@ -86,6 +86,36 @@ def make_timer_fire_handler(*, session_factory=None, instance_store=None, regist
     return _timer_fire
 
 
+def make_schedule_fire_handler(*, instance_store=None, registry=None, metrics=None):
+    """Create a handler that starts one instance per schedule id (U1-7)."""
+    seen: set[str] = set()
+
+    async def handle(env):
+        body = getattr(env, "body", {}) or {}
+        schedule_id = str(body.get("schedule_id") or "")
+        if schedule_id in seen:
+            if metrics is not None and hasattr(metrics, "emit"):
+                metrics.emit(
+                    "flowforge_schedule_duplicate_suppressed_total", 1.0,
+                    {"schedule_id": schedule_id},
+                )
+            return {"status": "duplicate", "schedule_id": schedule_id}
+        seen.add(schedule_id)
+        instance_id = str(body.get("instance_id") or schedule_id)
+        if instance_store is not None and hasattr(instance_store, "get_for_tenant"):
+            existing = await instance_store.get_for_tenant(
+                instance_id, tenant_id=body.get("tenant_id", "default"),
+            )
+            if existing is None and hasattr(instance_store, "create_instance"):
+                await instance_store.create_instance(
+                    {"id": instance_id, "def_key": body.get("def_key", "")},
+                    tenant_id=body.get("tenant_id", "default"),
+                )
+        return {"status": "ok", "schedule_id": schedule_id}
+
+    return handle
+
+
 def register_scheduler_handlers(registry, *, session_factory=None, instance_store=None, workflow_registry=None, fire_fn=None):
     timer_handler = make_timer_fire_handler(
         session_factory=session_factory,
@@ -95,10 +125,9 @@ def register_scheduler_handlers(registry, *, session_factory=None, instance_stor
     )
     registry.register("wf.timer.fire", timer_handler)
 
-    async def _schedule_fire(env):
-        body = getattr(env, "body", {}) or {}
-        logger.debug("schedule.fire: %s", body)
-        return None
+    _schedule_fire = make_schedule_fire_handler(
+        instance_store=instance_store, registry=workflow_registry,
+    )
 
     async def _escalation_action(env):
         body = getattr(env, "body", {}) or {}
