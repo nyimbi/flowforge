@@ -469,7 +469,7 @@ def test_internal_python_dependencies_are_compatibly_bounded() -> None:
         )
         for pyproject in pyprojects
     }
-    assert len(internal_names) == 47
+    assert len(internal_names) == 49
     assert (
         package_sets._distribution_key("flowforge-notify-multichannel")
         in internal_names
@@ -597,7 +597,7 @@ def test_publishing_docs_require_cli_wheel_smoke() -> None:
         in makefile
     )
     shipping_packages = _shipping_workspace_dirs()
-    assert len(shipping_packages) == 17
+    assert len(shipping_packages) == 19
     assert "flowforge-core" in shipping_packages
     assert "flowforge-cli" in shipping_packages
     assert "flowforge-jtbd-hub" in shipping_packages

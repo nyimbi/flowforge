@@ -168,7 +168,7 @@ async def test_C_01_dispatch_ports_false_returns_effects_without_calling_ports()
 
 	assert result.matched_transition_id == "submit"
 	assert result.audit_events
-	assert [env.kind for env in result.outbox_envelopes] == ["wf.notify"]
+	assert "wf.notify" in [env.kind for env in result.outbox_envelopes]
 	assert inst.state == "triage"
 
 

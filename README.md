@@ -25,7 +25,7 @@ It gives host applications:
 - A deterministic JTBD-to-application generator that emits backend, frontend,
   workflow, form, tests, seed data, docs, design-token, i18n, and operator-manual assets.
 - **30 domain JTBD libraries** covering every major vertical (5 strategic
-  domain-content candidates; 25 starter packages with citation anchors).
+  domain-content candidates; 25 starter packages with citation anchors). The workspace has 49 Python packages total.
 - **Rich-powered CLI**: global `--verbose` / `--quiet`, top-level
   `status`, `lint-jtbd`, `new-workflow`, and the JTBD authoring subcommands
   `flowforge jtbd lint|lock|fork|ai-draft|quality-score|compliance-lint`.

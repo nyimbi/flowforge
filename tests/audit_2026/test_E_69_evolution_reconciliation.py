@@ -84,6 +84,8 @@ _TIER_1: frozenset[str] = frozenset({
 	"flowforge-jtbd",
 	"flowforge-jtbd-hub",
 	"flowforge-connectors",
+	"flowforge-ai",
+	"flowforge-scheduler",
 })
 
 

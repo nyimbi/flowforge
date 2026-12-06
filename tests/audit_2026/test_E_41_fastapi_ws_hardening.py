@@ -257,6 +257,7 @@ def test_FA_05_fire_unit_of_work_rolls_back_on_store_failure():
 				payload=None,
 				principal=Principal(user_id="u", roles=(), is_system=False),
 				tenant_id="t-1",
+				idempotency_key="k1",
 				store=ExplodingStore(),
 			)
 		)
@@ -290,6 +291,7 @@ def test_FA_05_fire_unit_of_work_uses_snapshot_cas_when_available():
 			payload=None,
 			principal=Principal(user_id="u", roles=(), is_system=False),
 			tenant_id="t-1",
+			idempotency_key="k1",
 			store=CasStore(),
 		)
 	)
@@ -334,6 +336,7 @@ def test_FA_05_fire_unit_of_work_prefers_transactional_store_commit():
 			payload=None,
 			principal=Principal(user_id="u", roles=(), is_system=False),
 			tenant_id="t-1",
+			idempotency_key="k1",
 			store=store,
 		)
 	)
