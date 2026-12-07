@@ -1,30 +1,3 @@
-project:
-  currencies:
-  - USD
-  domain: restaurants
-  languages:
-  - en
-  name: restaurants-bundle
-  package: flowforge_jtbd_restaurants
-  tenancy: multi
-shared:
-  permissions:
-  - order.read
-  - supplier.read
-  - staff.read
-  - menu.read
-  - incident.read
-  roles:
-  - operations_manager
-  - head_chef
-  - food_safety_officer
-  - general_manager
-  - staff_scheduler
-  - franchise_auditor
-  - procurement_officer
-  - supervisor
-  - manager
-  - compliance_officer
 jtbds:
 - actor:
     role: procurement_officer
@@ -56,61 +29,61 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: supplier_id
     kind: text
     label: Supplier ID
-    required: true
     pii: false
+    required: true
   - id: po_number
     kind: text
     label: PO number
-    required: true
     pii: false
+    required: true
   - id: items
     kind: textarea
     label: Item list and quantities
-    required: true
     pii: false
+    required: true
   - id: delivery_date
     kind: date
     label: Required delivery date
-    required: true
     pii: false
+    required: true
   - id: total_cost
     kind: money
     label: Estimated total cost
-    required: true
     pii: false
+    required: true
   - id: received_qty
     kind: textarea
     label: Received quantities
-    required: false
     pii: false
+    required: false
   - id: temperature_log
     kind: file
     label: Delivery temp log
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -123,8 +96,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -134,114 +107,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: temp_out_of_range
-    condition: delivery temperature log shows cold chain breach
+  - condition: delivery temperature log shows cold chain breach
     handle: reject
-  - id: substitute_item
-    condition: supplier sends substitution not on approved list
+    id: temp_out_of_range
+  - condition: supplier sends substitution not on approved list
     handle: escalate
-  - id: invoice_mismatch
+    id: substitute_item
+  - branch_to: accounts_payable_dispute
     condition: invoice total differs from PO by > 5%
     handle: branch
-    branch_to: accounts_payable_dispute
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: invoice_mismatch
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: order_from_supplier
   metrics:
   - order_fill_rate
@@ -257,34 +266,34 @@ jtbds:
   - cost_per_transaction
   motivation: maintain continuous product availability while controlling food cost and minimising over-ordering waste
   notifications:
-  - trigger: state_enter
+  - audience: procurement_officer
     channel: email
-    audience: procurement_officer
-  - trigger: approved
+    trigger: state_enter
+  - audience: procurement_officer
     channel: email
-    audience: procurement_officer
-  - trigger: sla_warn
+    trigger: approved
+  - audience: operations_manager
     channel: in_app
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: purchase order created, sent to supplier, delivery date confirmed, and GRN matched on receipt
   requires: []
   situation: daily or weekly par-level review identifies items below reorder point requiring a purchase order to an approved
     supplier
   sla:
-    warn_pct: 80
     breach_seconds: 172800
+    warn_pct: 80
   success_criteria:
   - order placed with minimum 48-hour lead time for standard items
   - order quantity within approved par-level tolerance
@@ -329,17 +338,17 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: food_safety_officer
-    policy: 1_of_1
-  - role: general_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: food_safety_officer
+  - policy: 1_of_1
+    role: general_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - NIST-800-53
@@ -347,53 +356,53 @@ jtbds:
   - id: incident_id
     kind: text
     label: Incident ID
-    required: true
     pii: false
+    required: true
   - id: incident_type
     kind: enum
     label: Incident type
-    required: true
     pii: false
+    required: true
   - id: description
     kind: textarea
     label: Incident description
-    required: true
     pii: false
+    required: true
   - id: products_affected
     kind: textarea
     label: Affected products/lots
-    required: true
     pii: false
+    required: true
   - id: complainants
     kind: number
     label: Number of complainants
-    required: false
     pii: false
+    required: false
   - id: illness_symptoms
     kind: textarea
     label: Reported symptoms
-    required: false
     pii: false
+    required: false
   - id: authority_ref
     kind: text
     label: Health authority reference
-    required: false
     pii: false
+    required: false
   - id: photos
     kind: file
     label: Evidence photos
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -406,8 +415,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -417,113 +426,149 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: hospitalisation
-    condition: one or more guests hospitalised
+  - condition: one or more guests hospitalised
     handle: escalate
-  - id: multi_location
-    condition: complaints span multiple restaurant locations
+    id: hospitalisation
+  - condition: complaints span multiple restaurant locations
     handle: escalate
-  - id: media_inquiry
-    condition: media outlet has contacted restaurant about incident
+    id: multi_location
+  - condition: media outlet has contacted restaurant about incident
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: media_inquiry
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: manage_food_safety_incident
   metrics:
   - containment_time_minutes
@@ -539,38 +584,38 @@ jtbds:
   - cost_per_transaction
   motivation: protect guests and staff, meet regulatory reporting obligations, prevent further harm, and preserve brand integrity
   notifications:
-  - trigger: state_enter
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_enter
+    trigger: state_enter
+  - audience: food_safety_officer
     channel: email
-    audience: food_safety_officer
-  - trigger: sla_warn
+    trigger: state_enter
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: approved
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: approved
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: incident contained, implicated product quarantined, regulatory authority notified if required, root cause identified,
     and corrective action implemented
   requires: []
   situation: a potential foodborne illness complaint, contamination discovery, or temperature violation requires immediate
     escalation and containment
   sla:
-    warn_pct: 70
     breach_seconds: 3600
+    warn_pct: 70
   success_criteria:
   - implicated product quarantined within 1 hour of incident identification
   - health authority notified within statutory deadline if illness cluster confirmed
@@ -614,56 +659,56 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: week_start
     kind: date
     label: Schedule week start
-    required: true
     pii: false
+    required: true
   - id: location_id
     kind: text
     label: Location ID
-    required: true
     pii: false
+    required: true
   - id: forecast_covers
     kind: number
     label: Forecast covers
-    required: true
     pii: false
+    required: true
   - id: labour_budget
     kind: money
     label: Labour budget
-    required: true
     pii: false
+    required: true
   - id: schedule_file
     kind: file
     label: Schedule document
-    required: false
     pii: false
+    required: false
   - id: actual_labour_cost
     kind: money
     label: Actual labour cost
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -676,8 +721,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -687,113 +732,149 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: understaffed_shift
-    condition: coverage gaps remain 48h before shift
+  - condition: coverage gaps remain 48h before shift
     handle: escalate
-  - id: overtime_breach
-    condition: any employee would exceed weekly overtime threshold
+    id: understaffed_shift
+  - condition: any employee would exceed weekly overtime threshold
     handle: reject
-  - id: labour_law_conflict
-    condition: schedule violates minor work permit hours
+    id: overtime_breach
+  - condition: schedule violates minor work permit hours
     handle: reject
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: labour_law_conflict
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: schedule_staff
   metrics:
   - schedule_publish_lead_time_hours
@@ -809,38 +890,38 @@ jtbds:
   - cost_per_transaction
   motivation: minimise labour cost while ensuring service standards are met and all compliance obligations are honoured
   notifications:
-  - trigger: approved
+  - audience: staff_scheduler
     channel: sms
-    audience: staff_scheduler
-  - trigger: approved
+    trigger: approved
+  - audience: staff_scheduler
     channel: email
-    audience: staff_scheduler
-  - trigger: sla_warn
+    trigger: approved
+  - audience: operations_manager
     channel: in_app
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_enter
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: state_exit
+    trigger: state_enter
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: schedule published, staff notified, labour budget variance within target, and coverage gaps resolved before shift
     start
   requires: []
   situation: the upcoming week's demand forecast requires building a staff schedule that meets labour laws, covers required
     roles, and stays within labour cost budget
   sla:
-    warn_pct: 80
     breach_seconds: 259200
+    warn_pct: 80
   success_criteria:
   - schedule published at least 72 hours before first shift
   - all required roles covered for each time slot
@@ -885,68 +966,68 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: operations_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: operations_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: invoice_number
     kind: text
     label: Invoice number
-    required: true
     pii: false
+    required: true
   - id: supplier_id
     kind: text
     label: Supplier ID
-    required: true
     pii: false
+    required: true
   - id: invoice_amount
     kind: money
     label: Invoice amount
-    required: true
     pii: false
+    required: true
   - id: due_date
     kind: date
     label: Payment due date
-    required: true
     pii: false
+    required: true
   - id: po_reference
     kind: text
     label: PO reference
-    required: true
     pii: false
+    required: true
   - id: grn_reference
     kind: text
     label: GRN reference
-    required: true
     pii: false
+    required: true
   - id: cost_centre
     kind: text
     label: Cost centre
-    required: true
     pii: false
+    required: true
   - id: invoice_file
     kind: file
     label: Invoice document
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -959,8 +1040,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -970,111 +1051,147 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: three_way_mismatch
+  - branch_to: dispute_resolution
     condition: invoice amount does not match GRN or PO within tolerance
     handle: branch
-    branch_to: dispute_resolution
-  - id: duplicate_invoice
-    condition: invoice_number already exists in AP system
+    id: three_way_mismatch
+  - condition: invoice_number already exists in AP system
     handle: reject
-  - id: amount_above_threshold
+    id: duplicate_invoice
+  - branch_to: dual_approval
     condition: invoice_amount > single-approval limit
     handle: branch
-    branch_to: dual_approval
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: amount_above_threshold
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: pay_vendor_invoice
   metrics:
   - payment_on_time_rate
@@ -1091,34 +1208,34 @@ jtbds:
   motivation: maintain supplier relationships, capture early payment discounts, and ensure accurate AP record for food cost
     accounting
   notifications:
-  - trigger: approved
+  - audience: procurement_officer
     channel: email
-    audience: procurement_officer
-  - trigger: rejected
+    trigger: approved
+  - audience: procurement_officer
     channel: email
-    audience: procurement_officer
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: operations_manager
     channel: in_app
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_enter
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: state_exit
+    trigger: state_enter
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: state_exit
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: invoice verified, approved, payment authorised, and reconciled against PO and GRN
   requires: []
   situation: a supplier invoice has been received and matched against a purchase order, requiring approval and payment within
     terms
   sla:
-    warn_pct: 80
     breach_seconds: 432000
+    warn_pct: 80
   success_criteria:
   - three-way match (PO / GRN / invoice) completed before approval
   - payment initiated before invoice due date
@@ -1164,13 +1281,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - GDPR
@@ -1178,53 +1295,53 @@ jtbds:
   - id: guest_name
     kind: text
     label: Guest name
-    required: false
     pii: true
+    required: false
   - id: guest_email
     kind: email
     label: Guest email
-    required: false
     pii: true
+    required: false
   - id: complaint_channel
     kind: enum
     label: Complaint channel
-    required: true
     pii: false
+    required: true
   - id: complaint_category
     kind: enum
     label: Complaint category
-    required: true
     pii: false
+    required: true
   - id: description
     kind: textarea
     label: Complaint description
-    required: true
     pii: false
+    required: true
   - id: visit_date
     kind: date
     label: Visit date
-    required: false
     pii: false
+    required: false
   - id: resolution_type
     kind: enum
     label: Resolution type
-    required: false
     pii: false
+    required: false
   - id: compensation
     kind: money
     label: Compensation value
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1237,8 +1354,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1248,114 +1365,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: illness_complaint
-    condition: complaint involves food poisoning or allergy reaction
+  - condition: complaint involves food poisoning or allergy reaction
     handle: escalate
-  - id: social_media_post
-    condition: complaint includes viral social media post
+    id: illness_complaint
+  - condition: complaint includes viral social media post
     handle: escalate
-  - id: legal_threat
-    condition: complaint includes threat of legal action
+    id: social_media_post
+  - condition: complaint includes threat of legal action
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: legal_threat
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: handle_customer_complaint
   metrics:
   - complaint_resolution_time_hours
@@ -1371,34 +1524,34 @@ jtbds:
   - cost_per_transaction
   motivation: retain the customer, protect brand reputation, and identify service failures that require operational correction
   notifications:
-  - trigger: state_enter
+  - audience: general_manager
     channel: email
-    audience: general_manager
-  - trigger: approved
+    trigger: state_enter
+  - audience: general_manager
     channel: email
-    audience: general_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: general_manager
     channel: in_app
-    audience: general_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: complaint logged, root cause identified, guest compensated or acknowledged, and operational follow-up triggered
     if systemic
   requires: []
   situation: a guest complains about food quality, service, or a billing issue and expects a timely, empathetic resolution
   sla:
-    warn_pct: 75
     breach_seconds: 86400
+    warn_pct: 75
   success_criteria:
   - complaint acknowledged within 1 hour for in-person or online submissions
   - resolution offered within 24 hours
@@ -1442,70 +1595,70 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: franchise_auditor
-    policy: 1_of_1
-  - role: operations_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: franchise_auditor
+  - policy: 1_of_1
+    role: operations_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: location_id
     kind: text
     label: Franchise location ID
-    required: true
     pii: false
+    required: true
   - id: franchisee_name
     kind: text
     label: Franchisee name
-    required: true
     pii: false
+    required: true
   - id: audit_date
     kind: date
     label: Audit date
-    required: true
     pii: false
+    required: true
   - id: auditor_id
     kind: text
     label: Auditor ID
-    required: true
     pii: false
+    required: true
   - id: overall_score
     kind: number
     label: Overall score (0-100)
-    required: false
     pii: false
+    required: false
   - id: critical_findings
     kind: textarea
     label: Critical findings
-    required: false
     pii: false
+    required: false
   - id: improvement_plan
     kind: file
     label: Improvement plan
-    required: false
     pii: false
+    required: false
   - id: audit_report
     kind: file
     label: Full audit report
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1518,8 +1671,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1529,114 +1682,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: below_passing
-    condition: overall_score < 70 (brand minimum)
+  - condition: overall_score < 70 (brand minimum)
     handle: escalate
-  - id: food_safety_critical
-    condition: critical food safety violation identified
+    id: below_passing
+  - condition: critical food safety violation identified
     handle: escalate
-  - id: repeat_failure
+    id: food_safety_critical
+  - branch_to: franchise_termination_review
     condition: second consecutive audit below passing
     handle: branch
-    branch_to: franchise_termination_review
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: repeat_failure
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: audit_franchise
   metrics:
   - average_audit_score
@@ -1652,35 +1841,35 @@ jtbds:
   - cost_per_transaction
   motivation: protect brand equity, ensure food safety consistency, and identify franchisees at risk of non-renewal
   notifications:
-  - trigger: state_enter
+  - audience: franchise_auditor
     channel: email
-    audience: franchise_auditor
-  - trigger: approved
+    trigger: state_enter
+  - audience: operations_manager
     channel: email
-    audience: operations_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: franchise_auditor
     channel: in_app
-    audience: franchise_auditor
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: audit completed, score issued, critical findings actioned, improvement plan agreed, and audit report filed in franchisor
     system
   requires: []
   situation: the franchisee's annual or triggered operations audit assesses compliance with brand standards, food safety,
     and financial reporting obligations
   sla:
-    warn_pct: 75
     breach_seconds: 864000
+    warn_pct: 75
   success_criteria:
   - audit schedule communicated 2 weeks in advance
   - audit completed in one visit without rescheduling
@@ -1725,13 +1914,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - NIST-800-53
@@ -1739,53 +1928,53 @@ jtbds:
   - id: location_id
     kind: text
     label: Location ID
-    required: true
     pii: false
+    required: true
   - id: inspection_date
     kind: date
     label: Inspection date
-    required: false
     pii: false
+    required: false
   - id: self_audit_score
     kind: number
     label: Self-audit score
-    required: true
     pii: false
+    required: true
   - id: deficiencies
     kind: textarea
     label: Identified deficiencies
-    required: false
     pii: false
+    required: false
   - id: temp_logs
     kind: file
     label: Temperature logs (30d)
-    required: true
     pii: false
+    required: true
   - id: pest_control_cert
     kind: file
     label: Pest control certificate
-    required: true
     pii: false
+    required: true
   - id: training_records
     kind: file
     label: Food handler training records
-    required: true
     pii: false
+    required: true
   - id: inspection_score
     kind: number
     label: Official inspection score
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1798,8 +1987,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1809,113 +1998,149 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: critical_violation
-    condition: self-audit finds critical violation (imminent health hazard)
+  - condition: self-audit finds critical violation (imminent health hazard)
     handle: escalate
-  - id: failed_inspection
-    condition: inspection_score < passing threshold
+    id: critical_violation
+  - condition: inspection_score < passing threshold
     handle: escalate
-  - id: closure_order
-    condition: inspector issues immediate closure order
+    id: failed_inspection
+  - condition: inspector issues immediate closure order
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: closure_order
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: prepare_health_inspection
   metrics:
   - self_audit_to_inspection_gap_days
@@ -1932,35 +2157,35 @@ jtbds:
   motivation: achieve a passing score, avoid critical violations that trigger closure, and document remediation of any prior
     findings
   notifications:
-  - trigger: state_enter
+  - audience: food_safety_officer
     channel: email
-    audience: food_safety_officer
-  - trigger: approved
+    trigger: state_enter
+  - audience: general_manager
     channel: email
-    audience: general_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: pre-inspection self-audit completed, deficiencies corrected, team briefed, and inspection passed with no critical
     violations
   requires: []
   situation: a routine or unannounced health department inspection is scheduled or imminent and the team must ensure full
     compliance with food safety codes
   sla:
-    warn_pct: 80
     breach_seconds: 259200
+    warn_pct: 80
   success_criteria:
   - self-audit checklist completed at least 3 days before scheduled inspection
   - all identified deficiencies corrected before inspection
@@ -2007,17 +2232,17 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: food_safety_officer
-    policy: 1_of_1
-  - role: general_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: food_safety_officer
+  - policy: 1_of_1
+    role: general_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - NIST-800-53
@@ -2025,53 +2250,53 @@ jtbds:
   - id: incident_id
     kind: text
     label: Incident ID
-    required: true
     pii: false
+    required: true
   - id: guest_name
     kind: text
     label: Guest name
-    required: false
     pii: true
+    required: false
   - id: allergen_type
     kind: enum
     label: Allergen involved
-    required: true
     pii: false
+    required: true
   - id: dish_name
     kind: text
     label: Dish served
-    required: true
     pii: false
+    required: true
   - id: reaction_severity
     kind: enum
     label: Reaction severity
-    required: true
     pii: false
+    required: true
   - id: emergency_called
     kind: boolean
     label: Emergency services called
-    required: true
     pii: false
+    required: true
   - id: root_cause
     kind: enum
     label: Root cause
-    required: false
     pii: false
+    required: false
   - id: corrective_action
     kind: textarea
     label: Corrective action taken
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2084,8 +2309,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2095,115 +2320,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - PHI
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: anaphylaxis
-    condition: reaction_severity = anaphylaxis
+  - condition: reaction_severity = anaphylaxis
     handle: escalate
-  - id: hospitalisation
-    condition: guest transported to hospital
+    id: anaphylaxis
+  - condition: guest transported to hospital
     handle: escalate
-  - id: menu_labelling_error
-    condition: root_cause = incorrect menu allergen declaration
+    id: hospitalisation
+  - condition: root_cause = incorrect menu allergen declaration
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: menu_labelling_error
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: handle_allergen_incident
   metrics:
   - incident_documentation_time_minutes
@@ -2220,38 +2481,38 @@ jtbds:
   motivation: ensure immediate medical safety, document the incident for regulatory purposes, prevent recurrence, and manage
     liability
   notifications:
-  - trigger: state_enter
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_enter
+    trigger: state_enter
+  - audience: food_safety_officer
     channel: email
-    audience: food_safety_officer
-  - trigger: sla_warn
+    trigger: state_enter
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: approved
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: approved
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: incident documented, guest assisted, kitchen allergen controls reviewed, regulatory report filed if required, and
     training gap addressed
   requires: []
   situation: a guest reports an allergic reaction or a staff error is discovered that may have exposed a guest to an undisclosed
     allergen
   sla:
-    warn_pct: 70
     breach_seconds: 3600
+    warn_pct: 70
   success_criteria:
   - emergency services called immediately if guest shows anaphylaxis symptoms
   - incident documented within 1 hour including implicated dish and lot numbers
@@ -2295,56 +2556,56 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: operations_manager
-    policy: 1_of_1
-  - role: general_manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: operations_manager
+  - policy: authority_tier
+    role: general_manager
     tier: 2
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - NIST-800-53
   data_capture:
   - id: review_period
     kind: text
     label: Review period
-    required: true
     pii: false
+    required: true
   - id: record_scope
     kind: textarea
     label: Controlled record scope
-    required: true
     pii: false
+    required: true
   - id: roles_reviewed
     kind: textarea
     label: Roles reviewed
-    required: true
     pii: false
+    required: true
   - id: exceptions_found
     kind: number
     label: Exceptions found
-    required: true
     pii: false
+    required: true
   - id: revocations_completed
     kind: number
     label: Revocations completed
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2357,8 +2618,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2368,114 +2629,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: former_employee_access
-    condition: former employee still has controlled record access
+  - condition: former employee still has controlled record access
     handle: escalate
-  - id: shared_account
-    condition: access cannot be tied to a named employee
+    id: former_employee_access
+  - condition: access cannot be tied to a named employee
     handle: reject
-  - id: critical_exception_open
+    id: shared_account
+  - branch_to: incident_response
     condition: critical access exception remains open after 2 business days
     handle: branch
-    branch_to: incident_response
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: critical_exception_open
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: access_control
   metrics:
   - access_review_completion_rate
@@ -2492,35 +2789,35 @@ jtbds:
   motivation: protect sensitive guest and food safety records while preventing unauthorized changes that could compromise
     inspection readiness or incident traceability
   notifications:
-  - trigger: state_enter
+  - audience: operations_manager
     channel: email
-    audience: operations_manager
-  - trigger: approved
+    trigger: state_enter
+  - audience: general_manager
     channel: email
-    audience: general_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: operations_manager
     channel: in_app
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded
     within 2 business days
   requires: []
   situation: regulated food safety, allergen, inspection, and incident records require periodic access review to confirm only
     authorized restaurant personnel can view or change controlled records
   sla:
-    warn_pct: 75
     breach_seconds: 172800
+    warn_pct: 75
   success_criteria:
   - all food safety and allergen record roles reviewed at least every 90 days
   - terminated or transferred users removed from controlled record access within 2 business days
@@ -2564,55 +2861,55 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: food_safety_officer
-    policy: 1_of_1
-  - role: general_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: food_safety_officer
+  - policy: 1_of_1
+    role: general_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - NIST-800-53
   data_capture:
   - id: audit_period
     kind: text
     label: Audit period
-    required: true
     pii: false
+    required: true
   - id: records_reviewed
     kind: number
     label: Records reviewed
-    required: true
     pii: false
+    required: true
   - id: high_severity_changes
     kind: number
     label: High severity changes
-    required: true
     pii: false
+    required: true
   - id: missing_evidence_count
     kind: number
     label: Missing evidence count
-    required: true
     pii: false
+    required: true
   - id: evidence_package
     kind: file
     label: Audit evidence package
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2625,8 +2922,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2636,114 +2933,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: inspection_evidence_missing
-    condition: health inspection evidence is missing or incomplete
+  - condition: health inspection evidence is missing or incomplete
     handle: escalate
-  - id: unauthorized_record_change
+    id: inspection_evidence_missing
+  - branch_to: incident_response
     condition: controlled food safety record changed without approval
     handle: branch
-    branch_to: incident_response
-  - id: guest_health_record_gap
-    condition: guest health incident record lacks required evidence
+    id: unauthorized_record_change
+  - condition: guest health incident record lacks required evidence
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: guest_health_record_gap
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: audit_accountability
   metrics:
   - audit_review_cycle_time_days
@@ -2760,35 +3093,35 @@ jtbds:
   motivation: maintain accountability for regulated restaurant decisions and preserve evidence for health departments, franchise
     auditors, and corrective actions
   notifications:
-  - trigger: state_enter
+  - audience: food_safety_officer
     channel: email
-    audience: food_safety_officer
-  - trigger: approved
+    trigger: state_enter
+  - audience: general_manager
     channel: email
-    audience: general_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: food_safety_officer
     channel: in_app
-    audience: food_safety_officer
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package
     is retained within 5 business days
   requires: []
   situation: food safety incidents, allergen investigations, and health inspection preparations generate controlled records
     that must be reviewed for missing evidence or unauthorized changes
   sla:
-    warn_pct: 75
     breach_seconds: 432000
+    warn_pct: 75
   success_criteria:
   - controlled food safety records reviewed at least every 30 days
   - 100% of high-severity record changes triaged within 1 business day
@@ -2832,56 +3165,56 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: food_safety_officer
-    policy: 1_of_1
-  - role: general_manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: food_safety_officer
+  - policy: authority_tier
+    role: general_manager
     tier: 2
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - NIST-800-53
   data_capture:
   - id: configuration_id
     kind: text
     label: Configuration identifier
-    required: true
     pii: false
+    required: true
   - id: change_reason
     kind: textarea
     label: Change reason
-    required: true
     pii: false
+    required: true
   - id: impact_assessment
     kind: file
     label: Impact assessment
-    required: true
     pii: false
+    required: true
   - id: baseline_version
     kind: text
     label: Baseline version
-    required: true
     pii: false
+    required: true
   - id: release_date
     kind: date
     label: Release date
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2894,8 +3227,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2905,113 +3238,149 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: unapproved_allergen_change
-    condition: allergen or recipe change was used before approval
+  - condition: allergen or recipe change was used before approval
     handle: escalate
-  - id: obsolete_instruction_active
-    condition: superseded checklist or recipe remains in use
+    id: unapproved_allergen_change
+  - condition: superseded checklist or recipe remains in use
     handle: reject
-  - id: inspection_standard_change
-    condition: change affects inspection readiness or critical control points
+    id: obsolete_instruction_active
+  - condition: change affects inspection readiness or critical control points
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: inspection_standard_change
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: configuration_management
   metrics:
   - configuration_change_cycle_time_days
@@ -3028,35 +3397,35 @@ jtbds:
   motivation: ensure safety-critical restaurant operating standards are reviewed, approved, versioned, and communicated before
     they affect guests or inspection outcomes
   notifications:
-  - trigger: state_enter
+  - audience: food_safety_officer
     channel: email
-    audience: food_safety_officer
-  - trigger: approved
+    trigger: state_enter
+  - audience: head_chef
     channel: email
-    audience: head_chef
-  - trigger: sla_warn
+    trigger: approved
+  - audience: food_safety_officer
     channel: in_app
-    audience: food_safety_officer
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: operations_manager
     channel: slack
-    audience: operations_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: configuration baseline record exists, approval evidence is recorded, affected teams are notified, and superseded
     instructions are withdrawn before release
   requires: []
   situation: a regulated recipe, allergen matrix, sanitation checklist, supplier specification, or inspection preparation
     standard needs a controlled change before restaurant use
   sla:
-    warn_pct: 75
     breach_seconds: 432000
+    warn_pct: 75
   success_criteria:
   - impact assessment completed before approval for every regulated change
   - food safety approval recorded for 100% of safety-critical changes
@@ -3100,60 +3469,60 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: food_safety_officer
-    policy: 1_of_1
-  - role: general_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: food_safety_officer
+  - policy: 1_of_1
+    role: general_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - NIST-800-53
   data_capture:
   - id: incident_id
     kind: text
     label: Incident identifier
-    required: true
     pii: false
+    required: true
   - id: incident_type
     kind: enum
     label: Incident type
-    required: true
     pii: false
+    required: true
   - id: severity
     kind: enum
     label: Severity
-    required: true
     pii: false
+    required: true
   - id: affected_locations
     kind: textarea
     label: Affected locations or records
-    required: false
     pii: false
+    required: false
   - id: containment_actions
     kind: textarea
     label: Containment actions
-    required: true
     pii: false
+    required: true
   - id: notification_required
     kind: boolean
     label: Notification required
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -3166,8 +3535,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -3177,115 +3546,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: guest_health_impact
+  - branch_to: manage_food_safety_incident
     condition: incident may have affected guest health
     handle: branch
-    branch_to: manage_food_safety_incident
-  - id: allergen_exposure
+    id: guest_health_impact
+  - branch_to: handle_allergen_incident
     condition: incident involves allergen exposure or labelling error
     handle: branch
-    branch_to: handle_allergen_incident
-  - id: health_department_notice
-    condition: notification_required = true
+    id: allergen_exposure
+  - condition: notification_required = true
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: health_department_notice
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: incident_response
   metrics:
   - incident_containment_time_hours
@@ -3302,35 +3707,35 @@ jtbds:
   motivation: contain the incident, preserve evidence, determine guest and regulatory impact, and complete required notifications
     before deadlines
   notifications:
-  - trigger: state_enter
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: approved
+    trigger: state_enter
+  - audience: operations_manager
     channel: email
-    audience: operations_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: food_safety_officer
     channel: slack
-    audience: food_safety_officer
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: incident response record exists, containment actions are completed, impact decision is recorded, and required notifications
     are sent within deadline
   requires: []
   situation: an access, audit, configuration, allergen, inspection, or food safety anomaly could affect regulated restaurant
     records, guest safety, or health department reporting
   sla:
-    warn_pct: 70
     breach_seconds: 86400
+    warn_pct: 70
   success_criteria:
   - incident severity assigned within 2 hours of detection
   - containment owner assigned before affected food, menu, or record is reused
@@ -3374,61 +3779,61 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: week_start
     kind: date
     label: Review week
-    required: true
     pii: false
+    required: true
   - id: location_id
     kind: text
     label: Location ID
-    required: true
     pii: false
+    required: true
   - id: total_waste_kg
     kind: number
     label: Total waste (kg)
-    required: true
     pii: false
+    required: true
   - id: waste_cost
     kind: money
     label: Waste cost
-    required: true
     pii: false
+    required: true
   - id: top_categories
     kind: textarea
     label: Top waste categories
-    required: true
     pii: false
+    required: true
   - id: root_cause
     kind: enum
     label: Primary root cause
-    required: true
     pii: false
+    required: true
   - id: action_plan
     kind: textarea
     label: Action plan
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -3441,8 +3846,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -3452,115 +3857,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: waste_spike
-    condition: total_waste_kg > 2x weekly average
+  - condition: total_waste_kg > 2x weekly average
     handle: escalate
-  - id: equipment_failure
+    id: waste_spike
+  - branch_to: equipment_maintenance
     condition: root_cause = refrigeration failure
     handle: branch
-    branch_to: equipment_maintenance
-  - id: supplier_issue
+    id: equipment_failure
+  - branch_to: supplier_complaint
     condition: root_cause = supplier quality / short-dated delivery
     handle: branch
-    branch_to: supplier_complaint
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: supplier_issue
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: reduce_food_waste
   metrics:
   - waste_pct_of_food_cost
@@ -3576,35 +4017,35 @@ jtbds:
   - cost_per_transaction
   motivation: reduce food cost, achieve sustainability targets, and identify operational inefficiencies in prep or ordering
   notifications:
-  - trigger: state_enter
+  - audience: head_chef
     channel: in_app
-    audience: head_chef
-  - trigger: approved
+    trigger: state_enter
+  - audience: operations_manager
     channel: email
-    audience: operations_manager
-  - trigger: sla_warn
+    trigger: approved
+  - audience: operations_manager
     channel: in_app
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: waste data reviewed, top categories identified, ordering or prep changes implemented, and waste savings measured
     in the following week
   requires: []
   situation: end-of-week waste tracking shows a category exceeding the waste budget threshold, requiring root cause analysis
     and menu or ordering adjustments
   sla:
-    warn_pct: 75
     breach_seconds: 259200
+    warn_pct: 75
   success_criteria:
   - weekly waste log reviewed within 1 business day of week close
   - top 3 waste categories actioned within 3 business days
@@ -3648,70 +4089,70 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: head_chef
-    policy: 1_of_1
-  - role: operations_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: head_chef
+  - policy: 1_of_1
+    role: operations_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: item_name
     kind: text
     label: Menu item name
-    required: true
     pii: false
+    required: true
   - id: category
     kind: enum
     label: Menu category
-    required: true
     pii: false
+    required: true
   - id: recipe_card
     kind: file
     label: Recipe card
-    required: true
     pii: false
+    required: true
   - id: allergen_matrix
     kind: file
     label: Allergen matrix update
-    required: true
     pii: false
+    required: true
   - id: food_cost_pct
     kind: number
     label: Food cost %
-    required: true
     pii: false
+    required: true
   - id: sell_price
     kind: money
     label: Proposed sell price
-    required: true
     pii: false
+    required: true
   - id: launch_date
     kind: date
     label: Launch date
-    required: true
     pii: false
+    required: true
   - id: nutritional_info
     kind: file
     label: Nutritional information
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -3724,8 +4165,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -3735,113 +4176,149 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: margin_below_target
-    condition: food_cost_pct > brand maximum
+  - condition: food_cost_pct > brand maximum
     handle: reject
-  - id: new_allergen
-    condition: dish introduces allergen not currently on menu
+    id: margin_below_target
+  - condition: dish introduces allergen not currently on menu
     handle: escalate
-  - id: supplier_unavailable
-    condition: key ingredient has no confirmed approved supplier
+    id: new_allergen
+  - condition: key ingredient has no confirmed approved supplier
     handle: reject
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: supplier_unavailable
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: approve_menu_change
   metrics:
   - menu_approval_cycle_time_days
@@ -3858,34 +4335,34 @@ jtbds:
   motivation: ensure new items are profitable, safe, compliant with allergen laws, and operationally executable before being
     published
   notifications:
-  - trigger: state_enter
+  - audience: head_chef
     channel: email
-    audience: head_chef
-  - trigger: approved
+    trigger: state_enter
+  - audience: head_chef
     channel: email
-    audience: head_chef
-  - trigger: rejected
+    trigger: approved
+  - audience: head_chef
     channel: email
-    audience: head_chef
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: operations_manager
     channel: in_app
-    audience: operations_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: general_manager
     channel: slack
-    audience: general_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: state_exit
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: menu item approved, recipe card finalised, allergen matrix updated, POS programmed, and staff trained before launch
   requires: []
   situation: a new dish, seasonal special, or price update requires formal approval covering nutritional accuracy, allergen
     labelling, supplier sourcing, and margin review
   sla:
-    warn_pct: 80
     breach_seconds: 432000
+    warn_pct: 80
   success_criteria:
   - nutritional and allergen information verified before menu publication
   - food cost for new item within target margin
@@ -3899,3 +4376,30 @@ jtbds:
   - Notifications delivered to all stakeholders
   title: Approve a menu change
   version: 1.0.0
+project:
+  currencies:
+  - USD
+  domain: restaurants
+  languages:
+  - en
+  name: restaurants-bundle
+  package: flowforge_jtbd_restaurants
+  tenancy: multi
+shared:
+  permissions:
+  - order.read
+  - supplier.read
+  - staff.read
+  - menu.read
+  - incident.read
+  roles:
+  - operations_manager
+  - head_chef
+  - food_safety_officer
+  - general_manager
+  - staff_scheduler
+  - franchise_auditor
+  - procurement_officer
+  - supervisor
+  - manager
+  - compliance_officer

@@ -80,7 +80,27 @@ def _deepen_jtbd(jtbd: dict[str, Any]) -> None:
 		 "handle": "escalate", "branch_to": None},
 		{"id": "timeout", "condition": "operation times out",
 		 "handle": "escalate", "branch_to": None},
-	])
+		{"id": "invalid_state_transition", "condition": "transition from current state not allowed",
+		 "handle": "reject", "branch_to": None},
+		{"id": "insufficient_data", "condition": "not enough data to proceed",
+		 "handle": "branch", "branch_to": "gather_more_data"},
+		{"id": "external_dependency_failure", "condition": "external service dependency failed",
+		 "handle": "branch", "branch_to": "manual_fallback"},
+		{"id": "data_integrity_issue", "condition": "data integrity check failed",
+		 "handle": "branch", "branch_to": "data_repair"},
+		{"id": "compliance_violation", "condition": "compliance rule violated",
+		 "handle": "branch", "branch_to": "compliance_review"},
+		{"id": "quality_check_failure", "condition": "quality check failed",
+		 "handle": "branch", "branch_to": "quality_remediation"},
+		{"id": "resource_unavailable", "condition": "required resource unavailable",
+		 "handle": "branch", "branch_to": "resource_substitution"},
+		{"id": "configuration_error", "condition": "configuration is invalid or missing",
+		 "handle": "escalate", "branch_to": None},
+		{"id": "audit_finding", "condition": "audit identifies a finding",
+		 "handle": "compensate", "branch_to": None},
+		{"id": "compensation_required", "condition": "compensation action required",
+		 "handle": "compensate", "branch_to": None},
+	], key="id")
 	# Documents
 	_ensure(jtbd.setdefault("documents_required", []), [
 		{"kind": "request_form", "min": 1, "max": 1, "freshness_days": None, "av_required": True},

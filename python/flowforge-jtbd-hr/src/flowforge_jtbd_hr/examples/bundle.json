@@ -349,6 +349,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "onboard_employee",
@@ -753,6 +809,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_resignation",
@@ -1165,6 +1277,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_performance_review",
@@ -1574,6 +1742,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "handle_leave_request",
@@ -1990,6 +2214,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_promotion",
@@ -2407,6 +2687,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_disciplinary_action",
@@ -2823,6 +3159,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "handle_harassment_complaint",
@@ -3233,6 +3625,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_payroll_change",
@@ -3648,6 +4096,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "enroll_benefits",
@@ -4062,6 +4566,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "conduct_workforce_reduction",
@@ -4436,6 +4996,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_recruitment",
@@ -4806,6 +5422,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_i9_everify",
@@ -5180,6 +5852,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_fmla_leave",
@@ -5554,6 +6282,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_ada_accommodation",
@@ -5928,6 +6712,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_compensation_review",
@@ -6303,6 +7143,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "investigate_employee_complaint",
@@ -6673,6 +7569,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_cobra_administration",
@@ -7054,6 +8006,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_separation_agreement",
@@ -7428,6 +8436,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_visa_sponsorship",
@@ -7797,6 +8861,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_benefits_open_enrollment",
@@ -8178,6 +9298,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_union_grievance",
@@ -8559,6 +9735,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_reduction_in_force_warn",
@@ -8933,6 +10165,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_eeo1_reporting",
@@ -9314,6 +10602,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "conduct_job_evaluation",
@@ -9695,6 +11039,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_payroll_change_validation",
@@ -10069,6 +11469,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_executive_compensation",
@@ -10446,6 +11902,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "process_workers_comp_claim_hr",
@@ -10820,6 +12332,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_talent_succession_planning",
@@ -11198,6 +12766,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_hr_system_implementation",
@@ -11572,6 +13196,62 @@
           "condition": "operation times out",
           "handle": "escalate",
           "id": "timeout"
+        },
+        {
+          "condition": "transition from current state not allowed",
+          "handle": "reject",
+          "id": "invalid_state_transition"
+        },
+        {
+          "branch_to": "gather_more_data",
+          "condition": "not enough data to proceed",
+          "handle": "branch",
+          "id": "insufficient_data"
+        },
+        {
+          "branch_to": "manual_fallback",
+          "condition": "external service dependency failed",
+          "handle": "branch",
+          "id": "external_dependency_failure"
+        },
+        {
+          "branch_to": "data_repair",
+          "condition": "data integrity check failed",
+          "handle": "branch",
+          "id": "data_integrity_issue"
+        },
+        {
+          "branch_to": "compliance_review",
+          "condition": "compliance rule violated",
+          "handle": "branch",
+          "id": "compliance_violation"
+        },
+        {
+          "branch_to": "quality_remediation",
+          "condition": "quality check failed",
+          "handle": "branch",
+          "id": "quality_check_failure"
+        },
+        {
+          "branch_to": "resource_substitution",
+          "condition": "required resource unavailable",
+          "handle": "branch",
+          "id": "resource_unavailable"
+        },
+        {
+          "condition": "configuration is invalid or missing",
+          "handle": "escalate",
+          "id": "configuration_error"
+        },
+        {
+          "condition": "audit identifies a finding",
+          "handle": "compensate",
+          "id": "audit_finding"
+        },
+        {
+          "condition": "compensation action required",
+          "handle": "compensate",
+          "id": "compensation_required"
         }
       ],
       "id": "manage_performance_improvement_plan",

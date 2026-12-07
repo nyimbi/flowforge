@@ -1,31 +1,3 @@
-project:
-  currencies:
-  - USD
-  - EUR
-  - GBP
-  domain: media
-  languages:
-  - en
-  name: media
-  package: flowforge_jtbd_media
-  tenancy: multi
-shared:
-  permissions:
-  - content.read
-  - rights.read
-  - talent.read
-  - distribution.read
-  roles:
-  - editor
-  - content_producer
-  - rights_manager
-  - legal_counsel
-  - talent_agent
-  - distribution_manager
-  - moderator
-  - supervisor
-  - manager
-  - compliance_officer
 jtbds:
 - actor:
     role: editor
@@ -58,78 +30,78 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: editor
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: editor
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: commission_ref
     kind: text
     label: Commission reference
-    required: true
     pii: false
+    required: true
   - id: content_type
     kind: enum
     label: Content type
-    required: true
     pii: false
+    required: true
   - id: creator_name
     kind: text
     label: Creator name
-    required: true
     pii: true
+    required: true
   - id: creator_email
     kind: email
     label: Creator email
-    required: true
     pii: true
+    required: true
   - id: brief_summary
     kind: textarea
     label: Creative brief
-    required: true
     pii: false
+    required: true
   - id: fee
     kind: money
     label: Creator fee
-    required: true
     pii: false
+    required: true
   - id: delivery_date
     kind: date
     label: Delivery deadline
-    required: true
     pii: false
+    required: true
   - id: word_or_unit_count
     kind: number
     label: Target length / units
-    required: false
     pii: false
+    required: false
   - id: rights_scope
     kind: textarea
     label: Rights scope
-    required: true
     pii: false
+    required: true
   - id: advance_pct
     kind: number
     label: Advance % of fee
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -142,8 +114,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -153,115 +125,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: creator_conflict
-    condition: creator is under exclusivity with a competitor
+  - condition: creator is under exclusivity with a competitor
     handle: escalate
-  - id: budget_overage
-    condition: fee > editorial_budget_ceiling
+    id: creator_conflict
+  - condition: fee > editorial_budget_ceiling
     handle: escalate
-  - id: late_delivery
+    id: budget_overage
+  - branch_to: extension_or_kill_fee
     condition: delivery not received by delivery_date
     handle: branch
-    branch_to: extension_or_kill_fee
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: late_delivery
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: commission_content
   metrics:
   - commission_acceptance_rate
@@ -277,34 +285,34 @@ jtbds:
   - cost_per_transaction
   motivation: secure the best-available creator for the assignment before a competitor commissions them
   notifications:
-  - trigger: state_enter
+  - audience: creator_email
     channel: email
-    audience: creator_email
-  - trigger: approved
+    trigger: state_enter
+  - audience: creator_email
     channel: email
-    audience: creator_email
-  - trigger: sla_warn
+    trigger: approved
+  - audience: editor
     channel: in_app
-    audience: editor
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: editor
     channel: slack
-    audience: editor
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: commission brief accepted by creator, contract signed, delivery deadline confirmed
   requires: []
   situation: editorial team identifies a content opportunity and must commission a writer, photographer, or producer with
     a defined brief, budget, and deadline
   sla:
-    warn_pct: 75
     breach_seconds: 172800
+    warn_pct: 75
   success_criteria:
   - brief sent to creator within 2 business days of editorial decision
   - creator confirmation received before production start
@@ -348,68 +356,68 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: legal_counsel
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: legal_counsel
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: content_ref
     kind: text
     label: Content reference
-    required: true
     pii: false
+    required: true
   - id: third_party_items
     kind: textarea
     label: Third-party items list
-    required: true
     pii: false
+    required: true
   - id: rightsholder
     kind: text
     label: Rights holder name
-    required: true
     pii: false
+    required: true
   - id: rights_type
     kind: enum
     label: Rights type
-    required: true
     pii: false
+    required: true
   - id: territory
     kind: textarea
     label: Publication territories
-    required: true
     pii: false
+    required: true
   - id: licence_fee
     kind: money
     label: Licence fee
-    required: false
     pii: false
+    required: false
   - id: licence_doc
     kind: file
     label: Executed licence
-    required: false
     pii: false
+    required: false
   - id: expiry_date
     kind: date
     label: Licence expiry date
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -422,8 +430,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -433,117 +441,153 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: rightsholder_uncontactable
+  - branch_to: orphan_works_assessment
     condition: rightsholder unresponsive after 3 attempts
     handle: branch
-    branch_to: orphan_works_assessment
-  - id: clearance_refused
+    id: rightsholder_uncontactable
+  - branch_to: content_edit_or_kill
     condition: rightsholder refuses to grant licence
     handle: branch
-    branch_to: content_edit_or_kill
-  - id: licence_expired
+    id: clearance_refused
+  - branch_to: renewal_clearance
     condition: existing licence expired before republication
     handle: branch
-    branch_to: renewal_clearance
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: licence_expired
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: clear_rights
   metrics:
   - clearance_cycle_time
@@ -559,34 +603,34 @@ jtbds:
   - cost_per_transaction
   motivation: secure all required rights before content goes live to eliminate takedown and litigation risk
   notifications:
-  - trigger: state_enter
+  - audience: rights_manager
     channel: email
-    audience: rights_manager
-  - trigger: approved
+    trigger: state_enter
+  - audience: editor
     channel: email
-    audience: editor
-  - trigger: sla_warn
+    trigger: approved
+  - audience: rights_manager
     channel: in_app
-    audience: rights_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: legal_counsel
     channel: slack
-    audience: legal_counsel
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: all third-party rights cleared, licences logged, publication unblocked
   requires: []
   situation: content contains third-party material (music, images, footage, quotes) that requires clearance before publication
     to avoid infringement liability
   sla:
-    warn_pct: 70
     breach_seconds: 432000
+    warn_pct: 70
   success_criteria:
   - rights audit completed within 5 business days of draft receipt
   - all outstanding clearances actioned before publication date
@@ -629,68 +673,68 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: editor
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: editor
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: content_ref
     kind: text
     label: Content reference
-    required: true
     pii: false
+    required: true
   - id: channels
     kind: textarea
     label: Publication channels
-    required: true
     pii: false
+    required: true
   - id: publish_datetime
     kind: datetime
     label: Scheduled publish time
-    required: true
     pii: false
+    required: true
   - id: embargo_datetime
     kind: datetime
     label: Embargo lift datetime
-    required: false
     pii: false
+    required: false
   - id: headline
     kind: text
     label: Headline
-    required: true
     pii: false
+    required: true
   - id: meta_description
     kind: textarea
     label: Meta description
-    required: true
     pii: false
+    required: true
   - id: tags
     kind: textarea
     label: Tags / taxonomy
-    required: false
     pii: false
+    required: false
   - id: rights_cleared
     kind: boolean
     label: All rights cleared
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -703,8 +747,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -714,109 +758,145 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: rights_not_cleared
-    condition: rights_cleared == false
+  - condition: rights_cleared == false
     handle: reject
-  - id: embargo_breach_risk
-    condition: publish_datetime < embargo_datetime
+    id: rights_not_cleared
+  - condition: publish_datetime < embargo_datetime
     handle: reject
-  - id: channel_outage
+    id: embargo_breach_risk
+  - branch_to: fallback_channel
     condition: scheduled channel is unavailable at publish time
     handle: branch
-    branch_to: fallback_channel
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: channel_outage
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: schedule_publication
   metrics:
   - publication_on_time_rate
@@ -832,37 +912,37 @@ jtbds:
   - cost_per_transaction
   motivation: publish at the highest-impact time with complete and accurate metadata to maximise reach
   notifications:
-  - trigger: approved
+  - audience: editor
     channel: in_app
-    audience: editor
-  - trigger: approved
+    trigger: approved
+  - audience: content_producer
     channel: in_app
-    audience: content_producer
-  - trigger: rejected
+    trigger: approved
+  - audience: editor
     channel: in_app
-    audience: editor
-  - trigger: sla_breach
+    trigger: rejected
+  - audience: editor
     channel: slack
-    audience: editor
-  - trigger: state_enter
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: state_exit
+    trigger: state_enter
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_warn
+    trigger: state_exit
+  - audience: owner
     channel: email
-    audience: owner
-  - trigger: escalated
+    trigger: sla_warn
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: content published at scheduled time on all selected channels with correct metadata
   requires: []
   situation: editorial-approved content needs to be scheduled across one or more channels with embargo, metadata, and SEO
     attributes set
   sla:
-    warn_pct: 80
     breach_seconds: 3600
+    warn_pct: 80
   success_criteria:
   - all rights clearances confirmed before scheduling
   - metadata and SEO tags reviewed by editor before publish
@@ -906,70 +986,70 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: rights_manager
-    policy: 1_of_1
-  - role: legal_counsel
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: rights_manager
+  - policy: 1_of_1
+    role: legal_counsel
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: syndication_ref
     kind: text
     label: Syndication reference
-    required: true
     pii: false
+    required: true
   - id: partner_name
     kind: text
     label: Partner publisher
-    required: true
     pii: false
+    required: true
   - id: content_ref
     kind: text
     label: Content reference
-    required: true
     pii: false
+    required: true
   - id: territory
     kind: textarea
     label: Territory of syndication
-    required: true
     pii: false
+    required: true
   - id: licence_type
     kind: enum
     label: Licence type
-    required: true
     pii: false
+    required: true
   - id: fee_structure
     kind: enum
     label: Fee (flat / revenue share)
-    required: true
     pii: false
+    required: true
   - id: licence_fee
     kind: money
     label: Licence fee / MG
-    required: true
     pii: false
+    required: true
   - id: exclusivity
     kind: boolean
     label: Exclusive syndication
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -982,8 +1062,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -993,114 +1073,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: exclusivity_conflict
-    condition: content already licensed to another partner in same territory
+  - condition: content already licensed to another partner in same territory
     handle: reject
-  - id: partner_not_vetted
-    condition: partner not in approved partner register
+    id: exclusivity_conflict
+  - condition: partner not in approved partner register
     handle: escalate
-  - id: rights_window_expired
-    condition: content rights window has lapsed
+    id: partner_not_vetted
+  - condition: content rights window has lapsed
     handle: reject
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: rights_window_expired
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: process_syndication
   metrics:
   - syndication_revenue
@@ -1116,34 +1232,34 @@ jtbds:
   - cost_per_transaction
   motivation: monetise existing content through syndication revenue while protecting brand and quality standards
   notifications:
-  - trigger: state_enter
+  - audience: partner_name
     channel: email
-    audience: partner_name
-  - trigger: approved
+    trigger: state_enter
+  - audience: partner_name
     channel: email
-    audience: partner_name
-  - trigger: rejected
+    trigger: approved
+  - audience: distribution_manager
     channel: email
-    audience: distribution_manager
-  - trigger: sla_breach
+    trigger: rejected
+  - audience: distribution_manager
     channel: slack
-    audience: distribution_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_warn
+    trigger: state_exit
+  - audience: owner
     channel: email
-    audience: owner
-  - trigger: escalated
+    trigger: sla_warn
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: syndication licence executed, content delivered to partner, revenue tracked
   requires: []
   situation: a partner publisher requests to republish content under a syndication agreement, requiring rights verification,
     licensing, and technical delivery
   sla:
-    warn_pct: 75
     breach_seconds: 604800
+    warn_pct: 75
   success_criteria:
   - rights availability confirmed before licence offer
   - syndication licence executed before content delivery
@@ -1189,71 +1305,71 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: editor
-    policy: 1_of_1
-  - role: legal_counsel
-    policy: authority_tier
+  - policy: 1_of_1
+    role: editor
+  - policy: authority_tier
+    role: legal_counsel
     tier: 2
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: content_ref
     kind: text
     label: Content reference
-    required: true
     pii: false
+    required: true
   - id: submission_date
     kind: date
     label: Submission date
-    required: true
     pii: false
+    required: true
   - id: content_type
     kind: enum
     label: Content type
-    required: true
     pii: false
+    required: true
   - id: editorial_score
     kind: number
     label: Editorial quality score
-    required: false
     pii: false
+    required: false
   - id: factcheck_notes
     kind: textarea
     label: Fact-check notes
-    required: false
     pii: false
+    required: false
   - id: legal_risk_flag
     kind: boolean
     label: Legal risk flagged
-    required: true
     pii: false
+    required: true
   - id: revision_count
     kind: number
     label: Number of revisions
-    required: false
     pii: false
+    required: false
   - id: editor_decision
     kind: enum
     label: Decision (approve/amend/reject)
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1266,8 +1382,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1277,115 +1393,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: legal_risk_flagged
+  - branch_to: legal_review
     condition: legal_risk_flag == true
     handle: branch
-    branch_to: legal_review
-  - id: excessive_revisions
-    condition: revision_count >= 3
+    id: legal_risk_flagged
+  - condition: revision_count >= 3
     handle: escalate
-  - id: breaking_news
+    id: excessive_revisions
+  - branch_to: expedited_review
     condition: content_type == breaking_news
     handle: branch
-    branch_to: expedited_review
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: breaking_news
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: run_editorial_review
   metrics:
   - review_cycle_time
@@ -1402,34 +1554,34 @@ jtbds:
   motivation: publish only content that meets editorial standards and does not expose the organisation to legal or reputational
     risk
   notifications:
-  - trigger: state_enter
+  - audience: content_producer
     channel: email
-    audience: content_producer
-  - trigger: approved
+    trigger: state_enter
+  - audience: content_producer
     channel: email
-    audience: content_producer
-  - trigger: rejected
+    trigger: approved
+  - audience: content_producer
     channel: email
-    audience: content_producer
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: editor
     channel: in_app
-    audience: editor
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: editor
     channel: slack
-    audience: editor
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: state_exit
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: content approved, amended, or rejected with substantive editor feedback
   requires: []
   situation: content submitted by a producer or contributor must pass editorial review for accuracy, tone, brand, and legal
     compliance before publication
   sla:
-    warn_pct: 75
     breach_seconds: 172800
+    warn_pct: 75
   success_criteria:
   - first editorial pass completed within 2 business days of submission
   - factual claims verified with a minimum of 2 independent sources
@@ -1476,68 +1628,68 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: legal_counsel
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: legal_counsel
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: takedown_ref
     kind: text
     label: Takedown reference
-    required: true
     pii: false
+    required: true
   - id: content_ref
     kind: text
     label: Affected content ref
-    required: true
     pii: false
+    required: true
   - id: demand_type
     kind: enum
     label: Demand type (DMCA/court/regulator)
-    required: true
     pii: false
+    required: true
   - id: claimant
     kind: text
     label: Claimant / sender
-    required: true
     pii: false
+    required: true
   - id: alleged_breach
     kind: textarea
     label: Alleged breach
-    required: true
     pii: false
+    required: true
   - id: response_deadline
     kind: date
     label: Response deadline
-    required: true
     pii: false
+    required: true
   - id: legal_assessment
     kind: textarea
     label: Legal assessment
-    required: false
     pii: false
+    required: false
   - id: action_taken
     kind: enum
     label: Action (remove/defend/counter)
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1550,8 +1702,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1561,114 +1713,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: court_order
-    condition: demand_type == court_order
+  - condition: demand_type == court_order
     handle: escalate
-  - id: deadline_imminent
-    condition: response_deadline < today + 2 days
+    id: court_order
+  - condition: response_deadline < today + 2 days
     handle: escalate
-  - id: meritless_demand
+    id: deadline_imminent
+  - branch_to: counter_notice_or_defence
     condition: legal assessment concludes demand is without merit
     handle: branch
-    branch_to: counter_notice_or_defence
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: meritless_demand
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: handle_takedown
   metrics:
   - takedown_response_time
@@ -1684,37 +1872,37 @@ jtbds:
   - cost_per_transaction
   motivation: respond within the legal deadline and prevent ongoing liability while preserving editorial rights where legitimate
   notifications:
-  - trigger: state_enter
+  - audience: legal_counsel
     channel: slack
-    audience: legal_counsel
-  - trigger: state_enter
+    trigger: state_enter
+  - audience: editor
     channel: email
-    audience: editor
-  - trigger: approved
+    trigger: state_enter
+  - audience: claimant
     channel: email
-    audience: claimant
-  - trigger: sla_warn
+    trigger: approved
+  - audience: legal_counsel
     channel: slack
-    audience: legal_counsel
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: legal_counsel
     channel: email
-    audience: legal_counsel
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: content removed or defended within the response window, outcome documented
   requires: []
   situation: a rights holder, regulator, or court issues a takedown demand for published content citing infringement, defamation,
     or regulatory breach
   sla:
-    warn_pct: 50
     breach_seconds: 86400
+    warn_pct: 50
   success_criteria:
   - takedown demand acknowledged within 24 hours
   - legal assessment completed within 48 hours
@@ -1758,76 +1946,76 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: rights_manager
-    policy: 1_of_1
-  - role: legal_counsel
-    policy: authority_tier
+  - policy: 1_of_1
+    role: rights_manager
+  - policy: authority_tier
+    role: legal_counsel
     tier: 2
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: licence_ref
     kind: text
     label: Licence reference
-    required: true
     pii: false
+    required: true
   - id: licensee_name
     kind: text
     label: Licensee name
-    required: true
     pii: false
+    required: true
   - id: content_ref
     kind: text
     label: Content reference
-    required: true
     pii: false
+    required: true
   - id: use_type
     kind: enum
     label: Intended use
-    required: true
     pii: false
+    required: true
   - id: territory
     kind: textarea
     label: Licence territory
-    required: true
     pii: false
+    required: true
   - id: term_months
     kind: number
     label: Licence term (months)
-    required: true
     pii: false
+    required: true
   - id: licence_fee
     kind: money
     label: Licence fee
-    required: true
     pii: false
+    required: true
   - id: exclusivity
     kind: boolean
     label: Exclusive licence
-    required: true
     pii: false
+    required: true
   - id: executed_licence
     kind: file
     label: Executed licence doc
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1840,8 +2028,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1851,115 +2039,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: below_minimum_fee
-    condition: licence_fee < minimum_licence_rate for use_type
+  - condition: licence_fee < minimum_licence_rate for use_type
     handle: escalate
-  - id: unvetted_licensee
+    id: below_minimum_fee
+  - branch_to: licensee_vetting
     condition: licensee not in approved partner register
     handle: branch
-    branch_to: licensee_vetting
-  - id: exclusivity_conflict
-    condition: exclusivity == true and content already licensed
+    id: unvetted_licensee
+  - condition: exclusivity == true and content already licensed
     handle: reject
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: exclusivity_conflict
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: negotiate_license
   metrics:
   - licence_revenue
@@ -1975,34 +2199,34 @@ jtbds:
   - cost_per_transaction
   motivation: maximise licence revenue while protecting brand integrity and controlling distribution quality
   notifications:
-  - trigger: state_enter
+  - audience: licensee_name
     channel: email
-    audience: licensee_name
-  - trigger: approved
+    trigger: state_enter
+  - audience: licensee_name
     channel: email
-    audience: licensee_name
-  - trigger: rejected
+    trigger: approved
+  - audience: rights_manager
     channel: email
-    audience: rights_manager
-  - trigger: sla_breach
+    trigger: rejected
+  - audience: distribution_manager
     channel: slack
-    audience: distribution_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_warn
+    trigger: state_exit
+  - audience: owner
     channel: email
-    audience: owner
-  - trigger: escalated
+    trigger: sla_warn
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: licence agreement executed, content delivered, invoice raised
   requires: []
   situation: an external party requests to licence content for their own publication, broadcast, or product and commercial
     terms must be agreed and documented
   sla:
-    warn_pct: 75
     breach_seconds: 604800
+    warn_pct: 75
   success_criteria:
   - initial commercial terms proposed within 5 business days of enquiry
   - executed licence agreement filed before content access granted
@@ -2046,78 +2270,78 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: legal_counsel
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: legal_counsel
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: talent_name
     kind: text
     label: Talent name
-    required: true
     pii: true
+    required: true
   - id: agent_name
     kind: text
     label: Agent / representative
-    required: false
     pii: true
+    required: false
   - id: production_ref
     kind: text
     label: Production reference
-    required: true
     pii: false
+    required: true
   - id: role_description
     kind: textarea
     label: Role / deliverables
-    required: true
     pii: false
+    required: true
   - id: total_fee
     kind: money
     label: Total fee
-    required: true
     pii: false
+    required: true
   - id: exclusivity_scope
     kind: textarea
     label: Exclusivity restrictions
-    required: false
     pii: false
+    required: false
   - id: image_rights
     kind: enum
     label: Image rights scope
-    required: true
     pii: false
+    required: true
   - id: kill_fee_pct
     kind: number
     label: Kill fee (%)
-    required: true
     pii: false
+    required: true
   - id: start_date
     kind: date
     label: Production start date
-    required: true
     pii: false
+    required: true
   - id: signed_contract
     kind: file
     label: Signed talent contract
-    required: false
     pii: true
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2130,8 +2354,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2141,115 +2365,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: talent_double_booked
-    condition: talent has conflicting production on same dates
+  - condition: talent has conflicting production on same dates
     handle: reject
-  - id: above_budget
-    condition: total_fee > talent_budget_ceiling
+    id: talent_double_booked
+  - condition: total_fee > talent_budget_ceiling
     handle: escalate
-  - id: exclusivity_breach
+    id: above_budget
+  - branch_to: breach_of_contract_review
     condition: talent accepts conflicting brand deal during term
     handle: branch
-    branch_to: breach_of_contract_review
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: exclusivity_breach
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: manage_talent_contract
   metrics:
   - contract_execution_time
@@ -2265,34 +2525,34 @@ jtbds:
   - cost_per_transaction
   motivation: secure talent on commercially sound terms that protect both parties through production contingencies
   notifications:
-  - trigger: state_enter
+  - audience: agent_name
     channel: email
-    audience: agent_name
-  - trigger: approved
+    trigger: state_enter
+  - audience: talent_name
     channel: email
-    audience: talent_name
-  - trigger: sla_warn
+    trigger: approved
+  - audience: talent_agent
     channel: in_app
-    audience: talent_agent
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: legal_counsel
     channel: slack
-    audience: legal_counsel
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: talent contract executed, payment schedule set, image rights schedule attached
   requires: []
   situation: on-screen or on-air talent must be contracted for a production with terms covering fee, exclusivity, image rights,
     and kill fee provisions
   sla:
-    warn_pct: 75
     breach_seconds: 432000
+    warn_pct: 75
   success_criteria:
   - contract draft issued within 5 business days of talent confirmation
   - talent agreement signed before first day of production
@@ -2340,66 +2600,66 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: content_id
     kind: text
     label: Content ID
-    required: true
     pii: false
+    required: true
   - id: content_type
     kind: enum
     label: Content type
-    required: true
     pii: false
+    required: true
   - id: report_reason
     kind: enum
     label: Report reason
-    required: false
     pii: false
+    required: false
   - id: user_id
     kind: text
     label: Submitting user ID
-    required: true
     pii: false
+    required: true
   - id: violation_type
     kind: enum
     label: Policy violation type
-    required: false
     pii: false
+    required: false
   - id: moderator_notes
     kind: textarea
     label: Moderator notes
-    required: false
     pii: false
+    required: false
   - id: decision
     kind: enum
     label: Decision (approve/restrict/remove)
-    required: false
     pii: false
+    required: false
   - id: csat
     kind: number
     label: Reporting user CSAT
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2412,8 +2672,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2423,118 +2683,154 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: csam_detected
-    condition: content contains suspected child abuse material
+  - condition: content contains suspected child abuse material
     handle: escalate
-  - id: terrorist_content
-    condition: content flagged as terrorist propaganda
+    id: csam_detected
+  - condition: content flagged as terrorist propaganda
     handle: escalate
-  - id: high_severity_report
-    condition: report_reason in high_severity_list
+    id: terrorist_content
+  - condition: report_reason in high_severity_list
     handle: escalate
-  - id: repeat_offender
+    id: high_severity_report
+  - branch_to: account_suspension_review
     condition: user_id has 3+ prior violations
     handle: branch
-    branch_to: account_suspension_review
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: repeat_offender
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: moderate_content
   metrics:
   - moderation_decision_time
@@ -2550,34 +2846,34 @@ jtbds:
   - cost_per_transaction
   motivation: protect the platform and its users from harmful, illegal, or policy-violating content at scale
   notifications:
-  - trigger: state_enter
+  - audience: moderator
     channel: in_app
-    audience: moderator
-  - trigger: rejected
+    trigger: state_enter
+  - audience: user_id
     channel: in_app
-    audience: user_id
-  - trigger: sla_breach
+    trigger: rejected
+  - audience: moderator
     channel: email
-    audience: moderator
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_warn
+    trigger: state_exit
+  - audience: owner
     channel: email
-    audience: owner
-  - trigger: approved
+    trigger: sla_warn
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: approved
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: content approved, edited, age-restricted, or removed with reason logged and, where applicable, user actioned
   requires: []
   situation: user submits content to a platform that must be reviewed against community standards before publication or after
     a report is filed
   sla:
-    warn_pct: 60
     breach_seconds: 14400
+    warn_pct: 60
   success_criteria:
   - moderation decision made within SLA window
   - all rejected content logged with specific policy violation reference
@@ -2621,80 +2917,80 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: distribution_manager
-    policy: 1_of_1
-  - role: legal_counsel
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: distribution_manager
+  - policy: 1_of_1
+    role: legal_counsel
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: deal_ref
     kind: text
     label: Deal reference
-    required: true
     pii: false
+    required: true
   - id: distributor_name
     kind: text
     label: Distributor name
-    required: true
     pii: false
+    required: true
   - id: titles
     kind: textarea
     label: Titles / catalogue scope
-    required: true
     pii: false
+    required: true
   - id: territory
     kind: textarea
     label: Distribution territory
-    required: true
     pii: false
+    required: true
   - id: window_type
     kind: enum
     label: Distribution window
-    required: true
     pii: false
+    required: true
   - id: deal_value
     kind: money
     label: Minimum guarantee
-    required: true
     pii: false
+    required: true
   - id: revenue_share_pct
     kind: number
     label: Revenue share (%)
-    required: false
     pii: false
+    required: false
   - id: exclusivity
     kind: boolean
     label: Exclusive window
-    required: true
     pii: false
+    required: true
   - id: term_months
     kind: number
     label: Deal term (months)
-    required: true
     pii: false
+    required: true
   - id: signed_agreement
     kind: file
     label: Signed distribution agreement
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2707,8 +3003,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2718,115 +3014,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - regulated
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: exclusivity_conflict
-    condition: exclusivity == true and title already licensed in territory
+  - condition: exclusivity == true and title already licensed in territory
     handle: reject
-  - id: below_floor_price
-    condition: deal_value < minimum_floor_price for window_type
+    id: exclusivity_conflict
+  - condition: deal_value < minimum_floor_price for window_type
     handle: escalate
-  - id: unvetted_distributor
+    id: below_floor_price
+  - branch_to: distributor_vetting
     condition: distributor not in approved partner register
     handle: branch
-    branch_to: distributor_vetting
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: unvetted_distributor
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: close_distribution_deal
   metrics:
   - distribution_revenue
@@ -2842,34 +3174,34 @@ jtbds:
   - cost_per_transaction
   motivation: maximise distribution revenue and audience reach while protecting content value and contractual terms
   notifications:
-  - trigger: state_enter
+  - audience: distributor_name
     channel: email
-    audience: distributor_name
-  - trigger: approved
+    trigger: state_enter
+  - audience: distributor_name
     channel: email
-    audience: distributor_name
-  - trigger: rejected
+    trigger: approved
+  - audience: distribution_manager
     channel: email
-    audience: distribution_manager
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: distribution_manager
     channel: in_app
-    audience: distribution_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: distribution_manager
     channel: slack
-    audience: distribution_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: state_exit
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: distribution agreement executed, content delivered to distributor, first payment schedule activated
   requires: []
   situation: a broadcaster, streaming platform, or OTT service wants to acquire distribution rights for a catalogue or individual
     title, requiring negotiation and execution of a distribution agreement
   sla:
-    warn_pct: 75
     breach_seconds: 864000
+    warn_pct: 75
   success_criteria:
   - deal term sheet agreed within 10 business days of initial enquiry
   - legal review of final agreement completed before signature
@@ -2882,3 +3214,31 @@ jtbds:
   - Notifications delivered to all stakeholders
   title: Close a content distribution deal
   version: 1.0.0
+project:
+  currencies:
+  - USD
+  - EUR
+  - GBP
+  domain: media
+  languages:
+  - en
+  name: media
+  package: flowforge_jtbd_media
+  tenancy: multi
+shared:
+  permissions:
+  - content.read
+  - rights.read
+  - talent.read
+  - distribution.read
+  roles:
+  - editor
+  - content_producer
+  - rights_manager
+  - legal_counsel
+  - talent_agent
+  - distribution_manager
+  - moderator
+  - supervisor
+  - manager
+  - compliance_officer

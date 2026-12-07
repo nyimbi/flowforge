@@ -1,30 +1,3 @@
-project:
-  currencies:
-  - USD
-  - EUR
-  - GBP
-  domain: travel
-  languages:
-  - en
-  name: travel-bundle
-  package: flowforge_jtbd_travel
-  tenancy: multi
-shared:
-  permissions:
-  - booking.read
-  - loyalty.read
-  - itinerary.read
-  - payment.read
-  roles:
-  - reservations_agent
-  - customer_service_agent
-  - revenue_manager
-  - loyalty_agent
-  - special_services_agent
-  - compliance_officer
-  - traveller
-  - supervisor
-  - manager
 jtbds:
 - actor:
     role: reservations_agent
@@ -57,13 +30,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - GDPR
@@ -71,63 +44,63 @@ jtbds:
   - id: traveller_name
     kind: text
     label: Full name (as on ID)
-    required: true
     pii: true
+    required: true
   - id: traveller_email
     kind: email
     label: Email
-    required: true
     pii: true
+    required: true
   - id: traveller_phone
     kind: phone
     label: Mobile phone
-    required: false
     pii: true
+    required: false
   - id: origin
     kind: text
     label: Origin
-    required: true
     pii: false
+    required: true
   - id: destination
     kind: text
     label: Destination
-    required: true
     pii: false
+    required: true
   - id: travel_dates
     kind: text
     label: Travel dates
-    required: true
     pii: false
+    required: true
   - id: product_type
     kind: enum
     label: Product type
-    required: true
     pii: false
+    required: true
   - id: cabin_class
     kind: enum
     label: Cabin/room class
-    required: false
     pii: false
+    required: false
   - id: loyalty_number
     kind: text
     label: Loyalty number
-    required: false
     pii: false
+    required: false
   - id: payment_ref
     kind: text
     label: Payment reference
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -140,8 +113,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -151,115 +124,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: inventory_sold_out
+  - branch_to: alternative_offer
     condition: preferred inventory sold out before payment completion
     handle: branch
-    branch_to: alternative_offer
-  - id: price_change
+    id: inventory_sold_out
+  - branch_to: price_reconfirmation
     condition: price changed between quote and payment
     handle: branch
-    branch_to: price_reconfirmation
-  - id: sanctions_hit
-    condition: traveller name matches sanctions screening list
+    id: price_change
+  - condition: traveller name matches sanctions screening list
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: sanctions_hit
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: process_booking
   metrics:
   - booking_confirmation_time_seconds
@@ -276,37 +285,37 @@ jtbds:
   motivation: confirm availability, price the itinerary accurately, collect payment, and deliver a confirmed booking record
     within a competitive response window
   notifications:
-  - trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: approved
+  - audience: traveller
     channel: sms
-    audience: traveller
-  - trigger: rejected
+    trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: reservations_agent
     channel: in_app
-    audience: reservations_agent
-  - trigger: state_enter
+    trigger: sla_warn
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: state_exit
+    trigger: state_enter
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_breach
+    trigger: state_exit
+  - audience: manager
     channel: email
-    audience: manager
-  - trigger: escalated
+    trigger: sla_breach
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: booking confirmed, PNR or reservation number issued, payment captured, and confirmation sent to traveller
   requires: []
   situation: a traveller or travel agent initiates a booking for air, hotel, car, or multi-segment itinerary requiring availability
     confirmation and payment collection
   sla:
-    warn_pct: 80
     breach_seconds: 300
+    warn_pct: 80
   success_criteria:
   - availability confirmed in real time from inventory system
   - total price including taxes and fees shown before payment
@@ -351,13 +360,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - GDPR
@@ -365,48 +374,48 @@ jtbds:
   - id: booking_ref
     kind: text
     label: Booking reference
-    required: true
     pii: false
+    required: true
   - id: traveller_email
     kind: email
     label: Email
-    required: true
     pii: true
+    required: true
   - id: cancel_reason
     kind: enum
     label: Cancellation reason
-    required: true
     pii: false
+    required: true
   - id: fare_rule
     kind: text
     label: Applicable fare rule
-    required: true
     pii: false
+    required: true
   - id: penalty_amount
     kind: money
     label: Cancellation penalty
-    required: false
     pii: false
+    required: false
   - id: refund_amount
     kind: money
     label: Refund amount
-    required: false
     pii: false
+    required: false
   - id: refund_method
     kind: enum
     label: Refund method
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -419,8 +428,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -430,116 +439,152 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: force_majeure
+  - branch_to: goodwill_waiver
     condition: cancel_reason = death / serious illness / government restriction
     handle: branch
-    branch_to: goodwill_waiver
-  - id: non_refundable
+    id: force_majeure
+  - branch_to: credit_note_offer
     condition: fare is non-refundable and no waiver applies
     handle: branch
-    branch_to: credit_note_offer
-  - id: airline_initiated
+    id: non_refundable
+  - branch_to: full_refund
     condition: cancellation caused by carrier schedule change
     handle: branch
-    branch_to: full_refund
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: airline_initiated
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: handle_cancellation
   metrics:
   - cancellation_processing_time_hours
@@ -556,35 +601,35 @@ jtbds:
   motivation: process the cancellation correctly per fare conditions, calculate and issue any applicable refund, and release
     inventory for resale
   notifications:
-  - trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: approved
+  - audience: customer_service_agent
     channel: in_app
-    audience: customer_service_agent
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: customer_service_agent
     channel: slack
-    audience: customer_service_agent
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: booking cancelled, cancellation penalty assessed, refund calculated and initiated, and traveller notified with
     timeline
   requires: []
   situation: a traveller requests cancellation of a confirmed booking before departure, with refund eligibility depending
     on fare rules or policy
   sla:
-    warn_pct: 75
     breach_seconds: 604800
+    warn_pct: 75
   success_criteria:
   - fare rules applied accurately before cancellation confirmation
   - refund amount communicated before finalising cancellation
@@ -628,61 +673,61 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: booking_ref
     kind: text
     label: Booking reference
-    required: true
     pii: false
+    required: true
   - id: traveller_email
     kind: email
     label: Email
-    required: true
     pii: true
+    required: true
   - id: change_type
     kind: enum
     label: Change type
-    required: true
     pii: false
+    required: true
   - id: new_dates
     kind: text
     label: New travel dates
-    required: false
     pii: false
+    required: false
   - id: new_routing
     kind: text
     label: New routing
-    required: false
     pii: false
+    required: false
   - id: change_fee
     kind: money
     label: Change fee
-    required: false
     pii: false
+    required: false
   - id: fare_difference
     kind: money
     label: Fare difference
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -695,8 +740,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -706,115 +751,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: misconnect_risk
-    condition: revised connection time below minimum connection time
+  - condition: revised connection time below minimum connection time
     handle: reject
-  - id: fare_expired
+    id: misconnect_risk
+  - branch_to: full_reprice
     condition: new date outside original fare validity
     handle: branch
-    branch_to: full_reprice
-  - id: sold_out_alt
+    id: fare_expired
+  - branch_to: waitlist_or_alternatives
     condition: preferred alternative unavailable
     handle: branch
-    branch_to: waitlist_or_alternatives
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: sold_out_alt
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: manage_itinerary_change
   metrics:
   - change_processing_time_minutes
@@ -831,36 +912,36 @@ jtbds:
   motivation: rebook the traveller in the most cost-effective available alternative while respecting fare change rules and
     minimising disruption
   notifications:
-  - trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: approved
+  - audience: traveller
     channel: sms
-    audience: traveller
-  - trigger: rejected
+    trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: customer_service_agent
     channel: in_app
-    audience: customer_service_agent
-  - trigger: state_enter
+    trigger: sla_warn
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: state_exit
+    trigger: state_enter
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_breach
+    trigger: state_exit
+  - audience: manager
     channel: email
-    audience: manager
-  - trigger: escalated
+    trigger: sla_breach
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: change applied, any fare difference or fee collected, updated itinerary issued, and downstream segments revalidated
   requires: []
   situation: a traveller needs to change flight times, hotel dates, or connecting segments on an existing confirmed booking
   sla:
-    warn_pct: 80
     breach_seconds: 3600
+    warn_pct: 80
   success_criteria:
   - availability confirmed on new segments before committing change
   - fare difference calculated and presented to traveller before collection
@@ -905,13 +986,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - GDPR
@@ -919,48 +1000,48 @@ jtbds:
   - id: member_id
     kind: text
     label: Loyalty member ID
-    required: true
     pii: true
+    required: true
   - id: redemption_type
     kind: enum
     label: Redemption type
-    required: true
     pii: false
+    required: true
   - id: award_product
     kind: text
     label: Award product
-    required: true
     pii: false
+    required: true
   - id: points_required
     kind: number
     label: Points required
-    required: true
     pii: false
+    required: true
   - id: points_balance
     kind: number
     label: Current points balance
-    required: true
     pii: false
+    required: true
   - id: travel_dates
     kind: text
     label: Travel dates
-    required: false
     pii: false
+    required: false
   - id: co_payment
     kind: money
     label: Cash co-payment
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -973,8 +1054,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -984,114 +1065,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: insufficient_points
-    condition: points_balance < points_required
+  - condition: points_balance < points_required
     handle: reject
-  - id: points_expiring
+    id: insufficient_points
+  - branch_to: expiry_extension_offer
     condition: points expire within 30 days
     handle: branch
-    branch_to: expiry_extension_offer
-  - id: fraud_velocity
-    condition: multiple redemption attempts in < 1 hour
+    id: points_expiring
+  - condition: multiple redemption attempts in < 1 hour
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: fraud_velocity
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: redeem_loyalty
   metrics:
   - redemption_success_rate
@@ -1108,34 +1225,34 @@ jtbds:
   motivation: fulfil the redemption accurately, deduct correct points, and book the reward inventory without exposing the
     programme to fraud
   notifications:
-  - trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: rejected
+    trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: loyalty_agent
     channel: in_app
-    audience: loyalty_agent
-  - trigger: state_enter
+    trigger: sla_warn
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: state_exit
+    trigger: state_enter
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_breach
+    trigger: state_exit
+  - audience: manager
     channel: email
-    audience: manager
-  - trigger: escalated
+    trigger: sla_breach
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: redemption validated, award booked, points deducted, confirmation issued, and redemption recorded in loyalty ledger
   requires: []
   situation: a loyalty programme member requests a points or miles redemption for a flight award, hotel stay, upgrade, or
     partner reward
   sla:
-    warn_pct: 80
     breach_seconds: 300
+    warn_pct: 80
   success_criteria:
   - points balance verified before award booking
   - award inventory confirmed at quoted points cost
@@ -1179,63 +1296,63 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: revenue_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: revenue_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: flight_or_property_id
     kind: text
     label: Flight/property ID
-    required: true
     pii: false
+    required: true
   - id: departure_date
     kind: datetime
     label: Departure/check-in
-    required: true
     pii: false
+    required: true
   - id: oversold_count
     kind: number
     label: Oversold seats/rooms
-    required: true
     pii: false
+    required: true
   - id: volunteer_offers
     kind: number
     label: Volunteer offers accepted
-    required: false
     pii: false
+    required: false
   - id: compensation_type
     kind: enum
     label: Compensation type
-    required: true
     pii: false
+    required: true
   - id: compensation_amount
     kind: money
     label: Compensation amount
-    required: false
     pii: false
+    required: false
   - id: reaccommodation_ref
     kind: text
     label: Reaccommodation booking
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1248,8 +1365,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1259,113 +1376,149 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: no_volunteers
-    condition: zero voluntary denied boarding offers accepted before departure
+  - condition: zero voluntary denied boarding offers accepted before departure
     handle: escalate
-  - id: unaccompanied_minor
-    condition: affected passenger is unaccompanied minor
+    id: no_volunteers
+  - condition: affected passenger is unaccompanied minor
     handle: escalate
-  - id: medical_passenger
-    condition: affected passenger has medical assistance request on booking
+    id: unaccompanied_minor
+  - condition: affected passenger has medical assistance request on booking
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: medical_passenger
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: manage_overbooking
   metrics:
   - involuntary_denied_boarding_rate
@@ -1382,35 +1535,35 @@ jtbds:
   motivation: minimise regulatory liability, fairly select affected travellers, and rebook them with minimum disruption while
     optimising compensation costs
   notifications:
-  - trigger: state_enter
+  - audience: traveller
     channel: sms
-    audience: traveller
-  - trigger: approved
+    trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: approved
+  - audience: revenue_manager
     channel: slack
-    audience: revenue_manager
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: revenue_manager
     channel: slack
-    audience: revenue_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: volunteers solicited, compensation offered, affected travellers rebooked, and EU/DOT denied boarding compensation
     issued where required
   requires: []
   situation: a flight or hotel reaches a confirmed overbooked state at or near departure/check-in and involuntary or voluntary
     denied boarding must be managed
   sla:
-    warn_pct: 70
     breach_seconds: 14400
+    warn_pct: 70
   success_criteria:
   - voluntary denied boarding solicited before involuntary selection
   - all rebooked travellers confirmed on alternative within 4 hours
@@ -1454,66 +1607,66 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: booking_ref
     kind: text
     label: Booking reference
-    required: true
     pii: false
+    required: true
   - id: traveller_name
     kind: text
     label: Traveller name
-    required: true
     pii: true
+    required: true
   - id: traveller_email
     kind: email
     label: Email
-    required: true
     pii: true
+    required: true
   - id: claim_type
     kind: enum
     label: Claim type
-    required: true
     pii: false
+    required: true
   - id: incident_date
     kind: date
     label: Incident date
-    required: true
     pii: false
+    required: true
   - id: claimed_amount
     kind: money
     label: Amount claimed
-    required: true
     pii: false
+    required: true
   - id: receipts
     kind: file
     label: Receipts / evidence
-    required: false
     pii: false
+    required: false
   - id: approved_amount
     kind: money
     label: Approved amount
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1526,8 +1679,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1537,114 +1690,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: duplicate_claim
-    condition: same booking_ref has existing open claim
+  - condition: same booking_ref has existing open claim
     handle: reject
-  - id: statute_of_limitations
-    condition: incident_date > 2 years ago (EU) or 1 year (domestic)
+    id: duplicate_claim
+  - condition: incident_date > 2 years ago (EU) or 1 year (domestic)
     handle: reject
-  - id: insurance_covered
+    id: statute_of_limitations
+  - branch_to: insurance_referral
     condition: traveller has travel insurance that covers claim
     handle: branch
-    branch_to: insurance_referral
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: insurance_covered
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: process_refund_claim
   metrics:
   - claim_cycle_time_days
@@ -1661,34 +1850,34 @@ jtbds:
   motivation: assess the claim accurately against entitlements, pay the correct amount promptly, and close the claim within
     regulatory timelines
   notifications:
-  - trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: rejected
+    trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: customer_service_agent
     channel: in_app
-    audience: customer_service_agent
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: customer_service_agent
     channel: slack
-    audience: customer_service_agent
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: state_exit
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: claim assessed, entitlement calculated, payment issued, and claim closed with reference number
   requires: []
   situation: a traveller submits a claim for a refund due to an airline/hotel failure, significant delay, or denied service
     entitling them to compensation under contract or regulation
   sla:
-    warn_pct: 75
     breach_seconds: 864000
+    warn_pct: 75
   success_criteria:
   - claim acknowledged within 48 hours
   - entitlement assessed within 10 business days
@@ -1734,15 +1923,15 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: revenue_manager
-    policy: 1_of_1
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: revenue_manager
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   - GDPR
@@ -1750,58 +1939,58 @@ jtbds:
   - id: organiser_name
     kind: text
     label: Group organiser
-    required: true
     pii: true
+    required: true
   - id: organiser_email
     kind: email
     label: Organiser email
-    required: true
     pii: true
+    required: true
   - id: group_size
     kind: number
     label: Group size
-    required: true
     pii: false
+    required: true
   - id: itinerary
     kind: textarea
     label: Itinerary details
-    required: true
     pii: false
+    required: true
   - id: travel_dates
     kind: text
     label: Travel dates
-    required: true
     pii: false
+    required: true
   - id: cabin_class
     kind: enum
     label: Cabin/room class
-    required: true
     pii: false
+    required: true
   - id: group_rate
     kind: money
     label: Negotiated group rate
-    required: false
     pii: false
+    required: false
   - id: deposit_amount
     kind: money
     label: Deposit amount
-    required: true
     pii: false
+    required: true
   - id: name_list_deadline
     kind: date
     label: Name list deadline
-    required: true
     pii: false
+    required: true
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -1814,8 +2003,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -1825,116 +2014,152 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: insufficient_availability
+  - branch_to: waitlist_or_split_routing
     condition: block request exceeds available group inventory
     handle: branch
-    branch_to: waitlist_or_split_routing
-  - id: deposit_not_received
+    id: insufficient_availability
+  - branch_to: block_release
     condition: deposit not received within 48h of contract
     handle: branch
-    branch_to: block_release
-  - id: size_increase
-    condition: organiser requests > 10% more seats after block confirmation
+    id: deposit_not_received
+  - condition: organiser requests > 10% more seats after block confirmation
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: size_increase
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: create_group_booking
   metrics:
   - group_block_confirmation_time_hours
@@ -1951,34 +2176,34 @@ jtbds:
   motivation: secure blocked inventory at group rates, allow name changes until departure, and manage deposit and final payment
     schedules
   notifications:
-  - trigger: state_enter
+  - audience: organiser_name
     channel: email
-    audience: organiser_name
-  - trigger: approved
+    trigger: state_enter
+  - audience: organiser_name
     channel: email
-    audience: organiser_name
-  - trigger: sla_warn
+    trigger: approved
+  - audience: reservations_agent
     channel: in_app
-    audience: reservations_agent
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: revenue_manager
     channel: slack
-    audience: revenue_manager
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: group contract confirmed, seats/rooms blocked, deposit collected, name-list deadline set, and group PNR created
   requires: []
   situation: a corporate client or travel organiser needs to book 10 or more travellers on the same itinerary with group contract
     pricing and name-list flexibility
   sla:
-    warn_pct: 75
     breach_seconds: 172800
+    warn_pct: 75
   success_criteria:
   - group block confirmed within 2 business days of request
   - contract with terms sent to organiser within 24 hours of block confirmation
@@ -2023,56 +2248,56 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - SOX
   data_capture:
   - id: booking_ref
     kind: text
     label: Booking reference
-    required: true
     pii: false
+    required: true
   - id: traveller_name
     kind: text
     label: Traveller name
-    required: true
     pii: true
+    required: true
   - id: assistance_type
     kind: enum
     label: Assistance type (SSR code)
-    required: true
     pii: false
+    required: true
   - id: medical_clearance
     kind: file
     label: Medical clearance form
-    required: false
     pii: true
+    required: false
   - id: equipment
     kind: textarea
     label: Equipment details (e.g. wheelchair specs)
-    required: false
     pii: false
+    required: false
   - id: supplier_conf
     kind: textarea
     label: Supplier confirmations
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2085,8 +2310,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2096,114 +2321,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - PHI
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: oxygen_required
-    condition: assistance_type = MEDA with in-flight oxygen
+  - condition: assistance_type = MEDA with in-flight oxygen
     handle: escalate
-  - id: stretcher_needed
-    condition: assistance_type = STCR (stretcher)
+    id: oxygen_required
+  - condition: assistance_type = STCR (stretcher)
     handle: escalate
-  - id: supplier_no_service
-    condition: one segment supplier cannot accommodate request
+    id: stretcher_needed
+  - condition: one segment supplier cannot accommodate request
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: supplier_no_service
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: arrange_special_assistance
   metrics:
   - assistance_confirmation_rate
@@ -2220,35 +2481,35 @@ jtbds:
   motivation: ensure the traveller receives required assistance at every touch point without gaps, in compliance with accessibility
     regulations
   notifications:
-  - trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: approved
+  - audience: special_services_agent
     channel: in_app
-    audience: special_services_agent
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: special_services_agent
     channel: slack
-    audience: special_services_agent
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: rejected
+    trigger: state_exit
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: rejected
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: assistance requirements confirmed, services booked across all segments, supplier confirmations received, and traveller
     briefed on what to expect
   requires: []
   situation: a traveller with a disability, medical condition, or special need requests assistance (wheelchair, oxygen, MAAS
     escort, nut-free meal) that must be pre-arranged with the carrier or property
   sla:
-    warn_pct: 80
     breach_seconds: 172800
+    warn_pct: 80
   success_criteria:
   - assistance request recorded on all PNR segments within 24 hours
   - supplier confirmation received for each segment at least 48 hours before departure
@@ -2294,13 +2555,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
-  - role: compliance_officer
-    policy: 1_of_1
+  - policy: 1_of_1
+    role: compliance_officer
   compliance:
   - GDPR
   - SOX
@@ -2308,48 +2569,48 @@ jtbds:
   - id: booking_ref
     kind: text
     label: Booking reference
-    required: true
     pii: false
+    required: true
   - id: nationality
     kind: text
     label: Traveller nationality
-    required: true
     pii: true
+    required: true
   - id: destination
     kind: text
     label: Destination country
-    required: true
     pii: false
+    required: true
   - id: passport_expiry
     kind: date
     label: Passport expiry
-    required: true
     pii: true
+    required: true
   - id: passport_copy
     kind: file
     label: Passport scan
-    required: false
     pii: true
+    required: false
   - id: visa_type
     kind: enum
     label: Visa type required
-    required: false
     pii: false
+    required: false
   - id: visa_confirmation
     kind: file
     label: Visa / ETA confirmation
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2362,8 +2623,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2373,114 +2634,150 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: passport_expired
-    condition: passport_expiry < departure_date + 6 months
+  - condition: passport_expiry < departure_date + 6 months
     handle: reject
-  - id: visa_refused
-    condition: traveller's previous visa refused for destination
+    id: passport_expired
+  - condition: traveller's previous visa refused for destination
     handle: escalate
-  - id: sanctioned_country
-    condition: traveller passport from country with travel restriction
+    id: visa_refused
+  - condition: traveller passport from country with travel restriction
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: sanctioned_country
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: collect_visa_docs
   metrics:
   - doc_collection_cycle_time_days
@@ -2496,34 +2793,34 @@ jtbds:
   - cost_per_transaction
   motivation: ensure the traveller is fully documented before departure to avoid denied boarding or entry refusal
   notifications:
-  - trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: rejected
+    trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: customer_service_agent
     channel: in_app
-    audience: customer_service_agent
-  - trigger: state_exit
+    trigger: sla_warn
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: sla_breach
+    trigger: state_exit
+  - audience: manager
     channel: email
-    audience: manager
-  - trigger: escalated
+    trigger: sla_breach
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: entry requirements confirmed, documentation checklist issued, documents verified, and travel clearance confirmed
   requires: []
   situation: a traveller needs to determine and provide documentation for a visa or entry requirement for their destination
     country
   sla:
-    warn_pct: 80
     breach_seconds: 864000
+    warn_pct: 80
   success_criteria:
   - entry requirements checked for all nationalities on the booking
   - document checklist issued to traveller at least 10 days before departure
@@ -2570,13 +2867,13 @@ jtbds:
     - name: report
     - name: audit
   approvals:
-  - role: compliance_officer
-    policy: authority_tier
+  - policy: authority_tier
+    role: compliance_officer
     tier: 2
-  - role: supervisor
-    policy: 1_of_1
-  - role: manager
-    policy: authority_tier
+  - policy: 1_of_1
+    role: supervisor
+  - policy: authority_tier
+    role: manager
     tier: 2
   compliance:
   - SOX
@@ -2585,58 +2882,58 @@ jtbds:
   - id: policy_number
     kind: text
     label: Policy number
-    required: true
     pii: false
+    required: true
   - id: claimant_name
     kind: text
     label: Claimant name
-    required: true
     pii: true
+    required: true
   - id: claimant_email
     kind: email
     label: Email
-    required: true
     pii: true
+    required: true
   - id: claim_type
     kind: enum
     label: Claim type
-    required: true
     pii: false
+    required: true
   - id: incident_date
     kind: date
     label: Incident date
-    required: true
     pii: false
+    required: true
   - id: claimed_amount
     kind: money
     label: Amount claimed
-    required: true
     pii: false
+    required: true
   - id: supporting_docs
     kind: file
     label: Supporting documents
-    required: true
     pii: false
+    required: true
   - id: medical_report
     kind: file
     label: Medical report
-    required: false
     pii: true
+    required: false
   - id: approved_amount
     kind: money
     label: Approved amount
-    required: false
     pii: false
+    required: false
   - id: record_id
     kind: text
     label: Record ID
-    required: true
     pii: false
+    required: true
   - id: status
     kind: enum
     label: Status
-    required: true
     pii: false
+    required: true
     validation:
       options:
       - draft
@@ -2649,8 +2946,8 @@ jtbds:
   - id: priority
     kind: enum
     label: Priority
-    required: false
     pii: false
+    required: false
     validation:
       options:
       - critical
@@ -2660,115 +2957,151 @@ jtbds:
   - id: owner
     kind: party_ref
     label: Owner / Assignee
-    required: true
     pii: true
+    required: true
   - id: created_at
     kind: datetime
     label: Created At
-    required: true
     pii: false
+    required: true
   - id: updated_at
     kind: datetime
     label: Updated At
-    required: false
     pii: false
+    required: false
   - id: due_date
     kind: date
     label: Due Date
-    required: false
     pii: false
+    required: false
   - id: notes
     kind: textarea
     label: Notes / Comments
-    required: false
     pii: false
+    required: false
   - id: attachments
     kind: file
     label: Attachments
-    required: false
     pii: false
+    required: false
   - id: tags
     kind: text
     label: Tags
-    required: false
     pii: false
+    required: false
   - id: audit_trail_ref
     kind: text
     label: Audit Trail Reference
-    required: false
     pii: false
+    required: false
   - id: source_system
     kind: text
     label: Source System
-    required: false
     pii: false
+    required: false
   - id: external_reference
     kind: text
     label: External Reference
-    required: false
     pii: false
+    required: false
   data_sensitivity:
   - PII
   - PHI
   - regulated
   documents_required:
-  - kind: request_form
-    min: 1
+  - av_required: true
+    kind: request_form
     max: 1
-    av_required: true
-  - kind: supporting_evidence
     min: 1
+  - av_required: true
+    freshness_days: 365
+    kind: supporting_evidence
     max: 5
+    min: 1
+  - av_required: true
+    kind: approval_record
+    max: 1
+    min: 1
+  - av_required: true
+    kind: audit_trail
+    max: 1
+    min: 1
+  - av_required: true
     freshness_days: 365
-    av_required: true
-  - kind: approval_record
-    min: 1
+    kind: compliance_certificate
     max: 1
-    av_required: true
-  - kind: audit_trail
-    min: 1
-    max: 1
-    av_required: true
-  - kind: compliance_certificate
     min: 0
-    max: 1
-    freshness_days: 365
-    av_required: true
   edge_cases:
-  - id: pre_existing_condition
-    condition: medical claim relates to pre-existing condition excluded by policy
+  - condition: medical claim relates to pre-existing condition excluded by policy
     handle: reject
-  - id: documentation_incomplete
-    condition: required evidence not provided within 30 days
+    id: pre_existing_condition
+  - condition: required evidence not provided within 30 days
     handle: reject
-  - id: large_claim
-    condition: claimed_amount > policy single-event limit
+    id: documentation_incomplete
+  - condition: claimed_amount > policy single-event limit
     handle: escalate
-  - id: missing_required_data
-    condition: required fields incomplete at submission
+    id: large_claim
+  - condition: required fields incomplete at submission
     handle: reject
-  - id: duplicate_record
-    condition: identical record already exists
+    id: missing_required_data
+  - condition: identical record already exists
     handle: reject
-  - id: permission_denied
-    condition: actor lacks required permission
+    id: duplicate_record
+  - condition: actor lacks required permission
     handle: reject
-  - id: system_unavailable
-    condition: downstream system unavailable
+    id: permission_denied
+  - condition: downstream system unavailable
     handle: escalate
-  - id: data_validation_failure
-    condition: field validation fails
+    id: system_unavailable
+  - condition: field validation fails
     handle: reject
-  - id: concurrent_modification
+    id: data_validation_failure
+  - branch_to: reload_and_retry
     condition: record modified by another user
     handle: branch
-    branch_to: reload_and_retry
-  - id: sla_breach
-    condition: processing exceeds SLA threshold
+    id: concurrent_modification
+  - condition: processing exceeds SLA threshold
     handle: escalate
-  - id: timeout
-    condition: operation times out
+    id: sla_breach
+  - condition: operation times out
     handle: escalate
+    id: timeout
+  - condition: transition from current state not allowed
+    handle: reject
+    id: invalid_state_transition
+  - branch_to: gather_more_data
+    condition: not enough data to proceed
+    handle: branch
+    id: insufficient_data
+  - branch_to: manual_fallback
+    condition: external service dependency failed
+    handle: branch
+    id: external_dependency_failure
+  - branch_to: data_repair
+    condition: data integrity check failed
+    handle: branch
+    id: data_integrity_issue
+  - branch_to: compliance_review
+    condition: compliance rule violated
+    handle: branch
+    id: compliance_violation
+  - branch_to: quality_remediation
+    condition: quality check failed
+    handle: branch
+    id: quality_check_failure
+  - branch_to: resource_substitution
+    condition: required resource unavailable
+    handle: branch
+    id: resource_unavailable
+  - condition: configuration is invalid or missing
+    handle: escalate
+    id: configuration_error
+  - condition: audit identifies a finding
+    handle: compensate
+    id: audit_finding
+  - condition: compensation action required
+    handle: compensate
+    id: compensation_required
   id: process_insurance_claim
   metrics:
   - claim_cycle_time_days
@@ -2785,35 +3118,35 @@ jtbds:
   motivation: validate coverage, verify the claim against policy terms, and pay or decline with clear reasoning within regulatory
     timelines
   notifications:
-  - trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: approved
+    trigger: state_enter
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: rejected
+    trigger: approved
+  - audience: traveller
     channel: email
-    audience: traveller
-  - trigger: sla_warn
+    trigger: rejected
+  - audience: customer_service_agent
     channel: in_app
-    audience: customer_service_agent
-  - trigger: sla_breach
+    trigger: sla_warn
+  - audience: compliance_officer
     channel: slack
-    audience: compliance_officer
-  - trigger: state_exit
+    trigger: sla_breach
+  - audience: owner
     channel: in_app
-    audience: owner
-  - trigger: escalated
+    trigger: state_exit
+  - audience: manager
     channel: slack
-    audience: manager
+    trigger: escalated
   outcome: claim received, coverage confirmed, supporting documents verified, payment issued or claim declined with appeal
     pathway
   requires: []
   situation: a traveller submits a claim under a travel insurance policy for trip cancellation, medical expense, lost baggage,
     or travel delay
   sla:
-    warn_pct: 75
     breach_seconds: 1296000
+    warn_pct: 75
   success_criteria:
   - claim acknowledgement within 48 hours
   - coverage determination within 10 business days
@@ -2827,3 +3160,30 @@ jtbds:
   - Notifications delivered to all stakeholders
   title: Process a travel insurance claim
   version: 1.0.0
+project:
+  currencies:
+  - USD
+  - EUR
+  - GBP
+  domain: travel
+  languages:
+  - en
+  name: travel-bundle
+  package: flowforge_jtbd_travel
+  tenancy: multi
+shared:
+  permissions:
+  - booking.read
+  - loyalty.read
+  - itinerary.read
+  - payment.read
+  roles:
+  - reservations_agent
+  - customer_service_agent
+  - revenue_manager
+  - loyalty_agent
+  - special_services_agent
+  - compliance_officer
+  - traveller
+  - supervisor
+  - manager
