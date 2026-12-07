@@ -101,6 +101,7 @@ export interface Effect {
   compensation_kind?: string;
   entity?: string;
   expr?: unknown;
+  hibernate_seconds?: number | null;
   kind:
     | "create_entity"
     | "update_entity"
@@ -131,6 +132,7 @@ export interface RetryPolicy {
   max_backoff_seconds?: number;
 }
 export interface Gate {
+  evidence_key?: string | null;
   expr?: unknown;
   kind:
     | "permission"
@@ -141,13 +143,21 @@ export interface Gate {
     | "compliance"
     | "custom_webhook"
     | "expr";
+  m?: number | null;
+  method?: "GET" | "POST";
+  n?: number | null;
   permission?: string;
   policy?: string;
+  projection_paths?: string[];
   ref?: string;
+  regime?: string | null;
+  signers?: string[];
   subject_id?: string;
   subject_kind?: string;
   task_kind?: string;
   tier?: number;
+  timeout_seconds?: number;
+  url?: string | null;
 }
 export interface Guard {
   expr?: unknown;
