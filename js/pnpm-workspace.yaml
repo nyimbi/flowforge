@@ -6,6 +6,7 @@ packages:
   - "flowforge-designer"
   - "flowforge-ops-console"
   - "flowforge-mobile"
+  - "flowforge-ts-engine"
   - "flowforge-jtbd-editor"
   - "flowforge-integration-tests"
   - "flowforge-host-test"

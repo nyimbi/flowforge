@@ -1408,7 +1408,7 @@ deferrals.
 | KL-4 | `compat-matrix.json` (§9.5) is a proposed mechanism — exact format and CI publishing flow finalised in RC1 | framework | RC1 |
 | KL-5 | AI-assist diff format (§4.2) not yet specified beyond "unified diff" — providers, prompts, cost guardrails open | framework | RC2 |
 | KL-6 | `flowforge migrate-fork` (§10.1) operates per-def; bulk forking of operator-shared catalogs is manual | framework | v1.1 |
-| KL-7 | Multi-runtime engine (e.g., JS/Deno) not on roadmap — community fork allowed but not supported | — | indefinite |
+| KL-7 | Multi-runtime engine: `js/flowforge-ts-engine` now ships a supported TypeScript two-phase engine with cross-runtime fire parity fixtures | framework | closed |
 | KL-8 | Designer collab beyond optimistic locking (CRDT) deferred — matches arch §20.3 | framework | v2.0 |
 | KL-9 | JTBD bundles cannot yet reference external entities defined elsewhere (cross-bundle inheritance) | framework | v1.1 |
 | KL-10 | Generator's `// TODO(jtbd)` markers require a follow-up review cycle — there is no CI gate that fails on unresolved markers; recommend host adds one | host | host-side |

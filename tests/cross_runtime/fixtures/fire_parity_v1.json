@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "priority_and_replay",
+      "definition": {
+        "key": "parity",
+        "initial_state": "a",
+        "states": [
+          {"name": "a", "kind": "automatic"},
+          {"name": "b", "kind": "manual_review"},
+          {"name": "c", "kind": "terminal_success"}
+        ],
+        "transitions": [
+          {"id": "t1", "event": "go", "from_state": "a", "to_state": "b", "priority": 0},
+          {"id": "t0", "event": "go", "from_state": "a", "to_state": "c", "priority": 1},
+          {"id": "t2", "event": "done", "from_state": "b", "to_state": "c", "priority": 0}
+        ]
+      },
+      "events": ["go"],
+      "expected": {"state": "c", "transition_id": "t0", "hash": "450c78be"}
+    },
+    {
+      "id": "blocked_event",
+      "definition": {
+        "key": "parity",
+        "initial_state": "a",
+        "states": [{"name": "a", "kind": "automatic"}],
+        "transitions": []
+      },
+      "events": ["missing"],
+      "expected": {"state": "a", "transition_id": null, "hash": "4f2508f0"}
+    }
+  ]
+}
