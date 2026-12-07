@@ -162,6 +162,7 @@ def snapshot_runtime_config() -> RuntimeConfig:
 		analytics=analytics,
 		task_inbox=task_inbox,
 		ai=ai,
+		telemetry=telemetry,
 		snapshot_interval=snapshot_interval,
 		max_nesting_depth=max_nesting_depth,
 		lookup_rate_limit_per_minute=lookup_rate_limit_per_minute,
@@ -260,7 +261,7 @@ def reset_to_fakes() -> None:
 	from .compiler.catalog import EntityRegistry as _Reg
 
 	global tenancy, rbac, audit, outbox, documents, money, settings, signing
-	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics, task_inbox, ai, webhook
+	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics, task_inbox, ai, webhook, telemetry
 
 	tenancy = _f.InMemoryTenancy()
 	rbac = _f.InMemoryRbac()
@@ -279,5 +280,6 @@ def reset_to_fakes() -> None:
 	tracing = _f.NoopTracing()
 	analytics = _f.InMemoryAnalytics()
 	webhook = _f.FakeWebhookPort()
+	telemetry = None
 	task_inbox = None
 	ai = None
