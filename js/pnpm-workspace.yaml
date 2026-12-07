@@ -13,6 +13,7 @@ packages:
 allowBuilds:
   esbuild: true
   msw: true
+  leveldown: true
 onlyBuiltDependencies:
   - esbuild
   - msw
