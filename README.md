@@ -1,142 +1,57 @@
 # Flowforge
 
-Flowforge is a portable workflow framework for building regulated, multi-tenant
-business applications from declarative workflow definitions and JTBD
-(jobs-to-be-done) bundles.
+Flowforge is a portable workflow framework for building regulated,
+multi-tenant business applications from a declarative workflow DSL and
+jobs-to-be-done (JTBD) bundles. The core is pure Python with no I/O
+dependencies; hosts wire infrastructure through explicit ports.
 
-It gives host applications:
+## Why this project exists
 
-- A JSON workflow DSL with a compiler, simulator, deterministic replay, and a
-  two-phase fire engine including **parallel fork/join** (`parallel_fork`,
-  `parallel_join` states; per-token `fire(..., token_id=...)` dispatch).
-- A security-hardened expression evaluator: host/runtime guard paths use
-  `strict_ops=True`, so unknown operators raise instead of falling through as
-  truthy literal dictionaries.
-- A pure Python core with no I/O dependencies and **15 explicit host-wired ports**
-  (tenancy, RBAC, audit, outbox, documents, money, settings, signing,
-  notifications, RLS, entity registry, metrics, tasks, grants, tracing).
-- Adapter packages for FastAPI, SQLAlchemy/Postgres, tenancy, audit, outbox,
-  RBAC, documents, signing, notifications, metrics, OTel, and related
-  infrastructure, with the hardening sprint replacing the remaining
-  stubs with working implementations.
-- A TypeScript frontend surface: form renderer, runtime client, visual workflow
-  designer with draggable node palette and keyboard shortcuts, JTBD editor,
-  and **JobMap swimlane component**.
-- A deterministic JTBD-to-application generator that emits backend, frontend,
-  workflow, form, tests, seed data, docs, design-token, i18n, and operator-manual assets.
-- **30 domain JTBD libraries** covering every major vertical (5 strategic
-  domain-content candidates; 25 starter packages with citation anchors). The workspace has 49 Python packages total.
-- **Rich-powered CLI**: global `--verbose` / `--quiet`, top-level
-  `status`, `lint-jtbd`, `new-workflow`, and the JTBD authoring subcommands
-  `flowforge jtbd lint|lock|fork|ai-draft|quality-score|compliance-lint`.
-- **JTBD debugger**: `FaultInjector` (7 failure modes) + `WorkflowDiffer`
-- **JWT/RBAC for jtbd-hub**: `JwtPrincipalExtractor`, `RevocationList`, per-user audit identity
+Business workflows tend to rot into scattered service code. The rules that
+decide who approves a claim, when an SLA breaches, and what gets audited end
+up spread across controllers, cron jobs, and queue consumers. That makes a
+simple question, "why did this case end up here?", surprisingly hard to
+answer, and it makes changing the process risky.
 
-Flowforge was extracted from UMS, but UMS is not a runtime dependency. A UMS
-checkout is used only for explicit downstream release-certification parity
-tests. Nothing under this repository should import from UMS or require UMS for
-ordinary package development.
+Existing workflow platforms force a trade-off. Developer-first engines give
+you durable execution but leave the product surface (forms, task inbox,
+operator console, audit evidence) to be rebuilt every time. Low-code suites
+give you screens but tie your process to a vendor runtime and a proprietary
+model. Regulated teams need both: deterministic, replayable execution and a
+host application they can actually own.
 
-## What's New in v0.6.0
+Flowforge is the bet that those two things can be separated cleanly:
 
-The 2026-07-08 world-class sprint hardens the v0.5.0 foundation into the
-effective v0.6.0 state. Some package metadata may still report `0.5.0` until
-the formal release-version bump; this documentation uses `v0.6.0` for the
-post-sprint hardening state.
+- **Declarative over implicit.** A workflow is one JSON document. A compiler
+  validates its topology before any instance runs, so unreachable states,
+  duplicate transition priorities, and dead ends fail early.
+- **I/O-free core, host-wired edges.** The engine never imports a database,
+  HTTP client, or message bus. Fifteen ports define the boundary. Postgres,
+  FastAPI, Kafka, OIDC, and everything else are adapters a host chooses.
+- **Deterministic by default.** Guards use a frozen operator registry, never
+  `eval`. Two-phase fire separates "choose a transition" from "commit effects".
+  The simulator, replay tool, and cross-runtime fixtures prove the same
+  definition behaves the same way in Python and TypeScript.
+- **Generated, not copy-pasted.** A JTBD bundle describes the job once;
+  the generator emits backend, frontend, workflow, form, test, i18n, and
+  operator-manual artifacts. Regeneration is byte-identical, so drift is a
+  CI failure rather than a surprise during an incident.
+- **Portable by construction.** Flowforge was extracted from UMS, but a UMS
+  checkout is not a runtime dependency. Nothing in this repository imports
+  UMS for ordinary package development.
 
-- **S-class security fixes**: dashboard HTML now escapes DB/query values before
-  rendering; `strict_ops` closes the unknown-operator guard bypass; pgvector SQL
-  identifiers are regex allowlisted instead of relying on assert-only checks.
-- **UI/UX pass**: the FastAPI ops dashboard has dark-mode CSS custom properties,
-  stat tiles, color-coded state badges, pagination, responsive layout,
-  accessible labels, and 30-second auto-refresh.
-- **CLI pass**: Rich formatting is installed across the Typer CLI, global
-  verbosity flags are available, and `status`, `lint-jtbd`, and `new-workflow`
-  join the command surface.
-- **Designer/editor pass**: the workflow designer has a draggable palette,
-  persisted node positions, keyboard shortcuts, clickable validation errors,
-  and an empty-canvas state; the JTBD editor adds metadata, dependency,
-  validation, JSON export, loading/error/empty states, and an O(1) edge map.
-- **Adapter completion**: tenancy resolvers, multichannel notifications,
-  SQLAlchemy, SpiceDB RBAC, KMS signing, S3 documents, Postgres outbox, and
-  Postgres audit adapters now ship with real logic.
-- **Verification state**: 331/331 `audit_2026` tests pass; 632 tests pass
-  across core + audit + connectors; the full package suite covers 2566+
-  Python tests and 288 JS tests.
+The result is a framework you can embed in your own application and still
+take through a hostile security review: hash-chained audit, tenant isolation,
+no default signing secret, no string-interpolated SQL, and ratchets that
+fail the build if those invariants regress.
 
-## Version History
+## What you can do with it
 
-| Version | Date | Highlights |
-|---|---|---|
-| **0.5.x (unreleased hardening)** | 2026-07-08 | Security hardening (S-01/S-02/S-03), world-class UI/UX, adapter stubs implemented, audit tests |
-| **v0.5.0** | 2026-06-07 | FaultInjector (7 modes), WorkflowDiffer, `tutorial --domain`, 30 domain bundles |
-| v0.4.0 | 2026-06-06 | AI draft/quality/compliance CLI, JobMap component, pre-commit hook + GH Action |
-| v0.3.0 | 2026-06-04 | `forks_enabled` default-on, `jtbd lint/lock/fork` CLI, E1 linter core |
-| v0.2.0 | 2026-06-01 | Parallel fork engine, JWT/RBAC, Instance.tokens, per-fix metrics, registries |
-| v0.1.0 | 2026-05-08 | audit-2026 hardening: 77 findings closed, SECURITY-BREAKING HMAC removal |
+### Describe a job, then generate the application
 
-> **v0.3.0+**: `FLOWFORGE_FORKS_ENABLED` is **on by default**. Set `=0` to disable parallel fork dispatch.
-> **v0.1.0 SECURITY-BREAKING**: HMAC default secrets were removed. Read
-> [docs/audit-2026/SECURITY-NOTE.md](docs/audit-2026/SECURITY-NOTE.md) and run
-> `flowforge pre-upgrade-check` before upgrading an existing host.
-
-## One-Command Setup
-
-From a fresh source checkout:
-
-```bash
-make setup
-```
-
-That runs [scripts/setup.sh](scripts/setup.sh), which:
-
-- verifies `uv`, Python, Node, and `pnpm` are available;
-- installs the full Python workspace with `uv sync`;
-- installs the JS workspace under [js](js);
-- installs the visual-regression harness under
-  [tests/visual_regression](tests/visual_regression);
-- smoke-checks the `flowforge` CLI.
-
-Equivalent direct command:
-
-```bash
-bash scripts/setup.sh
-```
-
-Useful setup switches:
-
-```bash
-FLOWFORGE_SKIP_JS=1 bash scripts/setup.sh
-FLOWFORGE_SKIP_VISREG=1 bash scripts/setup.sh
-FLOWFORGE_SETUP_SMOKE=0 bash scripts/setup.sh
-```
-
-Prerequisites:
-
-- Python 3.11+
-- `uv`
-- Node 22 for the repo CI-compatible JS path
-- `pnpm` 11.1.3 for the repo's `allowBuilds` semantics
-
-If you only need the CLI in a source checkout:
-
-```bash
-uv sync
-uv run flowforge --help
-```
-
-Flowforge is path-dependency/source-first in this repository and is not yet
-published as a single PyPI install target.
-
-## Five-Minute Tour
-
-Run the interactive tutorial:
-
-```bash
-uv run flowforge tutorial --out /tmp/flowforge-demo --no-pause
-```
-
-Generate a complete example application from the insurance JTBD bundle:
+Write a JTBD bundle (JSON or YAML) describing actors, situation, motivation,
+outcome, data capture, documents, approvals, SLAs, notifications, and
+compliance. `flowforge jtbd-generate` turns it into a working host surface:
 
 ```bash
 uv run flowforge jtbd-generate \
@@ -145,40 +60,156 @@ uv run flowforge jtbd-generate \
   --force
 ```
 
-Validate or simulate a generated workflow:
+The generated tree includes workflow definitions, form specs, SQLAlchemy
+models, FastAPI routers, React steps, Playwright e2e tests, design tokens,
+i18n catalogs, and an operational restore runbook.
+
+### Model and simulate workflows visually
+
+Use the React designer to draw states, transitions, gates, escalations, and
+swimlanes, or edit `definition.json` directly. Validate and simulate before
+shipping:
 
 ```bash
 uv run flowforge validate --def /tmp/flowforge-insurance/workflows/claim_intake/definition.json
 uv run flowforge simulate --def /tmp/flowforge-insurance/workflows/claim_intake/definition.json --events submit
+uv run flowforge replay --def <definition> --events-file <event-log>
 ```
 
-Run the normal local gate:
+The designer supports keyboard editing, position persistence, clickable
+validation errors, diff review, and BPMN 2.0 import/export with structural
+validation. See the
+[workflow editor capability spec](docs/workflow-ed.md) and
+[BPMN support notes](docs/mobile-and-bpmn.md).
+
+### Run durable, multi-tenant execution
+
+The two-phase engine evaluates guards and picks one transition, then commits
+effects, saga steps, outbox envelopes, audit records, and snapshots as a unit.
+A phase-2 failure restores the pre-fire snapshot; concurrent fires on one
+instance are rejected. Available primitives include parallel fork/join with
+per-token dispatch, sub-workflows with child isolation and close policies,
+timers and cron/interval/once schedules, business-calendar-aware SLAs and
+escalation, and human tasks with assignment, delegation, and form validation.
+
+### Operate the process after launch
+
+- A FastAPI ops dashboard and `@flowforge/ops-console` show overview counts,
+  instances, human tasks, audit events, health, and stuck instances.
+- The human task inbox supports keyset pagination, RBAC-capped candidates,
+  delegation, and completion validation.
+- Process mining discovers variants and directly-follows graphs from the
+  event log; a whitelisted KPI builder queries the rollup table; deterministic
+  predictors estimate remaining time and risk. See
+  [process intelligence](docs/process-intelligence.md).
+- Definition deployments use a gated pipeline with blue/green or canary
+  traffic splitting, pause/resume, and rollback. See
+  [deployments](docs/deployments.md).
+
+### Extend it with your own infrastructure
+
+Adapters already cover FastAPI, SQLAlchemy/Postgres with RLS, tenancy, static
+or SpiceDB RBAC, hash-chained audit, outbox, S3 documents, money, signing,
+multichannel notifications, OTel tracing, and metrics. The integration surface
+also includes Kafka and SQS triggers, OCR extraction, an iPaaS connector
+catalog, scripted RPA, OIDC federation with RS256 verification, and MCP tool
+calling for agents. See [integration capabilities](docs/integrations-p3.md).
+
+### Take it mobile and deploy it
+
+`js/flowforge-mobile` is an installable task app with an offline action
+queue and a service worker. The deployment kit provides Docker Compose,
+Kubernetes manifests, and a Helm chart for self-hosting. See
+[mobile and BPMN](docs/mobile-and-bpmn.md) and
+[SaaS deployment](docs/saas-deployment.md).
+
+A consolidated status of every capability, including the few items that
+need human research or external infrastructure, lives in
+[world-class status](docs/research/sota-parity/WORLD_CLASS_STATUS.md).
+
+## Start here
+
+From a fresh source checkout:
+
+```bash
+make setup
+```
+
+That runs [scripts/setup.sh](scripts/setup.sh), which verifies `uv`, Python,
+Node, and `pnpm`, installs the Python and JS workspaces plus the
+visual-regression harness, and smoke-checks the CLI.
+
+Prerequisites:
+
+- Python 3.11+
+- `uv`
+- Node 22 for the CI-compatible JS path
+- `pnpm` 11.1.3 for the repo's `allowBuilds` semantics
+
+If you only need the CLI:
+
+```bash
+uv sync
+uv run flowforge --help
+uv run flowforge tutorial --out /tmp/flowforge-demo --no-pause
+```
+
+Run the normal local gate with:
 
 ```bash
 bash scripts/check_all.sh
 ```
 
-Run the fail-closed local release gate:
+`make audit-2026-release-local` adds the fail-closed release checks.
+External release certification stays separate because it needs browser
+execution, retained evidence, optional LLM sidecars, downstream parity, and
+live Postgres. See the
+[external release runbook](docs/audit-2026/external-release-runbook.md).
 
-```bash
-make audit-2026-release-local
-```
+## Recent capability additions
 
-The external release bundle intentionally remains separate because it requires
-browser execution, retained visual evidence, optional LLM sidecar evidence,
-downstream UMS parity, and live Postgres checks:
+The 2026-12 world-class pass added the following, each with real tests and
+green gates:
 
-```bash
-make audit-2026-release-external-preflight
-```
+- Gated deployment lifecycle with deterministic blue/green and canary
+  rollout (`r11_deployments`).
+- Process mining, custom KPIs, and predictive estimates
+  (`docs/process-intelligence.md`).
+- OCR, iPaaS catalog, RPA, OIDC federation, and MCP tool calling
+  (`docs/integrations-p3.md`).
+- Installable mobile task PWA and broad BPMN 2.0 modeller support
+  (`docs/mobile-and-bpmn.md`).
+- Privacy-safe telemetry, funnel, heatmap, and SUS instrumentation with
+  automated screen-reader prerequisites (`docs/audit/ux-excellence.md`).
+- Self-hostable Compose, Kubernetes, and Helm deployment assets plus an
+  `r12_instances_active_index` partial index for large-instance counts.
 
-See
-[docs/audit-2026/external-release-runbook.md](docs/audit-2026/external-release-runbook.md)
-for the manual release-certification workflow.
+Package metadata may still report `0.5.0` until the formal release bump;
+the documentation uses `v0.6.0` for the post-hardening state.
 
-## What Flowforge Builds
+## Version history
 
-Flowforge has three authoring levels:
+| Version | Date | Highlights |
+|---|---|---|
+| **0.6.0 (unreleased hardening)** | 2026-12-07 | Deployment rollouts, process intelligence, OCR/RPA/OIDC/MCP, mobile PWA, broad BPMN, telemetry instrumentation |
+| **0.5.x (hardening)** | 2026-07-08 | Security hardening (S-01/S-02/S-03), UI/UX and CLI passes, adapter completion, audit tests |
+| **v0.5.0** | 2026-06-07 | FaultInjector (7 modes), WorkflowDiffer, `tutorial --domain`, 30 domain bundles |
+| v0.4.0 | 2026-06-06 | AI draft/quality/compliance CLI, JobMap component, pre-commit hook and GH Action |
+| v0.3.0 | 2026-06-04 | `forks_enabled` default-on, `jtbd lint/lock/fork` CLI, E1 linter core |
+| v0.2.0 | 2026-06-01 | Parallel fork engine, JWT/RBAC, Instance.tokens, per-fix metrics, registries |
+| v0.1.0 | 2026-05-08 | audit-2026 hardening: 77 findings closed, SECURITY-BREAKING HMAC removal |
+
+> **v0.3.0+**: `FLOWFORGE_FORKS_ENABLED` is on by default. Set `=0` to disable
+> parallel fork dispatch.
+> **v0.1.0 SECURITY-BREAKING**: HMAC default secrets were removed. Read
+> [SECURITY-NOTE.md](docs/audit-2026/SECURITY-NOTE.md) and run
+> `flowforge pre-upgrade-check` before upgrading an existing host.
+
+---
+
+## Technical reference
+
+## Three authoring levels
 
 1. **JTBD bundle**: a product/workflow author describes the job, actors, data,
    documents, approvals, SLAs, notifications, compliance, and design tokens.
@@ -188,8 +219,8 @@ Flowforge has three authoring levels:
    `definition.json` directly when a workflow needs more precision than the
    bundle synthesis provides.
 
-For one JTBD such as `claim_intake`, the generator emits a host app surface that
-typically includes:
+For one JTBD such as `claim_intake`, the generator emits a host app surface
+that typically includes:
 
 | Output | Purpose |
 |---|---|
@@ -210,14 +241,14 @@ typically includes:
 | `tests/e2e/<id>.spec.ts` | Playwright happy path |
 | `docs/ops/<bundle>/restore-runbook.md` | Generated operational runbook |
 
-The generator is deterministic. Given the same bundle and sidecars, it emits the
-same bytes. CI diffs committed example output against fresh regeneration.
+The generator is deterministic. Given the same bundle and sidecars, it emits
+the same bytes. CI diffs committed example output against fresh regeneration.
 
-## JTBD Bundle Grammar
+## JTBD bundle grammar
 
 A JTBD bundle is JSON or YAML. The canonical models live in
-[python/flowforge-jtbd/src/flowforge_jtbd/dsl/spec.py](python/flowforge-jtbd/src/flowforge_jtbd/dsl/spec.py),
-and the CLI validates bundles against the bundled `jtbd-1.0` JSON schema.
+[spec.py](python/flowforge-jtbd/src/flowforge_jtbd/dsl/spec.py), and the CLI
+validates bundles against the bundled `jtbd-1.0` JSON schema.
 
 Top-level shape:
 
@@ -284,7 +315,7 @@ jtbds:
     data_sensitivity: [PII]
 ```
 
-### Top-Level Fields
+### Top-level fields
 
 | Field | Required | Meaning |
 |---|---:|---|
@@ -336,7 +367,7 @@ jtbds:
 | `compliance` | no | JTBD-level compliance regimes |
 | `data_sensitivity` | no | JTBD-level sensitivity labels |
 
-### Enums and Validation Rules
+### Enums and validation rules
 
 `data_capture[].kind`:
 
@@ -346,8 +377,8 @@ email, phone, address, textarea, signature, file
 ```
 
 The current `jtbd-1.0` JSON schema requires every `data_capture` field to
-declare `pii` explicitly as `true` or `false`. The parser also produces focused
-errors for these sensitive field kinds:
+declare `pii` explicitly as `true` or `false`. The parser also produces
+focused errors for these sensitive field kinds:
 
 ```text
 email, phone, party_ref, signature, file, address, text, textarea
@@ -397,11 +428,11 @@ GDPR, SOX, HIPAA, PCI-DSS, ISO27001, SOC2, NIST-800-53, CCPA
 PII, PHI, PCI, secrets, regulated
 ```
 
-Identifier fields such as `project.package` and `jtbds[].id` must start with an
-ASCII lowercase letter and then contain only ASCII lowercase letters, digits,
-and underscores.
+Identifier fields such as `project.package` and `jtbds[].id` must start with
+an ASCII lowercase letter and then contain only ASCII lowercase letters,
+digits, and U+005F.
 
-## Generate Applications
+## Generate applications
 
 Use the generator directly when you already have a bundle:
 
@@ -435,8 +466,8 @@ uv run flowforge jtbd lint --bundle path/to/jtbd-bundle.json --warn-only
 Authoring loop:
 
 1. Edit `jtbd-bundle.json`.
-2. Run `uv run flowforge jtbd lint --bundle jtbd-bundle.json --warn-only` while drafting.
-   Remove `--warn-only` for release-quality lifecycle lint.
+2. Run `uv run flowforge jtbd lint --bundle jtbd-bundle.json --warn-only`
+   while drafting. Remove `--warn-only` for release-quality lifecycle lint.
 3. Run `uv run flowforge jtbd-generate --jtbd jtbd-bundle.json --out generated --force`.
 4. Run generated tests and inspect generated diffs.
 5. Edit `workflows/<id>/definition.json` in the visual designer when the
@@ -446,8 +477,8 @@ Authoring loop:
 
 A workflow definition is one JSON document with a canonical schema. The
 compiler validates topology before execution: unreachable states, duplicate
-transition priorities, dead ends, invalid sub-workflow references, and related
-shape errors fail before runtime.
+transition priorities, dead ends, invalid sub-workflow references, and
+related shape errors fail before runtime.
 
 Minimal shape:
 
@@ -477,44 +508,35 @@ Minimal shape:
 }
 ```
 
-Validate it:
+Validate and simulate it:
 
 ```bash
 uv run flowforge validate --def workflows/claim_intake/definition.json
-```
-
-Simulate it:
-
-```bash
 uv run flowforge simulate --def workflows/claim_intake/definition.json --events submit
 ```
 
-The full reference covers every state kind, gate, effect, the execution policy,
-and escalations, with each kind's status. Some kinds (the `hibernate` state,
-the `hibernate` effect, and the `co_signature`, `compliance`, and
+The full reference covers every state kind, gate, effect, the execution
+policy, and escalations, with each kind's status. Some kinds (the `hibernate`
+state, the `hibernate` effect, and the `co_signature`, `compliance`, and
 `custom_webhook` gates) are accepted by the schema but rejected by the
-validator. See [docs/workflow-dsl-reference.md](docs/workflow-dsl-reference.md).
+validator. See [workflow DSL reference](docs/workflow-dsl-reference.md).
 
-## Visual Workflow Editor
+## Visual workflow editor
 
-The visual workflow editor lives in
-[js/flowforge-designer](js/flowforge-designer). It is a React package around
-ReactFlow plus Flowforge-specific panels:
+The visual workflow editor lives in [js/flowforge-designer](js/flowforge-designer).
+It is a React package around ReactFlow plus Flowforge-specific panels:
 
 - node palette with draggable `state`, `transition`, `task`, and `gate` types;
 - canvas for states and transitions;
 - position persistence for layout-stable workflow diagrams;
-- property panel for state, transition, gate, escalation, delegation, document,
-  and checklist fields;
-- form builder;
-- validation panel with clickable errors;
-- simulation panel;
-- diff viewer;
-- review/comment helpers.
+- property panel for state, transition, gate, escalation, delegation,
+  document, and checklist fields;
+- form builder, validation panel with clickable errors, simulation panel,
+  diff viewer, and review/comment helpers.
 
-Keyboard shortcuts cover delete, undo/redo, select all, fit/expand, and escape
-flows (`Delete`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+A`, `E`, `Escape`). Empty canvases
-render an authoring state instead of a blank surface.
+Keyboard shortcuts cover delete, undo/redo, select all, fit/expand, and
+escape flows (`Delete`, `Ctrl+Z`, `Ctrl+Y`, `Ctrl+A`, `E`, `Escape`). Empty
+canvases render an authoring state instead of a blank surface.
 
 Embed it in a host admin application:
 
@@ -530,53 +552,26 @@ export function WorkflowEditorPage() {
 }
 ```
 
-The generated host applications are skinnable through `project.design`. A
-single bundle-level token block drives:
-
-- CSS variables in generated `design_tokens.css`;
-- Tailwind theme config;
-- TypeScript theme exports;
-- customer-facing frontend styling;
-- admin-console styling.
-
-Example:
-
-```json
-{
-  "project": {
-    "design": {
-      "primary": "#0f766e",
-      "accent": "#f59e0b",
-      "font_family": "\"IBM Plex Sans\", system-ui, sans-serif",
-      "density": "compact",
-      "radius_scale": 1.5
-    }
-  }
-}
-```
-
-Host applications should wrap `@flowforge/designer` in their own app shell and
-map host design tokens to Flowforge CSS variables. The editor must remain a
-tenant-admin tool, not a marketing page: dense controls, predictable layout,
-clear status, and no decorative chrome.
+Generated host applications are skinnable through `project.design`. A single
+bundle-level token block drives CSS variables, Tailwind theme config,
+TypeScript theme exports, customer-facing frontend styling, and admin-console
+styling. Hosts should wrap `@flowforge/designer` in their own app shell and
+map host design tokens to Flowforge CSS variables. The editor remains a
+tenant-admin tool: dense controls, predictable layout, clear status, no
+decorative chrome.
 
 Designer verification:
 
 ```bash
 pnpm --dir js --filter @flowforge/designer test
 pnpm --dir js --filter @flowforge/designer build
-```
-
-Visual-regression harness:
-
-```bash
 pnpm --dir tests/visual_regression test
 ```
 
-## Runtime Architecture
+## Runtime architecture
 
-Flowforge core is I/O-free. The host application wires ports at startup and can
-swap adapters without changing workflow definitions.
+Flowforge core is I/O-free. The host application wires ports at startup and
+can swap adapters without changing workflow definitions.
 
 The engine is two-phase:
 
@@ -587,14 +582,14 @@ If audit or outbox dispatch fails, the engine restores the pre-fire snapshot.
 Per-instance fire is serialized; concurrent fires for one instance raise
 `ConcurrentFireRejected`.
 
-The expression evaluator is a frozen operator registry. There is no `eval`, no
-arbitrary Python execution, and Python/TypeScript parity is tested on every PR.
-Runtime guard evaluation and validator paths use `strict_ops=True`; a single-key
-dict whose key is neither `var` nor a registered operator raises
+The expression evaluator is a frozen operator registry. There is no `eval`,
+no arbitrary Python execution, and Python/TypeScript parity is tested on
+every PR. Runtime guard evaluation and validator paths use `strict_ops=True`;
+a single-key dict whose key is neither `var` nor a registered operator raises
 `EvaluationError` (wrapped as `GuardEvaluationError` in runtime guard
 evaluation) instead of returning a truthy literal.
 
-### The 15 Ports
+### The 15 ports
 
 | # | Port | Purpose | Typical implementation |
 |---|---|---|---|
@@ -608,7 +603,7 @@ evaluation) instead of returning a truthy literal.
 | 8 | `SigningPort` | Sign and verify payloads | KMS or explicit dev HMAC |
 | 9 | `NotificationPort` | Render and send notifications | multichannel adapter |
 | 10 | `RlsBinder` | Bind Postgres RLS context | `flowforge-sqlalchemy` |
-| 11 | `EntityAdapter` | Domain create/update/lookup/compensate | generated/host supplied |
+| 11 | `EntityAdapter` | Domain create/update/lookup/compensate | generated or host supplied |
 | 12 | `MetricsPort` | Emit metrics | host supplied or OTel |
 | 13 | `TaskTrackerPort` | Create operational tasks | host supplied |
 | 14 | `AccessGrantPort` | Temporary access grants | host supplied |
@@ -616,14 +611,18 @@ evaluation) instead of returning a truthy literal.
 
 Tests use in-memory fakes through `flowforge.testing.port_fakes`.
 
-## Repository Layout
+## Repository layout
 
 ```text
 flowforge/
   python/                         uv workspace packages
     flowforge-core/                DSL, compiler, engine, simulator, ports
-    flowforge-fastapi/             HTTP/WS adapter
-    flowforge-sqlalchemy/          durable Postgres storage and RLS
+    flowforge-fastapi/             HTTP/WS adapter plus ops and intelligence APIs
+    flowforge-sqlalchemy/          durable Postgres storage, RLS, rollouts
+    flowforge-scheduler/           schedules, timers, SLA escalation
+    flowforge-ai/                  AI steps, draft assist, MCP tools
+    flowforge-connectors/          Kafka, SQS, OCR, RPA, connector catalog
+    flowforge-otel/                tracing, metrics, product telemetry
     flowforge-cli/                 Typer CLI
     flowforge-jtbd/                canonical JTBD models/schema
     flowforge-jtbd-hub/            registry/hub surface
@@ -633,9 +632,15 @@ flowforge/
     flowforge-renderer/            form renderer and TS expression evaluator
     flowforge-runtime-client/      REST/WS runtime client
     flowforge-step-adapters/       reusable generated-step adapters
-    flowforge-designer/            visual workflow editor
+    flowforge-designer/            visual workflow editor and BPMN support
     flowforge-jtbd-editor/         JTBD authoring editor
+    flowforge-ops-console/         React operations console
+    flowforge-mobile/              installable offline task app
     flowforge-integration-tests/   cross-runtime JS tests
+  deploy/
+    docker/                       Compose and Dockerfile
+    k8s/                          Kubernetes manifests
+    helm/flowforge/               Helm chart
   examples/
     insurance_claim/
     hiring-pipeline/
@@ -654,18 +659,12 @@ flowforge/
   scripts/
 ```
 
-The monorepo currently has 47 Python workspace members and 7 JS workspace
-members. Tier-1 engine/adapters are the package surface. Domain
-`flowforge-jtbd-*` libraries remain source/workspace members until each is
-reviewed and flipped to package publishing.
+The monorepo has 49 Python workspace members and 10 JS workspace members.
+Fifteen Python packages are strategic shipping packages; the 30
+`flowforge-jtbd-*` domain libraries remain source/workspace members until
+each passes the rebrand or content-review gate.
 
-## Development Commands
-
-Install:
-
-```bash
-make setup
-```
+## Development commands
 
 Common loops:
 
@@ -680,63 +679,58 @@ pnpm --dir js --filter @flowforge/designer test
 pnpm --dir js --filter @flowforge-renderer test
 ```
 
-Full local gate:
+Full local gate, which is the CI source of truth:
 
 ```bash
 bash scripts/check_all.sh
 ```
 
-Local release gate:
+Local and external release gates:
 
 ```bash
 make audit-2026-release-local
-```
-
-External release gate:
-
-```bash
 make audit-2026-release-external-preflight
 make audit-2026-release-external
 ```
 
 The external gate requires a browser-capable environment, `BACKEND_ROOT` for
 downstream UMS parity when that proof is being collected, a live
-`FLOWFORGE_TEST_PG_URL`, and reviewed sidecar evidence. It is manual
-release-certification evidence, not a normal package dependency.
+`FLOWFORGE_TEST_PG_URL`, and reviewed sidecar evidence.
 
-## CLI Surface
+## CLI surface
 
 Run `uv run flowforge --help` for the live command list.
-
-Frequently used commands:
 
 | Command | Purpose |
 |---|---|
 | `flowforge tutorial [--domain <name>]` | Interactive walkthrough; `--domain` loads any installed domain bundle |
 | `flowforge new` | Scaffold a host project from a JTBD bundle |
-| `flowforge add-jtbd` | Add/refresh one JTBD in a generated project |
+| `flowforge add-jtbd` | Add or refresh one JTBD in a generated project |
 | `flowforge jtbd-generate` | Deterministically generate app artifacts |
 | `flowforge jtbd lint [--strict]` | Lint bundle for lifecycle, dependency, actor-consistency issues |
 | `flowforge jtbd lock --init\|--verify` | Generate or verify a deterministic bundle lockfile |
-| `flowforge jtbd fork <upstream> --tenant <id> [--out <path>]` | Fork a bundle with tenant provenance tracking |
+| `flowforge jtbd fork <upstream> --tenant <id>` | Fork a bundle with tenant provenance tracking |
 | `flowforge jtbd ai-draft "<desc>"` | Draft a JTBD from natural language (requires `ANTHROPIC_API_KEY`) |
 | `flowforge jtbd quality-score` | 0-100 rubric quality score per JTBD |
-| `flowforge jtbd compliance-lint` | 8-regime compliance linter (GDPR, HIPAA, SOX, PCI-DSS, …) |
-| `flowforge status [--json]` | Rich workspace status report: versions, packages, test inventory |
-| `flowforge lint-jtbd` | Rich top-level JTBD lint command for one bundle/spec |
+| `flowforge jtbd compliance-lint` | 8-regime compliance linter |
+| `flowforge status [--json]` | Rich workspace status report |
+| `flowforge lint-jtbd` | Top-level JTBD lint command |
 | `flowforge new-workflow` | Scaffold a minimal `workflow_def.json` |
 | `flowforge validate` | Validate workflow definitions |
-| `flowforge simulate [--fault mode:state]` | Simulate events; `--fault` injects failure modes |
+| `flowforge simulate [--fault mode:state]` | Simulate events with injectable failures |
 | `flowforge replay` | Replay workflow events |
 | `flowforge diff` | Diff workflow/JTBD structures |
+| `flowforge version` | Print installed CLI and Python versions |
+| `flowforge doctor` | Check runtime, packages, and environment with fix hints |
+| `flowforge completion --shell bash\|zsh\|fish` | Print shell completion setup |
 | `flowforge pre-upgrade-check` | Check host upgrade readiness |
 | `flowforge generate-llmtxt` | Generate an agent quickstart |
 | `flowforge audit verify` | Verify audit-chain evidence |
 | `flowforge audit-2026 health` | Query release-health probes |
 
-## CI and Release Gates
+## CI and release gates
 
-Pull requests run the standalone gates:
+Pull requests run:
 
 - `flowforge-gate.yml`: wraps `scripts/check_all.sh`.
 - `audit-2026.yml`: matrix over unit, conformance, property, cross-runtime,
@@ -746,22 +740,18 @@ Pull requests run the standalone gates:
 - `jtbd-lint.yml`: advisory or strict JTBD linting, depending on
   `JTBD_LINT_STRICT`.
 
-Manual release certification uses:
-
-- `audit-2026-release-external.yml`: browser, sidecar, UMS parity, and live
-  Postgres evidence bundle.
+Manual release certification uses `audit-2026-release-external.yml`.
 
 ## Security
 
-The current hardening work closes the S-class items:
+Hardening closes the S-class items:
 
-- **S-01 dashboard XSS**: FastAPI dashboard HTML routes render database and
-  query values through the `_h()` helper, which wraps `html.escape(...,
-  quote=True)`.
+- **S-01 dashboard XSS**: HTML routes render database and query values
+  through `_h()`, which wraps `html.escape(..., quote=True)`.
 - **S-02 evaluator guard bypass**: strict operator mode is enforced for
-  runtime/validator guard evaluation, so unknown operators raise instead of
-  evaluating as truthy dictionaries.
-- **S-03 pgvector SQL identifiers**: pgvector table/schema/index identifiers
+  runtime and validator guard evaluation, so unknown operators raise instead
+  of evaluating as truthy dictionaries.
+- **S-03 pgvector SQL identifiers**: table, schema, and index identifiers
   pass through a regex allowlist before interpolation into SQL.
 
 Related client/server hardening:
@@ -781,7 +771,7 @@ Non-negotiable safety gates:
   integrity, audit-chain monotonicity, migration/RLS safety, and parallel-fork
   token primitives.
 - Security-impacting changes must be documented in
-  [docs/audit-2026/SECURITY-NOTE.md](docs/audit-2026/SECURITY-NOTE.md).
+  [SECURITY-NOTE.md](docs/audit-2026/SECURITY-NOTE.md).
 
 ## Examples
 
@@ -793,23 +783,21 @@ Non-negotiable safety gates:
 
 ## Documentation
 
-- [docs/flowforge-handbook.md](docs/flowforge-handbook.md): comprehensive
-  system handbook.
-- [docs/jtbd-user-guide.md](docs/jtbd-user-guide.md): how to write, manage,
-  generate, review, and edit JTBD-driven applications.
-- [docs/jtbd-generation.md](docs/jtbd-generation.md): generator behavior,
-  emitted files, and host integration.
-- [docs/workflow-framework-portability.md](docs/workflow-framework-portability.md):
+- [flowforge handbook](docs/flowforge-handbook.md): comprehensive system handbook.
+- [JTBD user guide](docs/jtbd-user-guide.md): write, manage, generate, review,
+  and edit JTBD-driven applications.
+- [JTBD generation](docs/jtbd-generation.md): generator behavior and host integration.
+- [workflow framework portability](docs/workflow-framework-portability.md):
   portability/source architecture.
-- [docs/workflow-ed.md](docs/workflow-ed.md): workflow editor capability spec.
-- [docs/workflow-ed-arch.md](docs/workflow-ed-arch.md): workflow editor
-  architecture.
-- [docs/jtbd-editor-arch.md](docs/jtbd-editor-arch.md): JTBD editor and hub
-  design.
+- [deployments](docs/deployments.md): definition rollout lifecycle.
+- [process intelligence](docs/process-intelligence.md): mining, KPIs, prediction.
+- [integration capabilities](docs/integrations-p3.md): OCR, iPaaS, RPA, OIDC, MCP.
+- [mobile and BPMN](docs/mobile-and-bpmn.md): offline task app and BPMN support.
+- [SaaS deployment](docs/saas-deployment.md): self-hosting manifests and limits.
+- [UX audit](docs/audit/ux-excellence.md): accessibility and research status.
+- [world-class status](docs/research/sota-parity/WORLD_CLASS_STATUS.md): gap ledger.
 - [llm.txt](llm.txt): root AI/agent quickstart.
-- [docs/llm.txt](docs/llm.txt): legacy extended AI quickstart.
-- [docs/audit-2026](docs/audit-2026): audit reports, signoff, runbooks, and
-  release evidence.
+- [audit-2026](docs/audit-2026): audit reports, signoff, runbooks, release evidence.
 
 Per-package READMEs live beside their `pyproject.toml` or `package.json`.
 
