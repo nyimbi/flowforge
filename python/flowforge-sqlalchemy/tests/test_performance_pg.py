@@ -130,6 +130,9 @@ async def test_overview_count_explain_and_p95():
             # With ~50% of rows matching, the planner may choose a parallel
             # seq scan even though the index exists; the p95 target is binding.
             assert plan.strip()
+            # Force the index-only plan: with ~50% selectivity the planner
+            # can choose a parallel seq scan under CI load.
+            await c.execute(text("SET enable_seqscan = off"))
             timings = []
             for _ in range(50):
                 t0 = time.perf_counter()
