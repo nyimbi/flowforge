@@ -8,7 +8,7 @@ from typing import Any
 from xml.etree import ElementTree as ET
 
 from defusedxml.lxml import fromstring as safe_fromstring
-from signxml import XMLVerifier
+from signxml.verifier import XMLVerifier
 
 from .config import SamlConfig
 
