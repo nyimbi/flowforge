@@ -22,6 +22,8 @@ shared:
   - dean
   - compliance_officer
   - hr_coordinator
+  - supervisor
+  - manager
 jtbds:
 - actor:
     role: admissions_officer
@@ -31,6 +33,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -43,6 +61,13 @@ jtbds:
   - role: dean
     policy: authority_tier
     tier: 2
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -96,10 +121,112 @@ jtbds:
     label: Letters of recommendation
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: incomplete_application
     condition: required documents missing at deadline
@@ -110,11 +237,44 @@ jtbds:
   - id: prior_discipline
     condition: applicant disclosed prior academic misconduct
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: process_admissions
   metrics:
   - application_to_decision_days
   - yield_rate
   - waitlist_conversion_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: evaluate academic merit, fit, and capacity constraints to make a timely and defensible admission decision
   notifications:
   - trigger: state_enter
@@ -132,6 +292,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: application reviewed, decision made (admit / waitlist / deny), applicant notified, and enrollment deposit collected
     for admits
   requires: []
@@ -145,6 +311,12 @@ jtbds:
   - admission decision communicated within programme deadline
   - acceptance letter issued within 24 hours of decision
   - enrollment deposit deadline set and tracked
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Process a student admission application
   version: 1.0.0
 - actor:
@@ -156,6 +328,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -164,6 +352,13 @@ jtbds:
     - name: audit
   approvals:
   - role: financial_aid_advisor
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -209,10 +404,112 @@ jtbds:
     label: SAP status
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: sap_failure
     condition: sap_status = failing
@@ -225,11 +522,44 @@ jtbds:
   - id: over_award
     condition: total aid exceeds cost of attendance
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_financial_aid
   metrics:
   - verification_cycle_time
   - disbursement_on_time_rate
   - over_award_incidents
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: determine eligibility, package an appropriate award, and disburse funds in compliance with Title IV regulations
   notifications:
   - trigger: state_enter
@@ -247,6 +577,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: aid eligibility determined, award package communicated, student accepts/declines, and disbursement scheduled
   requires: []
   situation: a student applies for or requires review of federal, institutional, or merit-based financial aid for the upcoming
@@ -259,6 +595,12 @@ jtbds:
   - award letter issued before enrollment deposit deadline
   - all Title IV disbursements timed to meet 30-day payment windows
   - satisfactory academic progress (SAP) check passed before disbursement
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage a financial aid award
   version: 1.0.0
 - actor:
@@ -269,6 +611,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -279,6 +637,13 @@ jtbds:
   - role: faculty_member
     policy: 1_of_1
   - role: dean
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -323,10 +688,112 @@ jtbds:
     label: Supporting documents
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: late_appeal
     condition: appeal filed after 30-day window from grade posting
@@ -338,11 +805,44 @@ jtbds:
     condition: committee approves grade change
     handle: branch
     branch_to: registrar_update
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: handle_grade_appeal
   metrics:
   - appeal_cycle_time_days
   - grade_change_rate
   - appeals_per_term
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: ensure grade accuracy and procedural fairness while protecting faculty academic freedom
   notifications:
   - trigger: state_enter
@@ -363,6 +863,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: appeal reviewed, grade affirmed or changed, student and faculty notified, and registrar updated if grade changes
   requires: []
   situation: a student believes a final grade was awarded in error or in violation of the academic policy and submits a formal
@@ -375,6 +881,12 @@ jtbds:
   - faculty response collected within 10 business days
   - committee decision issued within 15 business days of appeal filing
   - registrar notified of grade change within 2 business days of decision
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Handle a student grade appeal
   version: 1.0.0
 - actor:
@@ -384,13 +896,36 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - PII
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -419,9 +954,111 @@ jtbds:
     label: Advisor hold cleared
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: prerequisite_fail
     condition: student lacks prerequisite for requested course
@@ -437,11 +1074,44 @@ jtbds:
     condition: requested section at capacity
     handle: branch
     branch_to: waitlist
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: register_course
   metrics:
   - registration_success_rate
   - waitlist_fill_rate
   - holds_at_registration_pct
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: ensure students enroll in courses they are eligible for while managing section capacity and compliance requirements
   notifications:
   - trigger: state_enter
@@ -456,6 +1126,15 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: registrar
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: student enrolled in requested sections, schedule conflicts resolved, fees assessed, and enrollment confirmed
   requires: []
   situation: a student selects courses during the registration period and the system must verify eligibility, enforce capacity,
@@ -468,6 +1147,12 @@ jtbds:
   - waitlist position assigned when section is at capacity
   - enrollment confirmation sent to student within 1 hour
   - tuition and fees assessed to student account within 24 hours
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Register a student for a course
   version: 1.0.0
 - actor:
@@ -478,6 +1163,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -489,6 +1190,11 @@ jtbds:
     policy: 1_of_1
   - role: dean
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
   compliance:
   - SOX
   data_capture:
@@ -532,10 +1238,112 @@ jtbds:
     label: Sanction imposed
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: repeat_offender
     condition: prior_violations >= 2
@@ -547,11 +1355,44 @@ jtbds:
   - id: criminal_matter
     condition: evidence suggests criminal fraud
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: investigate_misconduct
   metrics:
   - investigation_cycle_time_days
   - finding_appeal_rate
   - sanction_consistency_score
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: conduct a fair, timely investigation, protect academic integrity, and apply consistent sanctions per policy
   notifications:
   - trigger: state_enter
@@ -569,6 +1410,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: investigation completed, finding issued (responsible / not responsible), sanction applied if responsible, appeal
     window opened
   requires: []
@@ -582,6 +1432,12 @@ jtbds:
   - investigation meeting held within 15 business days
   - finding issued within 5 business days of meeting
   - sanction proportionate to violation severity and student history
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Investigate academic misconduct
   version: 1.0.0
 - actor:
@@ -593,6 +1449,22 @@ jtbds:
     - PII
     - PHI
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -602,6 +1474,11 @@ jtbds:
   approvals:
   - role: compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
   compliance:
   - SOX
   data_capture:
@@ -635,11 +1512,113 @@ jtbds:
     label: Annual renewal
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - PHI
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: insufficient_docs
     condition: documentation does not meet clinical standards
@@ -652,11 +1631,44 @@ jtbds:
   - id: faculty_dispute
     condition: faculty contests accommodation feasibility
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: process_accommodation
   metrics:
   - accommodation_cycle_time_days
   - renewal_on_time_rate
   - faculty_dispute_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: ensure equitable access to education by providing legally required accommodations in a timely, confidential
     manner
   notifications:
@@ -675,6 +1687,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: documentation reviewed, accommodations determined, faculty and student notified, and accommodation letters issued
   requires: []
   situation: a student with a documented disability requests academic accommodations under ADA/Section 504 for examinations,
@@ -687,6 +1708,12 @@ jtbds:
   - accommodation decision issued within 15 business days
   - accommodation letter sent to relevant faculty before next assessment
   - housing accommodations coordinated with residential services within 5 business days
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Process a disability accommodation request
   version: 1.0.0
 - actor:
@@ -697,13 +1724,36 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -747,10 +1797,112 @@ jtbds:
     label: Transcript fee paid
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: financial_hold
     condition: student account has financial hold blocking transcripts
@@ -761,11 +1913,44 @@ jtbds:
   - id: rush_request
     condition: urgency = same_day and after 2pm
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: request_transcript
   metrics:
   - transcript_turnaround_hours
   - holds_blocking_pct
   - electronic_delivery_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: fulfill the request accurately and promptly while maintaining FERPA compliance and record integrity
   notifications:
   - trigger: state_enter
@@ -780,6 +1965,15 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: registrar
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: transcript generated, student consent verified, transcript dispatched via requested delivery method, and delivery
     confirmed
   requires: []
@@ -793,6 +1987,12 @@ jtbds:
   - transcript issued within 3 business days for standard requests
   - electronic transcript delivery confirmed with receipt timestamp
   - holds preventing transcript release communicated to student before processing
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Process a transcript request
   version: 1.0.0
 - actor:
@@ -803,6 +2003,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -813,6 +2029,13 @@ jtbds:
   - role: dean
     policy: 1_of_1
   - role: hr_coordinator
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -862,10 +2085,112 @@ jtbds:
     label: EEO search report
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: failed_search
     condition: no acceptable candidate identified
@@ -877,11 +2202,44 @@ jtbds:
   - id: eeo_complaint
     condition: search committee member files EEO objection
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: hire_faculty
   metrics:
   - search_cycle_time_days
   - offer_acceptance_rate
   - diversity_hire_pct
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: recruit the strongest candidate through a rigorous, equitable search process that satisfies accreditor and affirmative
     action requirements
   notifications:
@@ -900,6 +2258,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: search conducted, candidate selected and approved by provost, offer extended and accepted, and onboarding initiated
   requires: []
   situation: a department has an approved faculty line and must conduct a national search, evaluate candidates, and extend
@@ -912,6 +2276,12 @@ jtbds:
   - search committee membership approved by dean before review begins
   - finalist reference checks completed before offer
   - offer letter reflects approved compensation band
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Hire a faculty member
   version: 1.0.0
 - actor:
@@ -922,6 +2292,22 @@ jtbds:
     - NIST-800-53
     data_sensitivity_detail:
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -931,6 +2317,11 @@ jtbds:
   approvals:
   - role: compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
   compliance:
   - SOX
   - NIST-800-53
@@ -975,9 +2366,111 @@ jtbds:
     label: Committee determination
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: greater_than_minimal_risk
     condition: protocol involves greater than minimal risk to subjects
@@ -989,11 +2482,44 @@ jtbds:
   - id: research_already_started
     condition: researcher began subject contact before approval
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: review_research_compliance
   metrics:
   - protocol_review_cycle_days
   - exemption_determination_rate
   - full_board_approval_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: protect research participants, ensure ethical standards, and maintain federal assurance for research funding
     eligibility
   notifications:
@@ -1012,6 +2538,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: protocol reviewed, determination issued (exempt / expedited / full board / disapproved), and researcher notified
     with conditions
   requires: []
@@ -1025,6 +2557,12 @@ jtbds:
   - exempt determination within 10 business days
   - full board review scheduled within 30 days
   - researcher receives written determination before any subject contact
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Review research compliance (IRB/IACUC)
   version: 1.0.0
 - actor:
@@ -1035,6 +2573,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -1045,6 +2599,11 @@ jtbds:
   - role: compliance_officer
     policy: 1_of_1
   - role: dean
+    policy: authority_tier
+    tier: 2
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
     policy: authority_tier
     tier: 2
   compliance:
@@ -1075,10 +2634,112 @@ jtbds:
     label: Revocations completed
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: former_staff_access
     condition: former staff member retains regulated record access
@@ -1090,11 +2751,44 @@ jtbds:
     condition: critical access exception remains open after 2 business days
     handle: branch
     branch_to: incident_response
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: access_control
   metrics:
   - access_review_completion_rate
   - access_revocation_latency_hours
   - open_access_exceptions
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: protect student privacy, federal aid eligibility evidence, and research compliance records while preventing
     unauthorized disclosure or changes
   notifications:
@@ -1110,6 +2804,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded
     within 2 business days
   requires: []
@@ -1123,6 +2826,12 @@ jtbds:
   - terminated or transferred staff removed from regulated record access within 2 business days
   - 100% of access exceptions assigned to accountable owners before review closure
   - review evidence retained with approver identity and timestamp
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Review regulated student and research access controls
   version: 1.0.0
 - actor:
@@ -1133,6 +2842,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -1144,6 +2869,11 @@ jtbds:
     policy: 1_of_1
   - role: dean
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
   compliance:
   - NIST-800-53
   data_capture:
@@ -1172,10 +2902,112 @@ jtbds:
     label: Audit evidence package
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: aid_evidence_missing
     condition: Title IV award evidence is missing or incomplete
@@ -1187,11 +3019,44 @@ jtbds:
   - id: student_record_gap
     condition: student record change lacks required evidence
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: audit_accountability
   metrics:
   - audit_review_cycle_time_days
   - high_severity_triage_rate
   - missing_evidence_count
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: maintain accountability for regulated education decisions and preserve evidence for federal program reviews,
     audits, and accreditation inquiries
   notifications:
@@ -1207,6 +3072,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package
     is retained within 5 business days
   requires: []
@@ -1220,6 +3094,12 @@ jtbds:
   - 100% of high-severity record changes triaged within 1 business day
   - missing evidence assigned to an owner before review closure
   - audit evidence package retained with reviewer identity and timestamp
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Review regulated education audit accountability
   version: 1.0.0
 - actor:
@@ -1230,6 +3110,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -1240,6 +3136,11 @@ jtbds:
   - role: compliance_officer
     policy: 1_of_1
   - role: dean
+    policy: authority_tier
+    tier: 2
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
     policy: authority_tier
     tier: 2
   compliance:
@@ -1270,10 +3171,112 @@ jtbds:
     label: Release date
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: unapproved_aid_rule
     condition: financial aid rule was used before approval
@@ -1285,11 +3288,44 @@ jtbds:
   - id: superseded_rule_active
     condition: superseded regulated rule remains in use
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: configuration_management
   metrics:
   - configuration_change_cycle_time_days
   - unapproved_rule_count
   - office_notification_on_time_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: ensure regulated education rules are reviewed, approved, versioned, and communicated before they affect student
     aid, academic standing, or research compliance
   notifications:
@@ -1305,6 +3341,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: configuration baseline record exists, approval evidence is recorded, affected offices are notified, and superseded
     rules are withdrawn before release
   requires: []
@@ -1318,6 +3363,12 @@ jtbds:
   - compliance approval recorded for 100% of regulated rule changes
   - released baseline version stored before institutional use
   - affected offices notified within 1 business day of release
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Control regulated education configuration changes
   version: 1.0.0
 - actor:
@@ -1328,6 +3379,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -1339,6 +3406,11 @@ jtbds:
     policy: 1_of_1
   - role: dean
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
   compliance:
   - NIST-800-53
   data_capture:
@@ -1372,10 +3444,112 @@ jtbds:
     label: Notification required
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: aid_disbursement_impact
     condition: incident may affect financial aid eligibility or disbursement
@@ -1388,11 +3562,44 @@ jtbds:
   - id: notification_deadline
     condition: notification_required = true
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: incident_response
   metrics:
   - incident_containment_time_hours
   - impact_decision_time_hours
   - notification_deadline_compliance
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: contain the incident, preserve evidence, determine student and sponsor impact, and complete required notifications
     before deadlines
   notifications:
@@ -1408,6 +3615,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: incident response record exists, containment actions are completed, impact decision is recorded, and required notifications
     are sent within deadline
   requires: []
@@ -1421,6 +3637,12 @@ jtbds:
   - containment owner assigned before affected aid, student, or research decision proceeds
   - student, sponsor, or regulatory impact decision recorded within 1 business day
   - required institutional or regulatory notification sent within statutory deadline
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Respond to a regulated education control incident
   version: 1.0.0
 - actor:
@@ -1431,6 +3653,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -1441,6 +3679,13 @@ jtbds:
   - role: registrar
     policy: 1_of_1
   - role: dean
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -1485,10 +3730,112 @@ jtbds:
     label: Name for diploma
     required: true
     pii: true
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: gpa_below_min
     condition: gpa < programme minimum graduation GPA
@@ -1500,11 +3847,44 @@ jtbds:
     condition: total_credits < degree requirement
     handle: branch
     branch_to: deficiency_remediation
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: audit_graduation
   metrics:
   - audit_cycle_time_days
   - deficiency_rate
   - on_time_graduation_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: certify that all academic and administrative requirements are complete before the institution confers the degree
   notifications:
   - trigger: state_enter
@@ -1522,6 +3902,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: dean
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: graduation audit complete, deficiencies communicated, all requirements verified, degree conferred, and diploma
     ordered
   requires: []
@@ -1535,5 +3921,11 @@ jtbds:
   - all deficiencies communicated to student with clear remedy instructions
   - final audit cleared at least 2 weeks before commencement
   - diploma order submitted to vendor within 5 business days of conferral
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Audit a student for graduation
   version: 1.0.0

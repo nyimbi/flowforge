@@ -30,10 +30,33 @@ shared:
   - legal_counsel
   - chief_compliance_officer
   - board_audit_committee
+  - supervisor
+  - manager
 jtbds:
 - actor:
     role: kyc_analyst
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -45,6 +68,13 @@ jtbds:
     policy: 1_of_1
   - role: compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
   data_capture:
   - id: customer_id
     kind: text
@@ -71,13 +101,151 @@ jtbds:
     label: Source of funds
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: conduct_kyc_verification
   metrics:
   - kyc_completion_rate
   - avg_kyc_cycle_hours
   - edd_escalation_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: meet BSA/AML CDD rule obligations and prevent financial crime risk
   notifications:
   - trigger: edd_required
@@ -86,6 +254,24 @@ jtbds:
   - trigger: approved
     channel: email
     audience: relationship_manager
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: KYC file completed; risk rating assigned; account activated or declined with documented rationale
   requires: []
   situation: new customer onboarding triggers KYC/CDD requirement; analyst must verify identity through primary sources, screen
@@ -99,11 +285,38 @@ jtbds:
   - risk rating assigned per CDD policy
   - EDD initiated for high-risk customers
   - beneficial ownership collected for legal entities
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Conduct KYC customer due diligence
   version: 1.0.0
 - actor:
     role: aml_investigator
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -115,6 +328,13 @@ jtbds:
     policy: 1_of_1
   - role: compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
   data_capture:
   - id: alert_id
     kind: text
@@ -141,13 +361,151 @@ jtbds:
     label: Investigation narrative
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: investigate_aml_alert
   metrics:
   - alert_closure_rate
   - avg_investigation_days
   - sar_escalation_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: detect and report suspicious activity while minimizing false positives that burden legitimate customers
   notifications:
   - trigger: sar_escalated
@@ -156,6 +514,27 @@ jtbds:
   - trigger: cleared
     channel: email
     audience: alert_queue
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: alert cleared with documented rationale or escalated to SAR filing team
   requires: []
   situation: transaction monitoring system generates alert on unusual activity; investigator must review transaction history,
@@ -169,11 +548,38 @@ jtbds:
   - all relevant transactions reviewed (lookback period applied)
   - customer contact attempted if appropriate
   - SAR decision documented with supervisor concurrence
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Investigate AML transaction monitoring alert
   version: 1.0.0
 - actor:
     role: compliance_officer
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -183,6 +589,15 @@ jtbds:
   approvals:
   - role: chief_compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: investigation_case_id
     kind: text
@@ -204,12 +619,150 @@ jtbds:
     label: FinCEN confirmation number
     required: false
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: file_suspicious_activity_report
   metrics:
   - sar_on_time_filing_rate
   - sar_filing_volume_monthly
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: meet statutory SAR filing obligation within 30-day deadline while maintaining confidentiality
   notifications:
   - trigger: filed
@@ -218,6 +771,27 @@ jtbds:
   - trigger: 30_day_warning
     channel: email
     audience: compliance_officer
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: SAR filed with FinCEN via BSA e-filing; confirmation number retained; filing log updated
   requires: []
   situation: AML investigation concludes that activity meets SAR filing threshold; compliance officer must complete FinCEN
@@ -231,11 +805,38 @@ jtbds:
   - filing confirmation number retained
   - subject not tipped off to filing
   - continuing SAR filed if suspicious activity continues
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: File Suspicious Activity Report (SAR)
   version: 1.0.0
 - actor:
     role: internal_auditor
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -247,6 +848,15 @@ jtbds:
     policy: 1_of_1
   - role: board_audit_committee
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: audit_area
     kind: text
@@ -268,13 +878,151 @@ jtbds:
     label: Overall audit rating
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: conduct_internal_audit
   metrics:
   - audit_cycle_days
   - finding_closure_rate
   - management_response_timeliness
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: provide independent assurance on internal control effectiveness and risk management
   notifications:
   - trigger: draft_issued
@@ -283,6 +1031,27 @@ jtbds:
   - trigger: final_issued
     channel: email
     audience: board_audit_committee
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: final audit report issued; management responses incorporated; findings tracked in audit management system
   requires: []
   situation: internal audit plan calls for review of a business process or control area; auditor must develop engagement scope,
@@ -296,11 +1065,38 @@ jtbds:
   - management response received within 10 days
   - final report issued within 5 days of response
   - findings rated by risk level
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Conduct internal audit engagement
   version: 1.0.0
 - actor:
     role: compliance_officer
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -312,6 +1108,15 @@ jtbds:
     policy: 1_of_1
   - role: chief_compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: policy_name
     kind: text
@@ -333,12 +1138,150 @@ jtbds:
     label: Summary of material changes
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_policy_review_cycle
   metrics:
   - policy_attestation_rate
   - avg_review_cycle_days
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: ensure compliance policies remain current with regulatory changes and that all employees have read and attested
   notifications:
   - trigger: published
@@ -346,6 +1289,27 @@ jtbds:
     audience: all_employees
   - trigger: attestation_overdue
     channel: email
+    audience: manager
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
     audience: manager
   outcome: all policies updated, approved, published, and attested by required employees before deadline
   requires: []
@@ -359,11 +1323,38 @@ jtbds:
   - legal counsel sign-off obtained for material changes
   - employee attestation rate ≥ 95% within 30 days of publication
   - non-attestors escalated to manager
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage compliance policy review and attestation
   version: 1.0.0
 - actor:
     role: compliance_officer
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -373,6 +1364,13 @@ jtbds:
   approvals:
   - role: compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
   data_capture:
   - id: match_id
     kind: text
@@ -399,13 +1397,151 @@ jtbds:
     label: Disposition rationale
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_sanctions_screening
   metrics:
   - screening_false_positive_rate
   - avg_match_review_hours
   - true_hit_report_timeliness
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: comply with OFAC SDN list and sanctions programs while minimizing false positives that delay legitimate transactions
   notifications:
   - trigger: true_hit_detected
@@ -414,6 +1550,27 @@ jtbds:
   - trigger: resolved
     channel: email
     audience: operations
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: match reviewed and resolved; true hits reported to OFAC and transaction blocked; false positives cleared
   requires: []
   situation: sanctions screening system generates potential match on customer, counterparty, or transaction; compliance officer
@@ -428,11 +1585,38 @@ jtbds:
   - false positive rationale documented
   - blocked funds held in segregated account
   - OFAC license obtained if applicable
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage OFAC/sanctions screening and match review
   version: 1.0.0
 - actor:
     role: compliance_officer
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -442,6 +1626,15 @@ jtbds:
   approvals:
   - role: chief_compliance_officer
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: training_name
     kind: text
@@ -463,13 +1656,146 @@ jtbds:
     label: Regulatory requirement basis
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_compliance_training
   metrics:
   - training_completion_rate
   - avg_days_to_completion
   - non_completer_escalation_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: meet regulatory training requirements and build compliance culture; demonstrate program to examiners
   notifications:
   - trigger: training_assigned
@@ -480,6 +1806,27 @@ jtbds:
     audience: incomplete_employees
   - trigger: overdue
     channel: email
+    audience: manager
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
     audience: manager
   outcome: training assigned, completed by ≥95% of employees within deadline, completion records retained
   requires: []
@@ -494,11 +1841,38 @@ jtbds:
   - non-completers escalated to HR for disciplinary action
   - completion records retained for 3+ years
   - training content reflects current regulatory requirements
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage mandatory compliance training campaign
   version: 1.0.0
 - actor:
     role: dpo
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -510,6 +1884,15 @@ jtbds:
     policy: 1_of_1
   - role: legal_counsel
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: request_type
     kind: text
@@ -531,13 +1914,151 @@ jtbds:
     label: Applicable regulation (GDPR/CCPA/other)
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_data_privacy_request
   metrics:
   - dsar_on_time_rate
   - avg_dsar_fulfillment_days
   - dsar_denial_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: fulfill data subject rights obligations under GDPR (30-day) and CCPA (45-day) deadlines
   notifications:
   - trigger: received
@@ -546,6 +2067,27 @@ jtbds:
   - trigger: fulfilled
     channel: email
     audience: requestor
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: request fulfilled or denied with documented legal basis; response delivered within statutory deadline
   requires: []
   situation: data subject submits access, rectification, erasure, or portability request under GDPR Article 15-20 or CCPA;
@@ -560,11 +2102,38 @@ jtbds:
   - response delivered within GDPR 30-day / CCPA 45-day deadline
   - legal basis for denial documented if applicable
   - record of processing maintained
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage data subject access or deletion request (GDPR/CCPA)
   version: 1.0.0
 - actor:
     role: chief_compliance_officer
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -576,6 +2145,15 @@ jtbds:
     policy: 1_of_1
   - role: board_audit_committee
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: regulator
     kind: text
@@ -597,13 +2175,151 @@ jtbds:
     label: Number of document requests
     required: false
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_regulatory_examination
   metrics:
   - exam_response_timeliness_rate
   - finding_closure_rate
   - mra_response_days
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: demonstrate strong compliance program and minimize examination findings; complete response on-time
   notifications:
   - trigger: exam_received
@@ -612,6 +2328,27 @@ jtbds:
   - trigger: finding_issued
     channel: email
     audience: board_audit_committee
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: all examiner requests responded to within deadlines; findings reviewed and MRA response plan submitted
   requires: []
   situation: regulator (OCC, Fed, CFPB, state) initiates examination and issues document request list; CCO must triage requests,
@@ -624,11 +2361,38 @@ jtbds:
   - examiner meeting briefings prepared
   - draft findings reviewed by legal counsel
   - MRA/MRIA response plan approved by board
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage regulatory examination response
   version: 1.0.0
 - actor:
     role: chief_compliance_officer
   annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -640,6 +2404,15 @@ jtbds:
     policy: 1_of_1
   - role: board_audit_committee
     policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
   data_capture:
   - id: assessment_period
     kind: text
@@ -661,13 +2434,151 @@ jtbds:
     label: Assessment methodology
     required: true
     pii: false
-  documents_required: []
-  edge_cases: []
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
+  edge_cases:
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_risk_assessment
   metrics:
   - risk_assessment_completion_rate
   - high_risk_remediation_rate
   - control_gap_closure_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: demonstrate risk-based compliance program to regulators and allocate compliance resources to highest-risk areas
   notifications:
   - trigger: draft_complete
@@ -676,6 +2587,27 @@ jtbds:
   - trigger: board_presented
     channel: email
     audience: chief_compliance_officer
+  - trigger: state_enter
+    channel: in_app
+    audience: owner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: risk assessment completed; residual risk heat map presented to board; compliance priorities updated for coming
     year
   requires: []
@@ -691,5 +2623,11 @@ jtbds:
   - residual risk heat map approved by board
   - high-risk areas have documented remediation plans
   - assessment updated annually or when material changes occur
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Conduct enterprise compliance risk assessment
   version: 1.0.0

@@ -30,6 +30,9 @@ shared:
   - property_manager
   - tenant
   - landlord
+  - supervisor
+  - manager
+  - compliance_officer
 jtbds:
 - actor:
     role: listing_agent
@@ -39,13 +42,36 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -94,10 +120,112 @@ jtbds:
     label: HOA documents (if applicable)
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: title_defect_found
     condition: preliminary title report shows encumbrances
@@ -108,11 +236,44 @@ jtbds:
   - id: disclosure_unsigned
     condition: disclosure_package not countersigned
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: list_property
   metrics:
   - days_on_market
   - list_to_close_days
   - price_reduction_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: maximise exposure to qualified buyers while meeting MLS rules and disclosure obligations before the property
     goes live
   notifications:
@@ -125,6 +286,18 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: listing_agent
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: MLS listing published, seller disclosures signed, and listing agreement executed
   requires: []
   situation: a seller engages a listing agent and the agent must prepare and publish a compliant MLS listing with all required
@@ -137,6 +310,12 @@ jtbds:
   - all mandatory disclosures attached and countersigned by seller
   - MLS listing published within 2 business days of photography completion
   - listing price supported by documented CMA
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: List a property for sale
   version: 1.0.0
 - actor:
@@ -147,13 +326,36 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -207,10 +409,112 @@ jtbds:
     label: Counter terms (if countering)
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: offer_expired
     condition: offer expiry passed before seller response
@@ -221,11 +525,44 @@ jtbds:
   - id: financing_not_verified
     condition: pre_approval_doc missing or expired
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: review_offer
   metrics:
   - offer_acceptance_rate
   - days_to_accepted_offer
   - multiple_offer_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: maximise seller net proceeds while securing a buyer with the financial strength to close
   notifications:
   - trigger: state_enter
@@ -240,6 +577,15 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: listing_agent
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: offer accepted with countersign, countered with revised terms, or rejected with documented rationale
   requires: []
   situation: a buyer submits a written purchase offer and the seller must review terms, counter, accept, or reject within
@@ -251,6 +597,12 @@ jtbds:
   - seller response delivered before offer expiry
   - financing pre-approval or proof of funds reviewed before acceptance
   - all addenda and contingency dates explicitly agreed in writing
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Review and respond to a purchase offer
   version: 1.0.0
 - actor:
@@ -261,6 +613,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -269,6 +637,13 @@ jtbds:
     - name: audit
   approvals:
   - role: escrow_officer
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -318,10 +693,112 @@ jtbds:
     label: Projected close of escrow
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: earnest_money_late
     condition: earnest deposit not received by contract deadline
@@ -333,11 +810,44 @@ jtbds:
   - id: vesting_dispute
     condition: buyer parties disagree on vesting
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: open_escrow
   metrics:
   - escrow_open_time
   - earnest_deposit_on_time_rate
   - escrow_fall_through_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: establish an independent custodial account for funds and documents so all parties can fulfil their contractual
     obligations safely
   notifications:
@@ -353,6 +863,18 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: escrow_officer
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: escrow account opened, instructions executed by all parties, earnest money deposited and confirmed
   requires: []
   situation: a purchase contract is fully executed and must be deposited with the escrow company to initiate the closing process
@@ -363,6 +885,12 @@ jtbds:
   - escrow instructions signed by buyer and seller within 3 business days of contract execution
   - earnest money wired and cleared within the contract deadline
   - preliminary title report ordered within 1 business day of opening
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Open escrow
   version: 1.0.0
 - actor:
@@ -373,6 +901,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -381,6 +925,13 @@ jtbds:
     - name: audit
   approvals:
   - role: title_examiner
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -425,10 +976,112 @@ jtbds:
     label: Current vested owner
     required: true
     pii: true
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: undisclosed_lien
     condition: tax lien or judgment exceeds earnest deposit
@@ -440,11 +1093,44 @@ jtbds:
     condition: active litigation notice recorded
     handle: branch
     branch_to: legal_hold
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: conduct_title_search
   metrics:
   - prelim_report_lead_time
   - curative_item_count
   - clear_title_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: ensure the buyer can receive clear, insurable title at close and surface any issues early enough to cure them
   notifications:
   - trigger: state_enter
@@ -459,6 +1145,18 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: title_examiner
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: preliminary title report issued, exceptions listed, and curative action items assigned with deadlines
   requires: []
   situation: escrow has opened and the title company must search public records to identify all encumbrances, liens, and defects
@@ -470,6 +1168,12 @@ jtbds:
   - preliminary title report issued within 5 business days of escrow opening
   - all recorded liens, judgements, and easements listed as exceptions
   - curative items assigned to responsible party with cure deadline before COE
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Conduct a title search and issue preliminary report
   version: 1.0.0
 - actor:
@@ -479,13 +1183,36 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -529,9 +1256,111 @@ jtbds:
     label: Inspection contingency deadline
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: major_structural_defect
     condition: inspection flags foundation or structural failure
@@ -543,11 +1372,44 @@ jtbds:
     condition: inspector cancels within 24h of appointment
     handle: branch
     branch_to: reschedule_inspection
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: schedule_inspection
   metrics:
   - inspection_on_time_rate
   - repair_request_rate
   - inspection_contingency_removal_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: identify material defects before the contingency deadline so the buyer can negotiate repairs, credits, or withdraw
     without penalty
   notifications:
@@ -560,6 +1422,18 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: buyer_agent
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: inspection completed, report delivered, and buyer response to seller submitted before contingency expiry
   requires: []
   situation: a purchase contract is executed with an inspection contingency and the buyer must engage a licensed inspector
@@ -571,6 +1445,12 @@ jtbds:
   - inspection scheduled within 3 business days of contract execution
   - inspection report delivered to buyer within 24 hours of inspection completion
   - buyer's Request for Repair or contingency release submitted before deadline
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Schedule and complete a property inspection
   version: 1.0.0
 - actor:
@@ -581,6 +1461,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -589,6 +1485,13 @@ jtbds:
     - name: audit
   approvals:
   - role: loan_officer
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -633,10 +1536,112 @@ jtbds:
     label: Loan conditions (PTD/PTC)
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: appraisal_gap
     condition: appraisal_value < purchase_price
@@ -648,11 +1653,44 @@ jtbds:
   - id: contingency_expired
     condition: commitment_letter not issued by contingency_deadline
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: manage_financing_contingency
   metrics:
   - loan_approval_rate
   - time_to_commitment
   - appraisal_gap_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: protect the buyer's earnest money deposit while giving the seller confidence the transaction will close on schedule
   notifications:
   - trigger: state_enter
@@ -667,6 +1705,15 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: loan_officer
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: loan commitment letter issued, contingency removed in writing, and file cleared to close
   requires: []
   situation: a purchase contract includes a financing contingency and the buyer must obtain formal loan approval before the
@@ -679,6 +1726,12 @@ jtbds:
   - appraisal ordered within 5 business days
   - loan commitment letter issued before financing contingency deadline
   - contingency removal signed by buyer and delivered to escrow before expiry
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Manage the financing contingency
   version: 1.0.0
 - actor:
@@ -689,6 +1742,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -697,6 +1766,13 @@ jtbds:
     - name: audit
   approvals:
   - role: escrow_officer
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -746,10 +1822,112 @@ jtbds:
     label: 1099-S issued to seller
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: funding_cutoff_missed
     condition: lender wire not received before county recording cutoff
@@ -761,11 +1939,44 @@ jtbds:
   - id: recording_rejection
     condition: county rejects deed for recording
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: coordinate_closing
   metrics:
   - on_time_close_rate
   - funding_to_recording_hours
   - cd_amendment_count
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: complete the transfer of ownership cleanly on the scheduled date with every party funded correctly and title
     recorded
   notifications:
@@ -787,6 +1998,15 @@ jtbds:
   - trigger: sla_breach
     channel: email
     audience: escrow_officer
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: deed recorded, funds disbursed to all parties, and closing disclosure delivered to buyer
   requires: []
   situation: all contingencies have been removed, the lender is ready to fund, and closing documents must be prepared, signed,
@@ -799,6 +2019,12 @@ jtbds:
   - buyer signing completed and documents returned to lender before funding cutoff
   - deed recorded with county on closing date
   - seller net proceeds wire confirmed within 24 hours of recording
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Coordinate and execute the closing
   version: 1.0.0
 - actor:
@@ -809,13 +2035,36 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -864,10 +2113,112 @@ jtbds:
     label: Rent increase justification
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: tenant_vacating
     condition: tenant declines renewal
@@ -879,11 +2230,44 @@ jtbds:
   - id: outstanding_balance
     condition: tenant has unpaid rent balance
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: process_lease_renewal
   metrics:
   - renewal_rate
   - rent_increase_pct
   - days_to_signed_renewal
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: retain a reliable tenant and avoid vacancy costs while adjusting rent to market
   notifications:
   - trigger: state_enter
@@ -898,6 +2282,15 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: property_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: lease renewal executed with updated terms and signed by all parties before lease expiry
   requires: []
   situation: a tenant's lease approaches its expiry date and the property manager must offer renewal terms, negotiate, and
@@ -909,6 +2302,12 @@ jtbds:
   - renewal offer delivered to tenant at least 60 days before lease expiry
   - tenant response received within 30 days of offer
   - new lease executed and returned at least 14 days before expiry
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Process a lease renewal
   version: 1.0.0
 - actor:
@@ -919,6 +2318,16 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -927,6 +2336,13 @@ jtbds:
     - name: audit
   approvals:
   - role: landlord
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -981,10 +2397,101 @@ jtbds:
     label: Tenant sign-off
     required: true
     pii: true
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: cost_over_threshold
     condition: repair_cost > owner_approval_threshold
@@ -997,12 +2504,45 @@ jtbds:
     condition: vendor misses scheduled appointment
     handle: branch
     branch_to: vendor_reassignment
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: handle_maintenance_request
   metrics:
   - work_order_response_time
   - first_visit_resolution_rate
   - avg_repair_cost
   - tenant_satisfaction_score
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: fulfil the implied warranty of habitability, prevent minor issues from becoming major repairs, and maintain
     tenant satisfaction
   notifications:
@@ -1021,6 +2561,15 @@ jtbds:
   - trigger: sla_breach
     channel: email
     audience: landlord
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: work order assigned, repair completed and confirmed by tenant, and maintenance record updated
   requires: []
   situation: a tenant submits a maintenance request for a repair needed at their unit and the property manager must assign
@@ -1033,6 +2582,12 @@ jtbds:
   - standard requests scheduled within 5 business days
   - completion confirmed by tenant and work order closed with photo evidence
   - landlord cost threshold for owner approval respected
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Handle a tenant maintenance request
   version: 1.0.0
 - actor:
@@ -1043,6 +2598,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -1051,6 +2622,13 @@ jtbds:
     - name: audit
   approvals:
   - role: landlord
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -1100,10 +2678,112 @@ jtbds:
     label: Supporting documentation
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: fair_housing_allegation
     condition: complaint type is discrimination / fair housing violation
@@ -1116,12 +2796,45 @@ jtbds:
     condition: dispute arises concurrently with eviction proceedings
     handle: branch
     branch_to: legal_hold
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: resolve_tenant_dispute
   metrics:
   - dispute_resolution_rate
   - time_to_resolution
   - legal_escalation_rate
   - repeat_dispute_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: resolve the dispute without litigation by addressing legitimate grievances fairly and documenting the landlord's
     good-faith efforts
   notifications:
@@ -1140,6 +2853,12 @@ jtbds:
   - trigger: sla_breach
     channel: email
     audience: landlord
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: dispute investigated, response issued, corrective action taken if warranted, and record maintained for legal defence
     if escalated
   requires: []
@@ -1152,5 +2871,11 @@ jtbds:
   - investigation completed and response provided within 10 business days
   - any required corrective action completed within agreed timeframe
   - full dispute record retained in property management system
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Resolve a tenant dispute
   version: 1.0.0

@@ -22,6 +22,9 @@ shared:
   - finance_controller
   - supplier
   - warehouse_manager
+  - supervisor
+  - manager
+  - compliance_officer
 jtbds:
 - actor:
     role: buyer
@@ -31,6 +34,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -43,6 +62,13 @@ jtbds:
   - role: finance_controller
     policy: authority_tier
     tier: 3
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -101,10 +127,112 @@ jtbds:
     label: Evaluation score (0-100)
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: sanctioned_country
     condition: vendor_country on OFAC/sanctions list
@@ -115,11 +243,44 @@ jtbds:
   - id: high_risk_tier
     condition: risk_tier == critical
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: source_vendor
   metrics:
   - vendor_onboarding_cycle_time
   - vendor_compliance_rate
   - sourcing_savings_pct
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: find the best-value supplier that meets quality, compliance, and delivery requirements
   notifications:
   - trigger: state_enter
@@ -134,6 +295,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: vendor shortlisted, evaluated, and added to approved vendor list
   requires: []
   situation: business unit identifies a need for a product or service with no approved vendor on record
@@ -144,6 +314,12 @@ jtbds:
   - minimum 3 vendors evaluated before selection
   - vendor compliance documentation verified before approval
   - total cost of ownership calculated and documented
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Source and evaluate a new vendor
   version: 1.0.0
 - actor:
@@ -153,6 +329,22 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - PII
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     original_id: create_PO
     stages:
     - name: discover
@@ -167,6 +359,13 @@ jtbds:
   - role: finance_controller
     policy: authority_tier
     tier: 3
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -210,9 +409,111 @@ jtbds:
     label: Payment terms
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: over_budget
     condition: total_value > budget_code_balance
@@ -227,11 +528,44 @@ jtbds:
     condition: total_value > 100000 and category == capex
     handle: branch
     branch_to: capex_approval
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: create_po
   metrics:
   - po_cycle_time
   - po_first_pass_approval_rate
   - budget_utilisation_pct
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: commit spend within budget and establish a contractual basis for the purchase
   notifications:
   - trigger: state_enter
@@ -252,6 +586,12 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: PO issued to vendor with unique PO number, budget encumbered, approval trail complete
   requires: []
   situation: buyer raises a PO against an approved vendor to fulfill an approved spend request
@@ -262,6 +602,12 @@ jtbds:
   - PO raised against approved vendor only
   - PO value within the budget code balance
   - approval chain completed per authority matrix before issue
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Create and approve a purchase order
   version: 1.0.0
 - actor:
@@ -271,6 +617,22 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - PII
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -279,6 +641,13 @@ jtbds:
     - name: audit
   approvals:
   - role: finance_controller
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -323,9 +692,111 @@ jtbds:
     label: Match outcome
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: quantity_mismatch
     condition: invoice_qty != gr_qty
@@ -341,11 +812,44 @@ jtbds:
   - id: po_not_found
     condition: po_number does not exist in system
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: conduct_three_way_match
   metrics:
   - match_rate
   - exception_rate
   - invoice_processing_cycle_time
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: prevent payment of erroneous, duplicate, or fraudulent invoices
   notifications:
   - trigger: state_enter
@@ -360,6 +864,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: invoice approved for payment or routed for exception resolution
   requires: []
   situation: invoice received from vendor and accounts payable must verify it against the PO and goods receipt before payment
@@ -370,6 +883,12 @@ jtbds:
   - PO, goods receipt, and invoice quantities match within tolerance
   - unit prices match within agreed tolerance (typically 2%)
   - match decision recorded with audit trail before payment release
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Conduct three-way match
   version: 1.0.0
 - actor:
@@ -380,6 +899,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -392,6 +927,13 @@ jtbds:
   - role: finance_controller
     policy: authority_tier
     tier: 3
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -430,10 +972,112 @@ jtbds:
     label: Signed contract PDF
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: sole_source
     condition: no alternative supplier exists for category
@@ -444,11 +1088,44 @@ jtbds:
   - id: auto_renewal_risk
     condition: expiry_date < today + 30 days and not actioned
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: renew_contract
   metrics:
   - contract_renewal_savings_pct
   - on_time_renewal_rate
   - supplier_price_variance
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: maintain supply continuity and capture improved commercial terms before contract lapses
   notifications:
   - trigger: state_enter
@@ -463,6 +1140,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: finance_controller
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: renewed contract signed and activated, updated terms loaded into contract register
   requires: []
   situation: existing supplier contract approaches expiry and procurement must negotiate and execute renewal terms
@@ -473,6 +1159,12 @@ jtbds:
   - renewal process initiated at least 90 days before expiry
   - renegotiated terms reviewed by legal at least 45 days before expiry
   - signed contract archived in document system before expiry date
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Renew a supplier contract
   version: 1.0.0
 - actor:
@@ -483,6 +1175,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -491,6 +1199,13 @@ jtbds:
     - name: audit
   approvals:
   - role: procurement_manager
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -535,10 +1250,112 @@ jtbds:
     label: Credit note reference
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: legal_threat_received
     condition: supplier has issued formal legal notice
@@ -550,11 +1367,44 @@ jtbds:
     condition: vendor has 3+ disputes in 12 months
     handle: branch
     branch_to: vendor_review
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: resolve_supplier_dispute
   metrics:
   - dispute_resolution_cycle_time
   - dispute_recovery_rate
   - supplier_dispute_frequency
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: settle the dispute without litigation while protecting commercial relationships and financial position
   notifications:
   - trigger: state_enter
@@ -569,6 +1419,21 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: finance_controller
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: dispute resolved with agreed credit note, revised delivery, or escalation to legal
   requires: []
   situation: disagreement with supplier over invoice value, delivery quality, or contract terms requires formal dispute resolution
@@ -579,6 +1444,12 @@ jtbds:
   - dispute formally logged within 2 business days of identification
   - supplier notified in writing within 5 business days
   - resolution or escalation decision made within 30 days
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Resolve a supplier dispute
   version: 1.0.0
 - actor:
@@ -588,6 +1459,22 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - PII
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     notification_detail:
     - mapped_channel: email
       original_channel: pagerduty
@@ -602,6 +1489,13 @@ jtbds:
   - role: procurement_manager
     policy: 1_of_1
   - role: finance_controller
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -641,9 +1535,111 @@ jtbds:
     label: Emergency approver
     required: true
     pii: true
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: exceeds_emergency_limit
     condition: purchase_amount > emergency_authority_limit
@@ -655,11 +1651,44 @@ jtbds:
   - id: unapproved_vendor_used
     condition: vendor not on approved vendor list
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: process_emergency_purchase
   metrics:
   - emergency_po_rate
   - retro_approval_time
   - emergency_spend_value
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: restore operations quickly while maintaining a compliant audit trail for post-hoc approval
   notifications:
   - trigger: state_enter
@@ -674,6 +1703,18 @@ jtbds:
   - trigger: sla_breach
     channel: email
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: purchase completed under emergency authority, PO raised retroactively, approval obtained within 48 hours
   requires: []
   situation: an operational emergency requires immediate procurement outside the standard approval cycle
@@ -684,6 +1725,12 @@ jtbds:
   - emergency justification recorded before purchase
   - retroactive PO raised within 24 hours of purchase
   - post-hoc approval obtained within 48 hours
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Process an emergency purchase
   version: 1.0.0
 - actor:
@@ -694,6 +1741,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     original_id: run_RFP
     stages:
     - name: discover
@@ -707,6 +1770,13 @@ jtbds:
   - role: finance_controller
     policy: authority_tier
     tier: 3
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -750,10 +1820,112 @@ jtbds:
     label: Awarded vendor ID
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: single_response
     condition: fewer than 3 suppliers respond to RFP
@@ -764,11 +1936,44 @@ jtbds:
   - id: incumbent_only
     condition: only incumbent supplier invited
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: run_rfp
   metrics:
   - rfp_savings_pct
   - supplier_participation_rate
   - rfp_cycle_time
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: maximise value and competitiveness through structured multi-supplier evaluation
   notifications:
   - trigger: state_enter
@@ -783,6 +1988,15 @@ jtbds:
   - trigger: sla_warn
     channel: in_app
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_breach
+    channel: email
+    audience: manager
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: preferred supplier selected, award decision documented, losing vendors notified
   requires: []
   situation: strategic spend category requires formal competitive sourcing through an RFP to select a new supplier
@@ -793,6 +2007,12 @@ jtbds:
   - RFP issued to minimum 3 qualified suppliers
   - evaluation criteria published before bid submission deadline
   - award decision documented with scored evaluation matrix
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Run a Request for Proposal process
   version: 1.0.0
 - actor:
@@ -803,6 +2023,22 @@ jtbds:
     data_sensitivity_detail:
     - PII
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -813,6 +2049,13 @@ jtbds:
   - role: procurement_manager
     policy: 1_of_1
   - role: finance_controller
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -857,10 +2100,112 @@ jtbds:
     label: Sanctions check passed
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: sanctions_hit
     condition: OFAC sanctions check returns match
@@ -871,11 +2216,44 @@ jtbds:
   - id: duplicate_tax_id
     condition: vat_number matches existing supplier record
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: onboard_supplier
   metrics:
   - supplier_onboarding_cycle_time
   - sanctions_hit_rate
   - bank_validation_fail_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: enable first PO issuance while ensuring fraud and compliance controls are satisfied
   notifications:
   - trigger: state_enter
@@ -890,6 +2268,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: supplier record created in ERP, bank details verified, compliance sign-off complete
   requires: []
   situation: a new vendor has been selected and must be set up in the ERP system with verified banking, tax, and compliance
@@ -901,6 +2288,12 @@ jtbds:
   - supplier data verified against a second independent source
   - bank account validated via callback or micro-deposit before first payment
   - OFAC and sanctions check passed before activation
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Onboard a new supplier
   version: 1.0.0
 - actor:
@@ -910,6 +2303,22 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - PII
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
@@ -918,6 +2327,13 @@ jtbds:
     - name: audit
   approvals:
   - role: finance_controller
+    policy: 1_of_1
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
     policy: 1_of_1
   compliance:
   - SOX
@@ -957,9 +2373,111 @@ jtbds:
     label: Credit note requested
     required: false
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - PII
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: payment_due_today
     condition: invoice due date == today and not resolved
@@ -970,11 +2488,44 @@ jtbds:
   - id: large_exception
     condition: exception_amount > 10000
     handle: escalate
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: handle_invoice_exception
   metrics:
   - exception_resolution_time
   - exception_rate_pct
   - late_payment_penalty_amount
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: resolve the discrepancy quickly to maintain supplier relationship and avoid late payment penalties
   notifications:
   - trigger: state_enter
@@ -989,6 +2540,18 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: approved
+    channel: in_app
+    audience: owner
+  - trigger: rejected
+    channel: in_app
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: invoice approved with adjustment, rejected, or credit note requested
   requires: []
   situation: an invoice fails automated three-way match and requires manual investigation and resolution
@@ -999,6 +2562,12 @@ jtbds:
   - exception categorised within 1 business day of flagging
   - supplier notified of exception within 2 business days
   - resolution completed before payment due date
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Handle an invoice exception
   version: 1.0.0
 - actor:
@@ -1008,13 +2577,36 @@ jtbds:
     - SOX
     data_sensitivity_detail:
     - regulated
+    field_detail:
+      priority:
+        options:
+        - critical
+        - high
+        - medium
+        - low
+      status:
+        options:
+        - draft
+        - in_progress
+        - pending_approval
+        - approved
+        - rejected
+        - completed
+        - cancelled
     stages:
     - name: discover
     - name: execute
     - name: error_handle
     - name: report
     - name: audit
-  approvals: []
+  approvals:
+  - role: supervisor
+    policy: 1_of_1
+  - role: manager
+    policy: authority_tier
+    tier: 2
+  - role: compliance_officer
+    policy: 1_of_1
   compliance:
   - SOX
   data_capture:
@@ -1058,9 +2650,111 @@ jtbds:
     label: Storage location
     required: true
     pii: false
+  - id: record_id
+    kind: text
+    label: Record ID
+    required: true
+    pii: false
+  - id: status
+    kind: enum
+    label: Status
+    required: true
+    pii: false
+    validation:
+      options:
+      - draft
+      - in_progress
+      - pending_approval
+      - approved
+      - rejected
+      - completed
+      - cancelled
+  - id: priority
+    kind: enum
+    label: Priority
+    required: false
+    pii: false
+    validation:
+      options:
+      - critical
+      - high
+      - medium
+      - low
+  - id: owner
+    kind: party_ref
+    label: Owner / Assignee
+    required: true
+    pii: true
+  - id: created_at
+    kind: datetime
+    label: Created At
+    required: true
+    pii: false
+  - id: updated_at
+    kind: datetime
+    label: Updated At
+    required: false
+    pii: false
+  - id: due_date
+    kind: date
+    label: Due Date
+    required: false
+    pii: false
+  - id: notes
+    kind: textarea
+    label: Notes / Comments
+    required: false
+    pii: false
+  - id: attachments
+    kind: file
+    label: Attachments
+    required: false
+    pii: false
+  - id: tags
+    kind: text
+    label: Tags
+    required: false
+    pii: false
+  - id: audit_trail_ref
+    kind: text
+    label: Audit Trail Reference
+    required: false
+    pii: false
+  - id: source_system
+    kind: text
+    label: Source System
+    required: false
+    pii: false
+  - id: external_reference
+    kind: text
+    label: External Reference
+    required: false
+    pii: false
   data_sensitivity:
   - regulated
-  documents_required: []
+  documents_required:
+  - kind: request_form
+    min: 1
+    max: 1
+    av_required: true
+  - kind: supporting_evidence
+    min: 1
+    max: 5
+    freshness_days: 365
+    av_required: true
+  - kind: approval_record
+    min: 1
+    max: 1
+    av_required: true
+  - kind: audit_trail
+    min: 1
+    max: 1
+    av_required: true
+  - kind: compliance_certificate
+    min: 0
+    max: 1
+    freshness_days: 365
+    av_required: true
   edge_cases:
   - id: short_delivery
     condition: received_qty < ordered_qty * 0.95
@@ -1073,11 +2767,44 @@ jtbds:
   - id: no_matching_po
     condition: po_number not found or already fully received
     handle: reject
+  - id: missing_required_data
+    condition: required fields incomplete at submission
+    handle: reject
+  - id: duplicate_record
+    condition: identical record already exists
+    handle: reject
+  - id: permission_denied
+    condition: actor lacks required permission
+    handle: reject
+  - id: system_unavailable
+    condition: downstream system unavailable
+    handle: escalate
+  - id: data_validation_failure
+    condition: field validation fails
+    handle: reject
+  - id: concurrent_modification
+    condition: record modified by another user
+    handle: branch
+    branch_to: reload_and_retry
+  - id: sla_breach
+    condition: processing exceeds SLA threshold
+    handle: escalate
+  - id: timeout
+    condition: operation times out
+    handle: escalate
   id: receive_goods
   metrics:
   - gr_accuracy_rate
   - time_to_gr
   - short_delivery_rate
+  - processing_time_minutes
+  - cycle_time_hours
+  - error_rate_pct
+  - first_pass_yield_pct
+  - sla_compliance_pct
+  - rework_rate_pct
+  - automation_coverage_pct
+  - cost_per_transaction
   motivation: create an accurate goods receipt to enable three-way match and protect against short or damaged deliveries
   notifications:
   - trigger: state_enter
@@ -1092,6 +2819,15 @@ jtbds:
   - trigger: sla_breach
     channel: slack
     audience: procurement_manager
+  - trigger: state_exit
+    channel: in_app
+    audience: owner
+  - trigger: sla_warn
+    channel: email
+    audience: owner
+  - trigger: escalated
+    channel: slack
+    audience: manager
   outcome: goods receipt note created, discrepancies logged, PO status updated to received
   requires: []
   situation: goods arrive at warehouse dock against an open PO and must be counted, inspected, and confirmed in the ERP to
@@ -1103,5 +2839,11 @@ jtbds:
   - goods receipt recorded within 1 business day of physical receipt
   - quantity and condition checked against PO
   - any discrepancies formally notified to supplier within 2 business days
+  - All required data captured and validated
+  - Approval chain completed per policy
+  - All documents filed and retained per policy
+  - SLA met within defined thresholds
+  - Full audit trail maintained
+  - Notifications delivered to all stakeholders
   title: Receive and inspect goods
   version: 1.0.0

@@ -12,6 +12,27 @@
         "data_sensitivity_detail": [
           "PII"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -30,7 +51,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX",
         "GDPR"
@@ -105,12 +140,155 @@
           "label": "Payment reference",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "branch_to": "alternative_offer",
@@ -128,13 +306,62 @@
           "condition": "traveller name matches sanctions screening list",
           "handle": "escalate",
           "id": "sanctions_hit"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "process_booking",
       "metrics": [
         "booking_confirmation_time_seconds",
         "abandonment_rate",
-        "payment_success_rate"
+        "payment_success_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "confirm availability, price the itinerary accurately, collect payment, and deliver a confirmed booking record within a competitive response window",
       "notifications": [
@@ -157,6 +384,26 @@
           "audience": "reservations_agent",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "booking confirmed, PNR or reservation number issued, payment captured, and confirmation sent to traveller",
@@ -170,7 +417,13 @@
         "availability confirmed in real time from inventory system",
         "total price including taxes and fees shown before payment",
         "booking confirmed and confirmation email sent within 5 minutes of payment",
-        "PNR or reservation number unique and auditable"
+        "PNR or reservation number unique and auditable",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Process a travel booking",
       "version": "1.0.0"
@@ -187,6 +440,27 @@
         "data_sensitivity_detail": [
           "PII"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -205,7 +479,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX",
         "GDPR"
@@ -259,12 +547,155 @@
           "label": "Refund method",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "branch_to": "goodwill_waiver",
@@ -283,13 +714,62 @@
           "condition": "cancellation caused by carrier schedule change",
           "handle": "branch",
           "id": "airline_initiated"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "handle_cancellation",
       "metrics": [
         "cancellation_processing_time_hours",
         "refund_on_time_rate",
-        "credit_note_uptake_rate"
+        "credit_note_uptake_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "process the cancellation correctly per fare conditions, calculate and issue any applicable refund, and release inventory for resale",
       "notifications": [
@@ -312,6 +792,21 @@
           "audience": "customer_service_agent",
           "channel": "slack",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "booking cancelled, cancellation penalty assessed, refund calculated and initiated, and traveller notified with timeline",
@@ -325,7 +820,13 @@
         "fare rules applied accurately before cancellation confirmation",
         "refund amount communicated before finalising cancellation",
         "refund initiated to original payment method within 7 business days",
-        "inventory released back to sellable pool within 15 minutes"
+        "inventory released back to sellable pool within 15 minutes",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Handle a booking cancellation",
       "version": "1.0.0"
@@ -341,6 +842,27 @@
         "data_sensitivity_detail": [
           "PII"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -359,7 +881,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -412,12 +948,155 @@
           "label": "Fare difference",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "revised connection time below minimum connection time",
@@ -435,13 +1114,62 @@
           "condition": "preferred alternative unavailable",
           "handle": "branch",
           "id": "sold_out_alt"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "manage_itinerary_change",
       "metrics": [
         "change_processing_time_minutes",
         "same_day_change_success_rate",
-        "fee_waiver_rate"
+        "fee_waiver_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "rebook the traveller in the most cost-effective available alternative while respecting fare change rules and minimising disruption",
       "notifications": [
@@ -464,6 +1192,26 @@
           "audience": "customer_service_agent",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "change applied, any fare difference or fee collected, updated itinerary issued, and downstream segments revalidated",
@@ -477,7 +1225,13 @@
         "availability confirmed on new segments before committing change",
         "fare difference calculated and presented to traveller before collection",
         "new itinerary document issued within 15 minutes of change confirmation",
-        "downstream loyalty accruals recalculated"
+        "downstream loyalty accruals recalculated",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Manage an itinerary change",
       "version": "1.0.0"
@@ -494,6 +1248,27 @@
         "data_sensitivity_detail": [
           "PII"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -512,7 +1287,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX",
         "GDPR"
@@ -566,12 +1355,155 @@
           "label": "Cash co-payment",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "points_balance < points_required",
@@ -588,13 +1520,62 @@
           "condition": "multiple redemption attempts in < 1 hour",
           "handle": "escalate",
           "id": "fraud_velocity"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "redeem_loyalty",
       "metrics": [
         "redemption_success_rate",
         "average_points_per_redemption",
-        "fraud_block_rate"
+        "fraud_block_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "fulfil the redemption accurately, deduct correct points, and book the reward inventory without exposing the programme to fraud",
       "notifications": [
@@ -612,6 +1593,26 @@
           "audience": "loyalty_agent",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "redemption validated, award booked, points deducted, confirmation issued, and redemption recorded in loyalty ledger",
@@ -625,7 +1626,13 @@
         "points balance verified before award booking",
         "award inventory confirmed at quoted points cost",
         "confirmation sent within 5 minutes of redemption",
-        "points deducted from ledger atomically with booking confirmation"
+        "points deducted from ledger atomically with booking confirmation",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Redeem loyalty points",
       "version": "1.0.0"
@@ -641,6 +1648,27 @@
         "data_sensitivity_detail": [
           "PII"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -663,6 +1691,19 @@
         {
           "policy": "1_of_1",
           "role": "revenue_manager"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -717,12 +1758,155 @@
           "label": "Reaccommodation booking",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "zero voluntary denied boarding offers accepted before departure",
@@ -738,13 +1922,62 @@
           "condition": "affected passenger has medical assistance request on booking",
           "handle": "escalate",
           "id": "medical_passenger"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "manage_overbooking",
       "metrics": [
         "involuntary_denied_boarding_rate",
         "avg_compensation_usd",
-        "reaccommodation_same_day_rate"
+        "reaccommodation_same_day_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "minimise regulatory liability, fairly select affected travellers, and rebook them with minimum disruption while optimising compensation costs",
       "notifications": [
@@ -767,6 +2000,21 @@
           "audience": "revenue_manager",
           "channel": "slack",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "volunteers solicited, compensation offered, affected travellers rebooked, and EU/DOT denied boarding compensation issued where required",
@@ -780,7 +2028,13 @@
         "voluntary denied boarding solicited before involuntary selection",
         "all rebooked travellers confirmed on alternative within 4 hours",
         "EU 261 / DOT compensation calculated and offered at gate",
-        "incident fully logged for regulatory reporting"
+        "incident fully logged for regulatory reporting",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Manage an overbooking situation",
       "version": "1.0.0"
@@ -796,6 +2050,27 @@
         "data_sensitivity_detail": [
           "PII"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -814,7 +2089,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -874,12 +2163,155 @@
           "label": "Approved amount",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "same booking_ref has existing open claim",
@@ -896,13 +2328,62 @@
           "condition": "traveller has travel insurance that covers claim",
           "handle": "branch",
           "id": "insurance_covered"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "process_refund_claim",
       "metrics": [
         "claim_cycle_time_days",
         "payment_on_time_rate",
-        "denial_appeal_rate"
+        "denial_appeal_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "assess the claim accurately against entitlements, pay the correct amount promptly, and close the claim within regulatory timelines",
       "notifications": [
@@ -930,6 +2411,16 @@
           "audience": "customer_service_agent",
           "channel": "slack",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "claim assessed, entitlement calculated, payment issued, and claim closed with reference number",
@@ -943,7 +2434,13 @@
         "claim acknowledged within 48 hours",
         "entitlement assessed within 10 business days",
         "payment issued within 7 business days of approval",
-        "all supporting evidence verified before payment"
+        "all supporting evidence verified before payment",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Process a refund claim",
       "version": "1.0.0"
@@ -961,6 +2458,27 @@
           "PII",
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -983,6 +2501,19 @@
         {
           "policy": "1_of_1",
           "role": "revenue_manager"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -1052,13 +2583,156 @@
           "label": "Name list deadline",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII",
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "branch_to": "waitlist_or_split_routing",
@@ -1076,13 +2750,62 @@
           "condition": "organiser requests > 10% more seats after block confirmation",
           "handle": "escalate",
           "id": "size_increase"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "create_group_booking",
       "metrics": [
         "group_block_confirmation_time_hours",
         "name_list_on_time_rate",
-        "group_no_show_rate"
+        "group_no_show_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "secure blocked inventory at group rates, allow name changes until departure, and manage deposit and final payment schedules",
       "notifications": [
@@ -1105,6 +2828,21 @@
           "audience": "revenue_manager",
           "channel": "slack",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "group contract confirmed, seats/rooms blocked, deposit collected, name-list deadline set, and group PNR created",
@@ -1118,7 +2856,13 @@
         "group block confirmed within 2 business days of request",
         "contract with terms sent to organiser within 24 hours of block confirmation",
         "name-list deadline at least 14 days before departure",
-        "final payment collected before name-list deadline"
+        "final payment collected before name-list deadline",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Create a group booking",
       "version": "1.0.0"
@@ -1135,6 +2879,27 @@
           "PII",
           "PHI"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -1153,7 +2918,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -1199,13 +2978,156 @@
           "label": "Supplier confirmations",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII",
         "PHI"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "assistance_type = MEDA with in-flight oxygen",
@@ -1221,13 +3143,62 @@
           "condition": "one segment supplier cannot accommodate request",
           "handle": "escalate",
           "id": "supplier_no_service"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "arrange_special_assistance",
       "metrics": [
         "assistance_confirmation_rate",
         "service_gap_incidents",
-        "supplier_response_time_hours"
+        "supplier_response_time_hours",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "ensure the traveller receives required assistance at every touch point without gaps, in compliance with accessibility regulations",
       "notifications": [
@@ -1250,6 +3221,21 @@
           "audience": "special_services_agent",
           "channel": "slack",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "assistance requirements confirmed, services booked across all segments, supplier confirmations received, and traveller briefed on what to expect",
@@ -1263,7 +3249,13 @@
         "assistance request recorded on all PNR segments within 24 hours",
         "supplier confirmation received for each segment at least 48 hours before departure",
         "traveller briefed on arrival and check-in procedure",
-        "service gap follow-up completed post-journey"
+        "service gap follow-up completed post-journey",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Arrange special assistance for a traveller",
       "version": "1.0.0"
@@ -1281,6 +3273,27 @@
           "PII",
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -1299,7 +3312,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "GDPR",
         "SOX"
@@ -1353,13 +3380,156 @@
           "label": "Visa / ETA confirmation",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "PII",
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "passport_expiry < departure_date + 6 months",
@@ -1375,13 +3545,62 @@
           "condition": "traveller passport from country with travel restriction",
           "handle": "escalate",
           "id": "sanctioned_country"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "collect_visa_docs",
       "metrics": [
         "doc_collection_cycle_time_days",
         "denied_boarding_rate",
-        "visa_refusal_advance_rate"
+        "visa_refusal_advance_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "ensure the traveller is fully documented before departure to avoid denied boarding or entry refusal",
       "notifications": [
@@ -1404,6 +3623,21 @@
           "audience": "customer_service_agent",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "entry requirements confirmed, documentation checklist issued, documents verified, and travel clearance confirmed",
@@ -1417,7 +3651,13 @@
         "entry requirements checked for all nationalities on the booking",
         "document checklist issued to traveller at least 10 days before departure",
         "passport validity confirmed as meeting destination requirements",
-        "visa or ETA confirmation attached to booking record"
+        "visa or ETA confirmation attached to booking record",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Collect visa and travel document requirements",
       "version": "1.0.0"
@@ -1436,6 +3676,27 @@
           "PHI",
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -1458,6 +3719,15 @@
         {
           "policy": "authority_tier",
           "role": "compliance_officer",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
           "tier": 2
         }
       ],
@@ -1528,6 +3798,116 @@
           "label": "Approved amount",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
@@ -1535,7 +3915,40 @@
         "PHI",
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "medical claim relates to pre-existing condition excluded by policy",
@@ -1551,13 +3964,62 @@
           "condition": "claimed_amount > policy single-event limit",
           "handle": "escalate",
           "id": "large_claim"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "process_insurance_claim",
       "metrics": [
         "claim_cycle_time_days",
         "approval_rate",
-        "dispute_rate"
+        "dispute_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "validate coverage, verify the claim against policy terms, and pay or decline with clear reasoning within regulatory timelines",
       "notifications": [
@@ -1585,6 +4047,16 @@
           "audience": "compliance_officer",
           "channel": "slack",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "claim received, coverage confirmed, supporting documents verified, payment issued or claim declined with appeal pathway",
@@ -1598,7 +4070,13 @@
         "claim acknowledgement within 48 hours",
         "coverage determination within 10 business days",
         "approved payment issued within 15 business days",
-        "declined claims include written reason and appeal process"
+        "declined claims include written reason and appeal process",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Process a travel insurance claim",
       "version": "1.0.0"
@@ -1632,7 +4110,9 @@
       "loyalty_agent",
       "special_services_agent",
       "compliance_officer",
-      "traveller"
+      "traveller",
+      "supervisor",
+      "manager"
     ]
   }
 }

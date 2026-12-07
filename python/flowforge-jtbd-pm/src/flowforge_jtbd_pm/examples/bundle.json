@@ -11,6 +11,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -29,7 +50,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -103,12 +138,155 @@
           "label": "Sponsor signature",
           "pii": true,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "budget_baseline > 500000",
@@ -119,12 +297,61 @@
           "condition": "sponsor_name is empty",
           "handle": "reject",
           "id": "missing_sponsor"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "charter_project",
       "metrics": [
         "time_to_charter",
-        "charter_revision_count"
+        "charter_revision_count",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "establish a single authoritative baseline document before any work begins",
       "notifications": [
@@ -152,6 +379,21 @@
           "audience": "sponsor",
           "channel": "email",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "signed project charter on record with all stakeholders identified and initial budget locked",
@@ -165,7 +407,13 @@
         "charter signed by sponsor within 5 business days of kickoff request",
         "scope statement captures in-scope and explicitly out-of-scope deliverables",
         "budget baseline recorded with contingency reserve percentage",
-        "RACI matrix completed for all key roles"
+        "RACI matrix completed for all key roles",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Charter a new project",
       "version": "1.0.0"
@@ -181,6 +429,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -203,6 +472,19 @@
         {
           "policy": "1_of_1",
           "role": "sponsor"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -257,12 +539,155 @@
           "label": "PM recommendation",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "cost_impact > contingency_reserve",
@@ -273,13 +698,62 @@
           "condition": "schedule_impact_d > 5",
           "handle": "escalate",
           "id": "critical_path_shift"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "manage_scope_change",
       "metrics": [
         "scope_change_approval_rate",
         "avg_cost_impact_per_change",
-        "time_to_decision"
+        "time_to_decision",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "evaluate impact on schedule and budget before committing to additional work",
       "notifications": [
@@ -302,6 +776,21 @@
           "audience": "project_manager",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "scope change approved or rejected with baseline updated and communicated",
@@ -314,7 +803,13 @@
       "success_criteria": [
         "impact analysis completed within 3 business days of change request",
         "decision communicated to requester within 1 business day of approval",
-        "approved changes reflected in revised WBS and schedule within 2 business days"
+        "approved changes reflected in revised WBS and schedule within 2 business days",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Manage a scope change request",
       "version": "1.0.0"
@@ -330,6 +825,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -352,6 +868,19 @@
         {
           "policy": "1_of_1",
           "role": "sponsor"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -413,12 +942,155 @@
           "label": "Contingency plan",
           "pii": false,
           "required": false
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "branch_to": "issue_management",
@@ -430,13 +1102,62 @@
           "condition": "mitigation_plan is empty after 24h",
           "handle": "escalate",
           "id": "no_mitigation_viable"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "escalate_risk",
       "metrics": [
         "open_risk_count",
         "risk_score_trend",
-        "mitigation_plan_lead_time"
+        "mitigation_plan_lead_time",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "ensure sponsor and steering committee have timely visibility to make resource or priority decisions",
       "notifications": [
@@ -459,6 +1180,26 @@
           "audience": "sponsor",
           "channel": "email",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "email",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "risk logged in risk register, mitigation plan approved, and owner assigned",
@@ -471,7 +1212,13 @@
       "success_criteria": [
         "risk registered within 24 hours of identification",
         "mitigation plan reviewed by sponsor within 2 business days",
-        "risk owner confirmed before escalation closes"
+        "risk owner confirmed before escalation closes",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Escalate a project risk",
       "version": "1.0.0"
@@ -487,6 +1234,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -509,6 +1277,19 @@
         {
           "policy": "1_of_1",
           "role": "sponsor"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -563,12 +1344,155 @@
           "label": "Reviewer notes",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "deliverables_pack not attached",
@@ -579,13 +1503,62 @@
           "condition": "actual_date > planned_date + 5 days",
           "handle": "escalate",
           "id": "milestone_overdue"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "review_milestone",
       "metrics": [
         "milestone_on_time_rate",
         "time_to_sign_off",
-        "deliverable_rework_rate"
+        "deliverable_rework_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "prevent scope drift and maintain stakeholder confidence by verifying work against agreed acceptance criteria",
       "notifications": [
@@ -608,6 +1581,21 @@
           "audience": "project_manager",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "milestone formally approved or deferred with updated forecast",
@@ -620,7 +1608,13 @@
       "success_criteria": [
         "all milestone deliverables attached and reviewed before sign-off meeting",
         "acceptance criteria checklist completed by PM and reviewer",
-        "sign-off recorded within 1 business day of review meeting"
+        "sign-off recorded within 1 business day of review meeting",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Review and approve a project milestone",
       "version": "1.0.0"
@@ -636,6 +1630,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -658,6 +1673,19 @@
         {
           "policy": "1_of_1",
           "role": "pmo_analyst"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -712,12 +1740,155 @@
           "label": "Functional manager approval",
           "pii": true,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "allocation_pct + existing_load > 100",
@@ -728,13 +1899,62 @@
           "condition": "skill_match_score < 3",
           "handle": "escalate",
           "id": "skill_gap"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "allocate_resource",
       "metrics": [
         "resource_utilisation_pct",
         "time_to_assign",
-        "skill_match_avg"
+        "skill_match_avg",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "prevent schedule slippage from under-staffing while avoiding over-allocation on other projects",
       "notifications": [
@@ -757,6 +1977,21 @@
           "audience": "project_manager",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "resource formally assigned with confirmed availability, skill match documented, and capacity updated",
@@ -769,7 +2004,13 @@
       "success_criteria": [
         "resource assignment confirmed with functional manager within 3 business days",
         "no resource allocated above 100% capacity in any given week",
-        "skill match recorded against work package requirements"
+        "skill match recorded against work package requirements",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Allocate a resource to a project",
       "version": "1.0.0"
@@ -785,6 +2026,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -803,7 +2065,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -856,12 +2132,155 @@
           "label": "Agreed closure date",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "severity == Critical",
@@ -872,13 +2291,62 @@
           "condition": "stakeholder declines further engagement",
           "handle": "reject",
           "id": "stakeholder_withdraws"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "handle_stakeholder_complaint",
       "metrics": [
         "complaint_resolution_time",
         "stakeholder_satisfaction_score",
-        "repeat_complaint_rate"
+        "repeat_complaint_rate",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "preserve stakeholder trust and resolve dissatisfaction before it escalates to executive intervention",
       "notifications": [
@@ -906,6 +2374,21 @@
           "audience": "sponsor",
           "channel": "email",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "complaint acknowledged, root cause identified, corrective action agreed and closed",
@@ -919,7 +2402,13 @@
         "complaint acknowledged to stakeholder within 4 business hours",
         "root cause analysis completed within 2 business days",
         "corrective action plan agreed with stakeholder within 5 business days",
-        "closure confirmation from stakeholder obtained"
+        "closure confirmation from stakeholder obtained",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Handle a stakeholder complaint",
       "version": "1.0.0"
@@ -935,6 +2424,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -961,6 +2471,19 @@
         {
           "policy": "1_of_1",
           "role": "pmo_analyst"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -1015,12 +2538,155 @@
           "label": "Sponsor sign-off",
           "pii": true,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "open_items_log has unresolved items",
@@ -1031,13 +2697,62 @@
           "condition": "abs(budget_variance) > 0.1 * budget_baseline",
           "handle": "escalate",
           "id": "financial_discrepancy"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "close_project",
       "metrics": [
         "time_to_close",
         "budget_variance_pct",
-        "schedule_variance_days"
+        "schedule_variance_days",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "ensure contractual and financial obligations are discharged and lessons are captured before team disperses",
       "notifications": [
@@ -1060,6 +2775,26 @@
           "audience": "project_manager",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "project closure report signed, resources released, final invoice issued, and archive complete",
@@ -1073,7 +2808,13 @@
         "final deliverables accepted by sponsor before closure initiated",
         "all open risks and issues closed or transferred",
         "financial reconciliation completed within 5 business days of acceptance",
-        "closure report signed within 10 business days of final acceptance"
+        "closure report signed within 10 business days of final acceptance",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Close a project",
       "version": "1.0.0"
@@ -1089,6 +2830,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -1107,7 +2869,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -1160,12 +2936,155 @@
           "label": "PMO category tag",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "branch_to": "reschedule_retrospective",
@@ -1177,13 +3096,62 @@
           "condition": "action_items is empty",
           "handle": "escalate",
           "id": "no_actions_identified"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "capture_lessons_learned",
       "metrics": [
         "lessons_per_project",
         "action_item_closure_rate",
-        "retrospective_participation_pct"
+        "retrospective_participation_pct",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "institutionalise knowledge so future projects avoid repeat failures and replicate successes",
       "notifications": [
@@ -1201,6 +3169,26 @@
           "audience": "project_manager",
           "channel": "in_app",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "lessons learned report published to the PMO knowledge base with actionable recommendations",
@@ -1213,7 +3201,13 @@
       "success_criteria": [
         "retrospective facilitated with at least 60% of core team attending",
         "minimum 5 lessons captured with at least 2 improvement recommendations",
-        "report published to PMO knowledge base within 10 business days of session"
+        "report published to PMO knowledge base within 10 business days of session",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Capture lessons learned",
       "version": "1.0.0"
@@ -1229,6 +3223,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -1251,6 +3266,19 @@
         {
           "policy": "1_of_1",
           "role": "sponsor"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
         }
       ],
       "compliance": [
@@ -1312,12 +3340,155 @@
           "label": "Variance narrative",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "cpi < 0.85",
@@ -1328,6 +3499,47 @@
           "condition": "spi < 0.80",
           "handle": "escalate",
           "id": "spi_critical"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "analyze_budget_variance",
@@ -1335,7 +3547,15 @@
         "cpi_trend",
         "spi_trend",
         "variance_at_completion_pct",
-        "forecast_accuracy"
+        "forecast_accuracy",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "give sponsor and finance accurate earned-value data to decide whether to re-baseline or intervene",
       "notifications": [
@@ -1358,6 +3578,21 @@
           "audience": "sponsor",
           "channel": "email",
           "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "variance root cause documented, forecast at completion updated, and corrective action approved",
@@ -1370,7 +3605,13 @@
       "success_criteria": [
         "EVM report submitted within 2 business days of period close",
         "CPI and SPI calculated and narrative explanation attached",
-        "forecast at completion (EAC) agreed with sponsor within 5 business days"
+        "forecast at completion (EAC) agreed with sponsor within 5 business days",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Analyse and report budget variance",
       "version": "1.0.0"
@@ -1386,6 +3627,27 @@
         "data_sensitivity_detail": [
           "regulated"
         ],
+        "field_detail": {
+          "priority": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "status": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
         "stages": [
           {
             "name": "discover"
@@ -1404,7 +3666,21 @@
           }
         ]
       },
-      "approvals": [],
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supervisor"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "manager",
+          "tier": 2
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
       "compliance": [
         "SOX"
       ],
@@ -1464,12 +3740,155 @@
           "label": "Updated backlog snapshot",
           "pii": false,
           "required": true
+        },
+        {
+          "id": "record_id",
+          "kind": "text",
+          "label": "Record ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "status",
+          "kind": "enum",
+          "label": "Status",
+          "pii": false,
+          "required": true,
+          "validation": {
+            "options": [
+              "draft",
+              "in_progress",
+              "pending_approval",
+              "approved",
+              "rejected",
+              "completed",
+              "cancelled"
+            ]
+          }
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": false,
+          "validation": {
+            "options": [
+              "critical",
+              "high",
+              "medium",
+              "low"
+            ]
+          }
+        },
+        {
+          "id": "owner",
+          "kind": "party_ref",
+          "label": "Owner / Assignee",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "created_at",
+          "kind": "datetime",
+          "label": "Created At",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "updated_at",
+          "kind": "datetime",
+          "label": "Updated At",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Due Date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Notes / Comments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "attachments",
+          "kind": "file",
+          "label": "Attachments",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "tags",
+          "kind": "text",
+          "label": "Tags",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_trail_ref",
+          "kind": "text",
+          "label": "Audit Trail Reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "source_system",
+          "kind": "text",
+          "label": "Source System",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "external_reference",
+          "kind": "text",
+          "label": "External Reference",
+          "pii": false,
+          "required": false
         }
       ],
       "data_sensitivity": [
         "regulated"
       ],
-      "documents_required": [],
+      "documents_required": [
+        {
+          "av_required": true,
+          "kind": "request_form",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "supporting_evidence",
+          "max": 5,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "approval_record",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "kind": "audit_trail",
+          "max": 1,
+          "min": 1
+        },
+        {
+          "av_required": true,
+          "freshness_days": 365,
+          "kind": "compliance_certificate",
+          "max": 1,
+          "min": 0
+        }
+      ],
       "edge_cases": [
         {
           "condition": "stories_completed == 0",
@@ -1481,13 +3900,62 @@
           "condition": "product owner did not attend review",
           "handle": "branch",
           "id": "product_owner_absent"
+        },
+        {
+          "condition": "required fields incomplete at submission",
+          "handle": "reject",
+          "id": "missing_required_data"
+        },
+        {
+          "condition": "identical record already exists",
+          "handle": "reject",
+          "id": "duplicate_record"
+        },
+        {
+          "condition": "actor lacks required permission",
+          "handle": "reject",
+          "id": "permission_denied"
+        },
+        {
+          "condition": "downstream system unavailable",
+          "handle": "escalate",
+          "id": "system_unavailable"
+        },
+        {
+          "condition": "field validation fails",
+          "handle": "reject",
+          "id": "data_validation_failure"
+        },
+        {
+          "branch_to": "reload_and_retry",
+          "condition": "record modified by another user",
+          "handle": "branch",
+          "id": "concurrent_modification"
+        },
+        {
+          "condition": "processing exceeds SLA threshold",
+          "handle": "escalate",
+          "id": "sla_breach"
+        },
+        {
+          "condition": "operation times out",
+          "handle": "escalate",
+          "id": "timeout"
         }
       ],
       "id": "facilitate_sprint_review",
       "metrics": [
         "sprint_velocity",
         "sprint_completion_rate",
-        "backlog_refinement_lag"
+        "backlog_refinement_lag",
+        "processing_time_minutes",
+        "cycle_time_hours",
+        "error_rate_pct",
+        "first_pass_yield_pct",
+        "sla_compliance_pct",
+        "rework_rate_pct",
+        "automation_coverage_pct",
+        "cost_per_transaction"
       ],
       "motivation": "maintain stakeholder alignment and ensure the backlog reflects current priorities before the next sprint",
       "notifications": [
@@ -1505,6 +3973,26 @@
           "audience": "project_manager",
           "channel": "slack",
           "trigger": "sla_warn"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "state_exit"
+        },
+        {
+          "audience": "manager",
+          "channel": "email",
+          "trigger": "sla_breach"
+        },
+        {
+          "audience": "owner",
+          "channel": "in_app",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "manager",
+          "channel": "slack",
+          "trigger": "escalated"
         }
       ],
       "outcome": "sprint review minutes recorded, accepted stories logged, backlog updated, and velocity captured",
@@ -1518,7 +4006,13 @@
         "sprint review held within 1 business day of sprint end",
         "all completed stories demonstrated to product owner",
         "acceptance status recorded for every story in the sprint",
-        "updated backlog priority confirmed by product owner"
+        "updated backlog priority confirmed by product owner",
+        "All required data captured and validated",
+        "Approval chain completed per policy",
+        "All documents filed and retained per policy",
+        "SLA met within defined thresholds",
+        "Full audit trail maintained",
+        "Notifications delivered to all stakeholders"
       ],
       "title": "Facilitate a sprint review",
       "version": "1.0.0"
@@ -1550,7 +4044,10 @@
       "sponsor",
       "team_member",
       "pmo_analyst",
-      "stakeholder"
+      "stakeholder",
+      "supervisor",
+      "manager",
+      "compliance_officer"
     ]
   }
 }
