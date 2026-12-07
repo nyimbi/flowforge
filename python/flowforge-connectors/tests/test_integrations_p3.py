@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import pytest
 import base64
 import builtins
 import sys
@@ -73,17 +74,17 @@ def test_ocr_failures_and_default_extractor(monkeypatch):
 
     real_import = builtins.__import__
     monkeypatch.setattr(builtins, "__import__", blocked)
-    missing = asyncio.run(OcrConnector().execute({"image_b64": base64.b64encode(b"x").decode()}))
+    missing = asyncio.run(OcrConnector().execute({"image_b64": base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"x" * 8).decode()}))
     assert missing.ok is False and "optional" in missing.error
 
     monkeypatch.undo()
     fake_pil = types.ModuleType("PIL")
     fake_pil.Image = types.SimpleNamespace(open=lambda stream: stream)
     fake_tess = types.ModuleType("pytesseract")
-    fake_tess.image_to_string = lambda image: "from image"
+    fake_tess.image_to_string = lambda image, config=None: "from image"
     monkeypatch.setitem(sys.modules, "PIL", fake_pil)
     monkeypatch.setitem(sys.modules, "pytesseract", fake_tess)
-    result = asyncio.run(OcrConnector().execute({"image_b64": base64.b64encode(b"x").decode()}))
+    result = asyncio.run(OcrConnector().execute({"image_b64": base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"x" * 8).decode()}))
     assert result.ok and result.data["text"] == "from image"
 
 
@@ -125,11 +126,22 @@ def test_registry_catalog():
     assert len(registry.list()) == len(BUILTIN_MANIFESTS)
     assert {m.id for m in registry.list(category="event_bus")} == {"kafka", "sqs"}
     assert {m.id for m in registry.find("trigger")} == {"kafka", "sqs"}
-    assert registry.get("ocr").as_dict() == {
-        "id": "ocr", "name": "OCR", "category": "document",
-        "capabilities": ["extract_text"], "credentials": [],
-    }
+    ocr = registry.get("ocr").as_dict()
+    assert ocr["id"] == "ocr" and ocr["capabilities"] == ["extract_text"]
+    assert ocr["source"] == "builtin" and ocr["enabled_by_default"] is True
     assert registry.get("missing") is None
     assert registry.find("nothing") == []
     empty = ConnectorRegistry(manifests=())
     assert empty.list() == []
+
+
+def test_ocr_default_validates_image_bytes(monkeypatch):
+    from flowforge_connectors.ocr import _validate_image
+
+    with pytest.raises(ValueError, match="too short or unknown"):
+        _validate_image(b"tiny")
+    with pytest.raises(ValueError, match="too short or unknown"):
+        _validate_image(b"not-an-image-but-long-enough")
+    for magic in (b"\x89PNG\r\n\x1a\n" + b"x" * 8, b"\xff\xd8\xff" + b"x" * 8,
+                  b"GIF8" + b"x" * 8, b"II*\x00" + b"x" * 8, b"MM\x00*" + b"x" * 8):
+        assert _validate_image(magic) is magic

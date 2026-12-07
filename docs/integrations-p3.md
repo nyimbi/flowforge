@@ -42,3 +42,19 @@ newline-delimited stdio, the MCP stdio binding) and `McpToolClient`,
 which discovers tools, validates arguments against their declared JSON
 schema, invokes them, and emits provider-ready function specifications.
 The integration test launches a real MCP server subprocess.
+
+## Completed integration gaps
+
+- OCR now declares an `ocr` extra (Pillow, pytesseract) and validates image
+  magic bytes before OCR.
+- RPA ships `PlaywrightRpaDriver` behind the `rpa` extra; the connector
+  remains driver-agnostic.
+- The connector catalog loads validated remote manifests, refuses duplicate
+  ids, and stores per-tenant enablement in `workflow_connector_enablement`.
+  FastAPI exposes `/connectors` with list, get, enable, disable and health.
+- Product telemetry is wired into OTel through `install_telemetry()` and an
+  authenticated `/telemetry/events` endpoint. Only allow-listed scalar
+  properties and salted session hashes leave the client.
+- The MCP client handles `tools/list` pagination, `list_changed`
+  notifications, a confirmation callback, HTTP/SSE transport, resources and
+  prompts. Tool schemas accept the standard `inputSchema` field.

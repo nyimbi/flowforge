@@ -273,6 +273,33 @@ def test_r12_active_index_migration(monkeypatch: pytest.MonkeyPatch) -> None:
 	assert calls == [("drop_index", "ix_instances_active")]
 
 
+def test_r13_connector_enablement_migration(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""r13 chains from r12 and creates the enablement table."""
+	import importlib
+
+	migration = importlib.import_module(
+		"flowforge_sqlalchemy.alembic_bundle.versions.r13_connector_enablement"
+	)
+	calls: list[str] = []
+
+	class FakeOp:
+		@staticmethod
+		def create_table(name: str, *columns: Any, **kwargs: Any) -> None:
+			calls.append(name)
+
+		@staticmethod
+		def drop_table(name: str) -> None:
+			calls.append(name)
+
+	monkeypatch.setattr(migration, "op", FakeOp)
+	assert migration.down_revision == "r12_instances_active_index"
+	migration.upgrade()
+	assert calls == ["workflow_connector_enablement"]
+	calls.clear()
+	migration.downgrade()
+	assert calls == ["workflow_connector_enablement"]
+
+
 @pytest.mark.skipif(
 	not os.environ.get("FLOWFORGE_TEST_PG_URL"),
 	reason="postgres URL not provided (set FLOWFORGE_TEST_PG_URL to enable)",

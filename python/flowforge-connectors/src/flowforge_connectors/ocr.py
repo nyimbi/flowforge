@@ -13,6 +13,20 @@ from typing import Any, Callable
 
 from .base import ConnectorBase, ConnectorResult, PayloadInput
 
+_IMAGE_MAGICS = (
+	b"\x89PNG\r\n\x1a\n",
+	b"\xff\xd8\xff",
+	b"GIF8",
+	b"II*\x00",
+	b"MM\x00*",
+)
+
+
+def _validate_image(image: bytes) -> bytes:
+	if len(image) < 8 or not any(image.startswith(magic) for magic in _IMAGE_MAGICS):
+		raise ValueError("image bytes too short or unknown format")
+	return image
+
 
 def _default_extractor(image: bytes) -> str:
     try:
@@ -25,7 +39,9 @@ def _default_extractor(image: bytes) -> str:
         ) from exc
     from io import BytesIO
 
-    return pytesseract.image_to_string(Image.open(BytesIO(image)))
+    return pytesseract.image_to_string(
+        Image.open(BytesIO(_validate_image(image))), config="--psm 6",
+    )
 
 
 class OcrConnector(ConnectorBase):

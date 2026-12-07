@@ -8,12 +8,13 @@ same protocol (HTTP SSE gateways, in-process tool registries, ...).
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import sys
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class McpError(RuntimeError):
@@ -25,7 +26,10 @@ class ToolDefinition(BaseModel):
 
     name: str = Field(min_length=1)
     description: str = ""
-    input_schema: dict[str, Any] = Field(default_factory=lambda: {"type": "object"})
+    input_schema: dict[str, Any] = Field(
+        default_factory=lambda: {"type": "object"},
+        validation_alias=AliasChoices("input_schema", "inputSchema"),
+    )
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,19 @@ class ToolCallResult:
 
     def as_text(self) -> str:
         return "\n".join(str(item.get("text", "")) for item in self.content)
+
+
+@dataclass(frozen=True)
+class McpResource:
+    uri: str
+    name: str
+    mime_type: str | None = None
+
+
+@dataclass(frozen=True)
+class McpPrompt:
+    name: str
+    description: str = ""
 
 
 @runtime_checkable
@@ -55,6 +72,7 @@ class StdioMcpTransport:
         self._cwd = cwd
         self._process: asyncio.subprocess.Process | None = None
         self._request_id = 0
+        self.notifications: list[dict[str, Any]] = []
 
     async def start(self) -> None:
         if self._process is not None:
@@ -76,10 +94,15 @@ class StdioMcpTransport:
             message["params"] = params
         process.stdin.write((json.dumps(message) + "\n").encode())
         await process.stdin.drain()
-        line = await process.stdout.readline()
-        if not line:
-            raise McpError("MCP server closed the stream")
-        response = json.loads(line)
+        while True:
+            line = await process.stdout.readline()
+            if not line:
+                raise McpError("MCP server closed the stream")
+            response = json.loads(line)
+            if "id" not in response and str(response.get("method", "")).startswith("notifications/"):
+                self.notifications.append(response)
+                continue
+            break
         if response.get("id") != self._request_id:
             raise McpError("MCP response id mismatch")
         if "error" in response:
@@ -113,10 +136,17 @@ _TYPE_CHECKS = {
 class McpToolClient:
     """Discover MCP tools, validate arguments, and invoke them."""
 
-    def __init__(self, transport: McpTransport) -> None:
+    def __init__(
+        self,
+        transport: McpTransport,
+        *,
+        confirm: Any | None = None,
+    ) -> None:
         self._transport = transport
+        self._confirm = confirm
         self._initialized = False
         self._tools: dict[str, ToolDefinition] = {}
+        self.tools_generation = 0
 
     async def initialize(self) -> dict[str, Any]:
         result = await self._transport.request("initialize", {
@@ -127,15 +157,51 @@ class McpToolClient:
         self._initialized = True
         return result
 
-    async def list_tools(self) -> list[ToolDefinition]:
+    async def list_tools(self, *, cursor: str | None = None) -> list[ToolDefinition]:
         if not self._initialized:
             await self.initialize()
-        result = await self._transport.request("tools/list")
-        self._tools = {
-            item["name"]: ToolDefinition.model_validate(item)
-            for item in result.get("tools", [])
-        }
+        tools: dict[str, ToolDefinition] = {}
+        pages = 0
+        next_cursor = cursor
+        while True:
+            params = {"cursor": next_cursor} if next_cursor else None
+            result = await self._transport.request("tools/list", params)
+            for item in result.get("tools", []):
+                tools[item["name"]] = ToolDefinition.model_validate(item)
+            next_cursor = result.get("nextCursor")
+            pages += 1
+            if not next_cursor or pages >= 100:
+                break
+        self._tools = tools
+        self.tools_generation += 1
         return list(self._tools.values())
+
+    def consume_notifications(self) -> int:
+        """Return the number of list-changed notifications seen since last call."""
+        notifications = getattr(self._transport, "notifications", [])
+        count = sum(
+            1 for item in notifications
+            if item.get("method") == "notifications/tools/list_changed"
+        )
+        self._transport.notifications = []
+        return count
+
+    async def list_resources(self) -> list[McpResource]:
+        result = await self._transport.request("resources/list")
+        return [
+            McpResource(
+                uri=str(item["uri"]), name=str(item.get("name", item["uri"])),
+                mime_type=item.get("mimeType"),
+            )
+            for item in result.get("resources", [])
+        ]
+
+    async def list_prompts(self) -> list[McpPrompt]:
+        result = await self._transport.request("prompts/list")
+        return [
+            McpPrompt(name=str(item["name"]), description=str(item.get("description", "")))
+            for item in result.get("prompts", [])
+        ]
 
     def validate_arguments(self, name: str, arguments: dict[str, Any]) -> None:
         """Validate against the tool's declared JSON schema before calling."""
@@ -162,6 +228,15 @@ class McpToolClient:
         if not self._tools and not self._initialized:
             await self.list_tools()
         self.validate_arguments(name, arguments or {})
+        if self._confirm is not None:
+            allowed = self._confirm(name, arguments or {})
+            if inspect.isawaitable(allowed):
+                allowed = await allowed
+            if not allowed:
+                raise McpError("tool call declined")
+        count = self.consume_notifications()
+        if count:
+            await self.list_tools()
         result = await self._transport.request(
             "tools/call", {"name": name, "arguments": arguments or {}},
         )

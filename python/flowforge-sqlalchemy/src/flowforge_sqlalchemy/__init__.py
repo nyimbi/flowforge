@@ -22,6 +22,7 @@ Hosts wire :class:`SqlAlchemySnapshotStore` into the engine via
 
 from __future__ import annotations
 
+from . import connector_enablement  # registers workflow_connector_enablement
 from . import deployments  # registers workflow_deployments on Base.metadata
 from . import rollup  # registers workflow_metrics_rollup on Base.metadata
 from .deployments import (

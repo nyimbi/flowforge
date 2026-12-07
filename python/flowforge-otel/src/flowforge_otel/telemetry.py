@@ -88,6 +88,11 @@ class TelemetryCollector:
             await self.flush()
         return True
 
+    @property
+    def pending(self) -> int:
+        """Number of buffered events awaiting flush."""
+        return len(self._pending)
+
     async def flush(self) -> int:
         if not self._pending:
             return 0

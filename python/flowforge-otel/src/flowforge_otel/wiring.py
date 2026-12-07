@@ -9,6 +9,8 @@ caller can keep handles for shutdown / flush.
 from __future__ import annotations
 
 from .metrics_adapter import OtelMetrics
+from .telemetry import TelemetryCollector
+from .telemetry_otel import OtelTelemetrySink
 from .tracing_adapter import OtelTracing
 
 
@@ -31,3 +33,22 @@ def install(
 	_config.tracing = tracing
 	_config.metrics = metrics
 	return tracing, metrics
+
+
+def install_telemetry(
+    sink: OtelTelemetrySink | None = None,
+    *,
+    batch_size: int = 100,
+) -> TelemetryCollector:
+    """Mount a telemetry collector onto :mod:`flowforge.config`.
+
+    Kept separate from :func:`install` so existing two-value unpacking keeps
+    working. Returns the collector for shutdown flushing.
+    """
+    from flowforge import config as _config
+
+    collector = TelemetryCollector(
+        sink or OtelTelemetrySink(), batch_size=batch_size,
+    )
+    _config.telemetry = collector
+    return collector
