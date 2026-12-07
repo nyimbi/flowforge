@@ -24,7 +24,7 @@ World-class claim: **not yet**. Instrumentation and the previously missing produ
 
 ### Deferred
 
-- `deferred(research-required)`: SUS, heatmap, funnel and session-recording validation. Instrumentation is implemented (`TelemetryCollector`, `funnel_counts`, `heatmap_bins`, `sus_score`) but no real user data or scores are claimed.
+- `deferred(research-required)`: SUS, heatmap, funnel and session-recording validation. Instrumentation is implemented (`TelemetryCollector`, `funnel_counts`, `heatmap_bins`, `/research/sus`, `/research/report`, ops-console survey component). See [UX study protocol](../research/ux-study/README.md). No real user data or scores are claimed.
 - `deferred(scope)`: native mobile task app, process mining, custom KPI builder, full BPMN 2.0, managed SaaS, blue/green deployment.
 - `deferred(human-pass)`: screen-reader pass; sota-parity spec requires the row stay unrun.
 
