@@ -22,6 +22,7 @@ from .commands import (
 	ai_assist,
 	audit_2026_health,
 	audit_verify,
+	bundle,
 	bundle_diff,
 	diff,
 	generate_llmtxt,
@@ -141,6 +142,7 @@ upgrade_deps.register(app)
 pre_upgrade_check.register(app)
 audit_2026_health.register(app)
 migration_safety.register(app)
+bundle.register(app)
 bundle_diff.register(app)
 migrate_fork.register(app)
 ai_assist.register(app)
