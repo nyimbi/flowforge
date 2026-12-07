@@ -117,6 +117,15 @@ class Gate(BaseModel):
 	subject_id: str | None = None
 	task_kind: str | None = None
 	ref: str | None = None
+	signers: list[str] = PField(default_factory=list)
+	regime: str | None = None
+	evidence_key: str | None = None
+	url: str | None = None
+	method: Literal["GET", "POST"] = "POST"
+	timeout_seconds: int = 5
+	projection_paths: list[str] = PField(default_factory=list)
+	n: int | None = None
+	m: int | None = None
 
 
 class RetryPolicy(BaseModel):

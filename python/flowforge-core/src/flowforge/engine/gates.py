@@ -10,6 +10,8 @@ ports.
 
 from __future__ import annotations
 
+import asyncio
+from datetime import datetime
 from typing import Any
 
 from flowforge.dsl.workflow_def import Gate, WorkflowDef
@@ -114,7 +116,15 @@ async def evaluate_gate(
 			raise GateNotSatisfiedError(
 				f"documents_complete gate: no documents for subject {subject_id!r}"
 			)
-		for doc in docs:
+		matching = [
+			doc for doc in docs
+			if not gate.task_kind or doc.get("task_kind") == gate.task_kind
+		]
+		if not matching:
+			raise GateNotSatisfiedError(
+				f"documents_complete gate: no documents of task_kind {gate.task_kind!r}"
+			)
+		for doc in matching:
 			status = doc.get("status")
 			complete = doc.get("complete")
 			if complete is False:
@@ -136,11 +146,123 @@ async def evaluate_gate(
 	if kind == "approval":
 		# Fail closed: require explicit approval evidence in context.
 		approvals = (eval_ctx.get("context") or {}).get("__approvals__", {})
-		key = str(gate.tier) if gate.tier is not None else (gate.ref or "default")
-		if not isinstance(approvals, dict) or not approvals.get(key):
-			raise GateNotSatisfiedError(
-				f"approval gate (tier={gate.tier!r}, ref={gate.ref!r}) not satisfied"
+		if not isinstance(approvals, dict):
+			raise GateNotSatisfiedError("approval gate: __approvals__ must be an object")
+		policy = gate.policy or "1_of_1"
+		values = list(approvals.values())
+		if policy == "1_of_1":
+			key = str(gate.tier) if gate.tier is not None else (gate.ref or "default")
+			if not approvals.get(key):
+				raise GateNotSatisfiedError(
+					f"approval gate (tier={gate.tier!r}, ref={gate.ref!r}) not satisfied"
+				)
+		elif policy == "2_of_2":
+			actors = {
+				str(v.get("actor")) if isinstance(v, dict) else str(v)
+				for v in values
+			}
+			if len(actors) < 2:
+				raise GateNotSatisfiedError("approval gate needs two distinct approvers")
+		elif policy == "n_of_m":
+			needed = gate.n or 1
+			if len(values) < needed:
+				raise GateNotSatisfiedError(
+					f"approval gate needs {needed} approvals, found {len(values)}"
+				)
+		elif policy == "authority_tier":
+			required = gate.tier or 1
+			ok = any(
+				(isinstance(v, dict) and int(v.get("tier", 0)) >= required)
+				for v in values
 			)
+			if not ok:
+				raise GateNotSatisfiedError(
+					f"approval gate needs authority tier >= {required}"
+				)
+		else:
+			raise GateNotSatisfiedError(f"unknown approval policy: {policy}")
+		return
+
+	if kind == "co_signature":
+		if not gate.signers:
+			raise GateNotSatisfiedError("co_signature gate: no signers declared")
+		signatures = (eval_ctx.get("context") or {}).get("__signatures__", {})
+		missing: list[str] = []
+		for signer in gate.signers:
+			item = signatures.get(signer) if isinstance(signatures, dict) else None
+			if not isinstance(item, dict) or item.get("signed_by") != signer:
+				missing.append(signer)
+				continue
+			if item.get("kind") != "co_signature":
+				missing.append(signer)
+				continue
+			try:
+				datetime.fromisoformat(str(item.get("at", "")))
+			except ValueError:
+				missing.append(signer)
+		if missing:
+			raise GateNotSatisfiedError("missing:" + ",".join(missing))
+		return
+
+	if kind == "compliance":
+		regimes = {
+			"GDPR", "SOX", "HIPAA", "PCI-DSS", "ISO27001", "SOC2",
+			"NIST-800-53", "CCPA",
+		}
+		if gate.regime not in regimes:
+			raise GateNotSatisfiedError(f"unknown compliance regime: {gate.regime}")
+		key = gate.evidence_key or gate.regime
+		records = (eval_ctx.get("context") or {}).get("__compliance__", {})
+		item = records.get(key) if isinstance(records, dict) else None
+		if not isinstance(item, dict):
+			raise GateNotSatisfiedError(
+				f"missing evidence for {gate.regime}:{key}"
+			)
+		if item.get("regime") != gate.regime or not item.get("verified_by"):
+			raise GateNotSatisfiedError(
+				f"missing evidence for {gate.regime}:{key}"
+			)
+		try:
+			datetime.fromisoformat(str(item.get("verified_at", "")))
+		except ValueError:
+			raise GateNotSatisfiedError(
+				f"missing evidence for {gate.regime}:{key}"
+			)
+		return
+
+	if kind == "custom_webhook":
+		url = gate.url or ""
+		if not url.startswith("https://") and not url.startswith("webhook://"):
+			raise GateNotSatisfiedError(
+				"webhook url must be https or webhook://"
+			)
+		port = getattr(config, "webhook", None)
+		if port is None:
+			raise GateNotSatisfiedError("WebhookPort not configured")
+		context = eval_ctx.get("context") or {}
+		body: dict[str, Any] = {
+			"instance_id": instance_id,
+			"state": eval_ctx.get("state"),
+			"event": eval_ctx.get("event"),
+		}
+		for path in gate.projection_paths:
+			parts = path.split(".")
+			value: Any = context
+			for part in parts:
+				value = value.get(part) if isinstance(value, dict) else None
+			body[path] = value
+		try:
+			allowed = await asyncio.wait_for(
+				port.check(
+					url=url, method=gate.method, headers={},
+					body=body, context=context,
+				),
+				timeout=gate.timeout_seconds,
+			)
+		except Exception:
+			raise GateNotSatisfiedError("webhook check failed")
+		if not allowed:
+			raise GateNotSatisfiedError("webhook check denied")
 		return
 
 	if kind == "checklist_complete":
@@ -152,10 +274,10 @@ async def evaluate_gate(
 			)
 		return
 
-	# policy/custom_webhook have no engine implementation. Fail closed.
 	raise UnsupportedGateError(
 		f"gate kind {kind!r} is not enforced by the engine; "
-		"supported kinds: permission, expr, documents_complete, approval, checklist_complete"
+		"supported kinds: permission, expr, documents_complete, approval, "
+		"checklist_complete, co_signature, compliance, custom_webhook"
 	)
 
 

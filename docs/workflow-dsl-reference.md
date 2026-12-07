@@ -239,12 +239,14 @@ same operator set is implemented in TypeScript and checked for parity by
 | `documents_complete` | Executes | `subject_kind`, `subject_id` (defaults to the instance). |
 | `approval` | Executes | `tier`, `ref`: approval tier or reference. |
 | `checklist_complete` | Executes | `ref`: checklist key, read from `__checklists__` in context. |
-| `co_signature` | Pending U02 | |
-| `compliance` | Rejected | |
-| `custom_webhook` | Rejected | |
+| `co_signature` | Executes | `signers`: verified signatures in `context.__signatures__`. |
+| `compliance` | Executes | `regime`, optional `evidence_key`; reads verified evidence in `context.__compliance__`. |
+| `custom_webhook` | Executes | `url` (`https://` or `webhook://`), `method`, `timeout_seconds`, `projection_paths`; calls host `WebhookPort`. |
 
-Gate fields `policy` and `task_kind` are accepted by the model but the gate
-evaluator does not read them.
+Gate field `policy` drives the `approval` policies `1_of_1`, `2_of_2`,
+`n_of_m` (with `n` and `m`), and `authority_tier`. Gate field `task_kind`
+filters documents for `documents_complete`. On other gate kinds both fields
+are rejected at validation.
 
 A gate that the engine cannot enforce is rejected at compile time rather than
 passing silently.

@@ -380,7 +380,23 @@ class InMemoryAnalytics:
 		self.events.append((event_name, dict(properties)))
 
 
+class FakeWebhookPort:
+    """Refusing-by-default webhook checker; tests set ``result`` to allow."""
+
+    def __init__(self, result: bool = False) -> None:
+        self.result = result
+        self.calls: list[dict[str, Any]] = []
+
+    async def check(self, *, url, method, headers, body, context) -> bool:
+        self.calls.append({
+            "url": url, "method": method, "headers": dict(headers),
+            "body": dict(body), "context": dict(context),
+        })
+        return self.result
+
+
 __all__ = [
+	"FakeWebhookPort",
 	"InMemoryAccessGrant",
 	"InMemoryAnalytics",
 	"InMemoryAuditSink",

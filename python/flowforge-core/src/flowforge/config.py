@@ -55,6 +55,7 @@ PORT_NAMES: tuple[str, ...] = (
 	"analytics",
 	"ai",
 	"task_inbox",
+	"webhook",
 )
 
 DEFAULT_PRODUCTION_REQUIRED_PORTS: tuple[str, ...] = (
@@ -93,6 +94,7 @@ class RuntimeConfig:
 	grants: Any = None
 	entity_registry: Any = None
 	tracing: Any = None
+	webhook: Any = None
 	analytics: Any = None
 	task_inbox: Any = None
 	ai: Any = None
@@ -258,7 +260,7 @@ def reset_to_fakes() -> None:
 	from .compiler.catalog import EntityRegistry as _Reg
 
 	global tenancy, rbac, audit, outbox, documents, money, settings, signing
-	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics, task_inbox, ai
+	global notification, rls, metrics, tasks, grants, entity_registry, tracing, analytics, task_inbox, ai, webhook
 
 	tenancy = _f.InMemoryTenancy()
 	rbac = _f.InMemoryRbac()
@@ -276,5 +278,6 @@ def reset_to_fakes() -> None:
 	entity_registry = _Reg()
 	tracing = _f.NoopTracing()
 	analytics = _f.InMemoryAnalytics()
+	webhook = _f.FakeWebhookPort()
 	task_inbox = None
 	ai = None

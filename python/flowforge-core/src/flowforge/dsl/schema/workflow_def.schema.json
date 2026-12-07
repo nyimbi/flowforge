@@ -208,6 +208,16 @@
     "gate": {
       "additionalProperties": false,
       "properties": {
+        "evidence_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "expr": {},
         "kind": {
           "enum": [
@@ -221,14 +231,63 @@
             "expr"
           ]
         },
+        "m": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method": {
+          "default": "POST",
+          "enum": [
+            "GET",
+            "POST"
+          ]
+        },
+        "n": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "permission": {
           "type": "string"
         },
         "policy": {
           "type": "string"
         },
+        "projection_paths": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "ref": {
           "type": "string"
+        },
+        "regime": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "signers": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "subject_id": {
           "type": "string"
@@ -241,6 +300,22 @@
         },
         "tier": {
           "type": "integer"
+        },
+        "timeout_seconds": {
+          "default": 5,
+          "maximum": 30,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

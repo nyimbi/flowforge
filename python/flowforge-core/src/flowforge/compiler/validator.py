@@ -271,14 +271,20 @@ def _expr_invokes_lookup(expr: Any) -> bool:
 	return False
 
 
-# Gates the engine evaluates (fail-closed at runtime). policy/custom_webhook
-# have no implementation and are rejected until wired.
+# Gates the engine evaluates (fail-closed at runtime).
 _ENGINE_SUPPORTED_GATES = {
 	"permission",
 	"expr",
 	"documents_complete",
 	"approval",
 	"checklist_complete",
+	"co_signature",
+	"compliance",
+	"custom_webhook",
+}
+_COMPLIANCE_REGIMES = {
+	"GDPR", "SOX", "HIPAA", "PCI-DSS", "ISO27001", "SOC2",
+	"NIST-800-53", "CCPA",
 }
 
 
@@ -302,6 +308,33 @@ def _check_gates_enforceable(wd: WorkflowDef, report: ValidationReport) -> None:
 			if g.kind == "expr" and g.expr is None:
 				report.errors.append(
 					f"transition {t.id!r} gate[{i}] expr gate requires 'expr'"
+				)
+			if g.kind == "co_signature" and not g.signers:
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] co_signature requires signers"
+				)
+			if g.kind == "compliance" and g.regime not in _COMPLIANCE_REGIMES:
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] unknown compliance regime: {g.regime}"
+				)
+			if g.kind == "custom_webhook":
+				if not g.url or not (
+					g.url.startswith("https://") or g.url.startswith("webhook://")
+				):
+					report.errors.append(
+						f"transition {t.id!r} gate[{i}] webhook url must be https or webhook://"
+					)
+				if not 1 <= g.timeout_seconds <= 30:
+					report.errors.append(
+						f"transition {t.id!r} gate[{i}] webhook timeout must be 1..30"
+					)
+			if g.policy and g.kind != "approval":
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] policy only valid on approval gates"
+				)
+			if g.task_kind and g.kind != "documents_complete":
+				report.errors.append(
+					f"transition {t.id!r} gate[{i}] task_kind only valid on documents_complete gates"
 				)
 
 
