@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "FlowForge Tasks",
+    "slug": "flowforge-tasks",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "flowforge",
+    "userInterfaceStyle": "automatic",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.flowforge.tasks" },
+    "android": { "package": "dev.flowforge.tasks" },
+    "plugins": ["expo-router"]
+  }
+}

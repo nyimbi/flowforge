@@ -1,0 +1,35 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: flowforgetenants.flowforge.dev
+spec:
+  group: flowforge.dev
+  names:
+    kind: FlowForgeTenant
+    plural: flowforgetenants
+    singular: flowforgetenant
+  scope: Namespaced
+  versions:
+    - name: v1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [tenantId, plan, signingSecretRef]
+              properties:
+                tenantId: { type: string }
+                plan: { type: string, enum: [starter, team, enterprise] }
+                databaseRef: { type: string }
+                redisRef: { type: string }
+                signingSecretRef: { type: string }
+                resourceQuota: { type: string }
+            status:
+              type: object
+              properties:
+                phase: { type: string }
+                conditions: { type: array, items: { type: string } }
+                endpoint: { type: string }

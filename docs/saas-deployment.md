@@ -37,9 +37,28 @@ deployment. Combine them: run two replica sets and flip
 4. Enable telemetry with explicit consent (`docs/audit/ux-excellence.md`).
 5. Run `bash scripts/check_all.sh` and `make audit-2026` in CI.
 
+## Hosted control plane building blocks
+
+`deploy/operator/` defines a `FlowForgeTenant` CRD and an idempotent
+reconciler that namespaces each tenant, references (never copies) its
+signing secret, deploys a pinned API image, and compensates by deleting
+partially created resources. `deploy/helm/flowforge/values.saas.yaml`
+sets hosted autoscaling, ingress and Stripe metering defaults.
+`tests/audit_2026/test_saas_operator.py` validates the CRD, values and
+reconcile/compensate behaviour with an in-memory Kubernetes client.
+
+`js/flowforge-mobile-native/` contains the Expo/React Native task client and
+EAS build/submit configuration that shares the offline queue contract with
+the PWA.
+
 ## What is not provided
 
 A managed, vendor-hosted SaaS (account provisioning, billing, hosted
 control plane, SLA and on-call) requires infrastructure and credentials
-that are outside this repository. The manifests above are the deployable
-path a host operates; they are not a claim of a managed offering.
+that are outside this repository.
+
+`BLOCKED_ON`: a cloud account with Kubernetes access, a DNS domain and
+wildcard certificate, Stripe credentials, Apple Developer and Google Play
+accounts, `EXPO_TOKEN`, and an on-call roster. The local code and manifests
+are complete and tested; no public tenant, store listing or invoice is
+claimed until those inputs are supplied and a real deployment is observed.

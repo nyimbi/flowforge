@@ -1,0 +1,23 @@
+{
+  "name": "@flowforge/mobile-native",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "build:production": "eas build --platform all --profile production",
+    "submit": "eas submit --platform all --profile production"
+  },
+  "dependencies": {
+    "expo": "~54.0.0",
+    "expo-router": "~54.0.0",
+    "react": "19.0.0",
+    "react-native": "0.81.0",
+    "@react-native-async-storage/async-storage": "^2.0.0",
+    "@react-native-community/netinfo": "^11.0.0"
+  },
+  "devDependencies": {
+    "eas-cli": "^16.0.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,15 @@
+replicaCount: 3
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 20
+  targetCPU: 65
+app:
+  module: my_host.app:app
+  signingSecretName: flowforge-tenant-signing
+ingress:
+  enabled: true
+  domain: flowforge.example
+billing:
+  provider: stripe
+  meter: flowforge_active_instances
