@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { JobMap } from "./JobMap.js";
+import { ConnectorPanel } from "./ConnectorPanel.js";
 import { layoutJobMap, type JobMapLayout } from "./layout.js";
 import type {
 	DataSensitivity,
@@ -99,6 +100,7 @@ export interface JtbdEditorProps {
 	onChange?: (bundle: JtbdBundle) => void;
 	withReactFlow?: boolean;
 	className?: string;
+	connectorApi?: import("./ConnectorPanel.js").ConnectorApi;
 }
 
 type LayoutState =
@@ -429,6 +431,7 @@ export const JtbdEditor = ({
 	onChange,
 	withReactFlow = true,
 	className,
+	connectorApi,
 }: JtbdEditorProps): JSX.Element => {
 	const [draftBundle, setDraftBundle] = useState<JtbdBundle>(bundle);
 	const [selectedJtbdId, setSelectedJtbdId] = useState<string | null>(null);
@@ -438,6 +441,7 @@ export const JtbdEditor = ({
 	const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(() =>
 		validateJtbdBundle(bundle),
 	);
+	const [showConnectors, setShowConnectors] = useState(false);
 	const [layoutAttempt, setLayoutAttempt] = useState(0);
 	const [layoutState, setLayoutState] = useState<LayoutState>({ status: "loading" });
 	const [focusJtbdId, setFocusJtbdId] = useState<string | null>(null);
@@ -628,6 +632,11 @@ export const JtbdEditor = ({
 				<button type="button" onClick={handleExportJson} style={styles.button}>
 					Export JSON
 				</button>
+				{connectorApi ? (
+					<button type="button" onClick={() => setShowConnectors((value) => !value)}>
+						Connectors
+					</button>
+				) : null}
 			</div>
 
 			<div style={styles.workspace}>
@@ -654,6 +663,13 @@ export const JtbdEditor = ({
 						<JobMap
 							bundle={draftBundle}
 							withReactFlow={withReactFlow}
+							onReorder={(orderedIds) => {
+								const byId = new Map(draftBundle.jtbds.map((spec) => [spec.id, spec]));
+								const next = { ...draftBundle, jtbds: orderedIds
+									.map((id) => byId.get(id)).filter((spec) => spec !== undefined) };
+								setDraftBundle(next);
+								onChange?.(next);
+							}}
 							onSelectJtbd={(jtbdId) => {
 								setSelectedJtbdId(jtbdId);
 								setSelectedDependencyId(null);
@@ -863,6 +879,9 @@ export const JtbdEditor = ({
 						Re-validate
 					</button>
 				</div>
+				{showConnectors && connectorApi ? (
+					<ConnectorPanel api={connectorApi} />
+				) : null}
 				{validationCollapsed ? null : validationIssues.length === 0 ? (
 					<div style={styles.validBanner}>✓ No validation issues</div>
 				) : (

@@ -214,3 +214,11 @@ function topologicalColumns(
 	}
 	return { columns, cyclic };
 }
+
+/** Move one JTBD id to a target index without mutating the input. */
+export function reorderJobIds(ids: string[], movingId: string, targetIndex: number): string[] {
+  if (!ids.includes(movingId)) return [...ids];
+  const remaining = ids.filter((id) => id !== movingId);
+  const index = Math.max(0, Math.min(targetIndex, remaining.length));
+  return [...remaining.slice(0, index), movingId, ...remaining.slice(index)];
+}

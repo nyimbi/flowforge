@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { JtbdEditor, validateJtbdBundle } from "../src/Editor.js";
+import { reorderJobIds } from "../src/layout.js";
 import { sampleBundle } from "../src/fixtures.js";
 import type { JtbdBundle } from "../src/types.js";
 
@@ -246,4 +247,14 @@ describe("JtbdEditor authoring", () => {
 		expect(onChange.mock.lastCall?.[0].jtbds).toHaveLength(1);
 		expect(onChange.mock.lastCall?.[0].jtbds[0]?.id).toBe("job_1");
 	});
+});
+
+describe("job reordering", () => {
+  it("moves an id to a target index without mutating input", () => {
+    const ids = ["a", "b", "c"];
+    expect(reorderJobIds(ids, "a", 2)).toEqual(["b", "c", "a"]);
+    expect(reorderJobIds(ids, "c", -5)).toEqual(["c", "a", "b"]);
+    expect(reorderJobIds(ids, "missing", 0)).toEqual(ids);
+    expect(ids).toEqual(["a", "b", "c"]);
+  });
 });

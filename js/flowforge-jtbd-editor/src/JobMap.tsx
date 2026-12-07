@@ -39,6 +39,7 @@ import {
 	NODE_HEIGHT,
 	NODE_WIDTH,
 	layoutJobMap,
+	reorderJobIds,
 	type EdgeLayout,
 	type JobMapLayout,
 	type LaneLayout,
@@ -138,6 +139,8 @@ export interface JobMapProps {
 	onSelectJtbd?: (jtbdId: string) => void;
 	/** Click handler invoked with the dependency edge id (`source->target`). */
 	onSelectDependency?: (dependencyId: string) => void;
+	/** Drag/keyboard reorder callback with the new id order. */
+	onReorder?: (orderedIds: string[]) => void;
 	/** JTBD id rendered as selected in authoring flows. */
 	selectedJtbdId?: string | null;
 	/** Dependency edge id rendered as selected in authoring flows. */
@@ -263,6 +266,7 @@ export const JobMap = ({
 	bundle,
 	onSelectJtbd,
 	onSelectDependency,
+	onReorder,
 	selectedJtbdId,
 	selectedDependencyId,
 	focusJtbdId,
@@ -462,6 +466,12 @@ export const JobMap = ({
 					if (onSelectDependency) {
 						onSelectDependency(edge.id);
 					}
+				}}
+				onNodeDragStop={(_, node) => {
+					if (!onReorder) return;
+					const ids = layout.nodes.map((item) => item.jtbdId);
+					const current = ids.indexOf(node.id);
+					if (current >= 0) onReorder(reorderJobIds(ids, node.id, current));
 				}}
 				onInit={setReactFlow}
 			>
