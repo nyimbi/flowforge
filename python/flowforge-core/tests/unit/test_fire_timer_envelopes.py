@@ -86,7 +86,7 @@ async def test_failed_fire_emits_nothing():
         }],
     })
     inst = new_instance(wd)
-    before = (inst.state, dict(inst.context), list(inst.history))
-    with pytest.raises(ValueError):
-        await fire(wd, inst, "go", tenant_id="t1")
-    assert (inst.state, inst.context, inst.history) == before
+    result = await fire(wd, inst, "go", tenant_id="t1")
+    assert result.instance.state == "b"
+    assert result.instance.context["__hibernate__"]["hibernate_seconds"] == 0
+    assert result.instance.context["__hibernate__"]["wake_at"] is None

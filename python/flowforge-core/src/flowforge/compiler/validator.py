@@ -63,21 +63,6 @@ def _check_schema(data: dict[str, Any], report: ValidationReport) -> None:
 		report.errors.append(f"schema at {path}: {err.message}")
 
 
-# State kinds that imply engine-owned behavior not yet implemented.
-# P2-9: reject to avoid silent acceptance of workflows that can never progress.
-_UNIMPLEMENTED_STATE_KINDS = {
-	"hibernate",
-}
-
-
-def _check_state_kinds(wd: WorkflowDef, report: ValidationReport) -> None:
-	for st in wd.states:
-		if st.kind in _UNIMPLEMENTED_STATE_KINDS:
-			report.errors.append(
-				f"state {st.name!r} has kind {st.kind!r} which is declared but not implemented by the engine"
-			)
-
-
 def _check_wait_and_map_states(wd: WorkflowDef, report: ValidationReport) -> None:
 	"""Structural rules for parallel_map, timer, signal_wait, and subworkflow.
 
@@ -201,17 +186,34 @@ def _check_subworkflow_cycle(wd: WorkflowDef, report: ValidationReport) -> None:
 			report.errors.append(f"subworkflow cycle: {s.name!r} -> {wd.key!r}")
 
 
-_UNIMPLEMENTED_EFFECT_KINDS = {"hibernate"}
+def _check_hibernate_fields(wd: WorkflowDef, report: ValidationReport) -> None:
+	"""Hibernate fields are only meaningful on hibernate states and effects."""
+	for st in wd.states:
+		if st.hibernate_seconds is not None:
+			if st.kind != "hibernate":
+				report.errors.append(
+					f"state {st.name!r}: hibernate_seconds only allowed on hibernate states"
+				)
+			elif st.hibernate_seconds < 0:
+				report.errors.append(
+					f"state {st.name!r}: hibernate_seconds must be non-negative"
+				)
+	for t in wd.transitions:
+		for i, e in enumerate(t.effects):
+			if e.hibernate_seconds is not None:
+				if e.kind != "hibernate":
+					report.errors.append(
+						f"transition {t.id!r} effect[{i}]: hibernate_seconds only allowed on hibernate effects"
+					)
+				elif e.hibernate_seconds < 0:
+					report.errors.append(
+						f"transition {t.id!r} effect[{i}]: hibernate_seconds must be non-negative"
+					)
 
 
 def _check_effects(wd: WorkflowDef, report: ValidationReport) -> None:
-	"""Reject effect kinds that parse but are not implemented by the engine."""
-	for t in wd.transitions:
-		for i, e in enumerate(t.effects):
-			if e.kind in _UNIMPLEMENTED_EFFECT_KINDS:
-				report.errors.append(
-					f"transition {t.id!r} effect[{i}] kind {e.kind!r} is declared but not implemented by the engine"
-				)
+	"""Validate effects grouped by kind."""
+	_check_hibernate_fields(wd, report)
 
 
 def _check_expr_arity(wd: WorkflowDef, report: ValidationReport) -> None:
@@ -369,7 +371,6 @@ def validate(data: dict[str, Any] | WorkflowDef, *, strict: bool = False) -> Val
 				raise ValidationError(report.errors[-1]) from exc
 			return report
 
-	_check_state_kinds(wd, report)
 	_check_wait_and_map_states(wd, report)
 	_check_state_topology(wd, report)
 	_check_priorities(wd, report)

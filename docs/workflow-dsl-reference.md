@@ -68,7 +68,7 @@ Status values used below:
 | `signal_wait` | Executes | Waits for an external event named by `signal_name`. See [Wait and fan-out states](#wait-and-fan-out-states). |
 | `subworkflow` | Executes | Waits for a child workflow named by `subworkflow_key`. See [Wait and fan-out states](#wait-and-fan-out-states). |
 | `ai_call` | Executes | Calls a governed model and waits for `ai_result` or `ai_failed`. See [AI calls](#ai-calls). |
-| `hibernate` | Rejected | Long-running suspension. The helper in `engine/hibernate.py` is not wired into the fire path. |
+| `hibernate` | Executes | Long-running suspension. Entering the state writes `__hibernate__` and arms a wake timer; only the `wake` event releases it. |
 
 The `start_subworkflow` effect is a separate, fire-and-forget request to start
 a child. Use the `subworkflow` state kind when the parent must wait for the
@@ -239,7 +239,7 @@ same operator set is implemented in TypeScript and checked for parity by
 | `documents_complete` | Executes | `subject_kind`, `subject_id` (defaults to the instance). |
 | `approval` | Executes | `tier`, `ref`: approval tier or reference. |
 | `checklist_complete` | Executes | `ref`: checklist key, read from `__checklists__` in context. |
-| `co_signature` | Rejected | |
+| `co_signature` | Pending U02 | |
 | `compliance` | Rejected | |
 | `custom_webhook` | Rejected | |
 
@@ -264,7 +264,7 @@ passing silently.
 | `http_call` | Executes | Emits a `wf.http_call` outbox envelope for `url`. |
 | `fork_items` | Executes | Evaluates `expr` to a list and emits one outbox row per item, each with `index` and `total`. A non-list result raises. |
 | `ai_call` | Executes | Emits `wf.ai.call` using the `ai` config. See [AI calls](#ai-calls). |
-| `hibernate` | Rejected | |
+| `hibernate` | Executes | Writes `__hibernate__` context and emits `wf.timer.armed` when `hibernate_seconds > 0`. |
 
 Effect field `retry` (`RetryPolicy`) is accepted by the model and schema, but
 no engine or worker code reads it. Use the top-level `execution` policy for

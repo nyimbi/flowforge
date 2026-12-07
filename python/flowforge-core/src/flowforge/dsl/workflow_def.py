@@ -185,6 +185,7 @@ class Effect(BaseModel):
 	url: str | None = None
 	retry: RetryPolicy | None = None
 	ai: Any = None
+	hibernate_seconds: int | None = None
 
 	@model_validator(mode="after")
 	def _ai_call_spec_valid(self) -> "Effect":

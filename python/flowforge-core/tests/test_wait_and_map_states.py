@@ -399,12 +399,17 @@ def test_valid_definitions_of_each_kind_pass_validation(build):
 	assert validate(build().model_dump(mode="json", exclude_none=True)).errors == []
 
 
-def test_hibernate_state_is_still_rejected():
+def test_hibernate_state_is_now_supported():
 	raw = _timer_wd().model_dump(mode="json", exclude_none=True)
 	raw["states"][1]["kind"] = "hibernate"
 	raw["states"][1].pop("timer_seconds", None)
+	raw["states"][1]["hibernate_seconds"] = 60
+	raw["transitions"] = [
+		{"id": "t1", "from_state": "a", "to_state": "b", "event": "go"},
+		{"id": "t2", "from_state": "b", "to_state": "b", "event": "wake"},
+	]
 	errors = validate(raw).errors
-	assert any("'hibernate' which is declared but not implemented" in e for e in errors)
+	assert not any("declared but not implemented" in e for e in errors)
 
 
 @pytest.mark.parametrize(

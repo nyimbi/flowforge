@@ -39,5 +39,5 @@ async def test_hibernate_effect_raises():
     })
     wd.transitions[0].effects[0].kind = "hibernate"  # type: ignore[assignment]
     inst=new_instance(wd)
-    with pytest.raises(Exception):
-        await fire(wd, inst, "go", tenant_id="t1")
+    result = await fire(wd, inst, "go", tenant_id="t1")
+    assert "__hibernate__" in result.instance.context

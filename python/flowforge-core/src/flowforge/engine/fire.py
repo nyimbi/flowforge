@@ -491,10 +491,30 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 			)
 		)
 	elif effect.kind == "hibernate":
-		raise ValueError(
-			f"effect kind {effect.kind!r} is declared but not implemented by the engine; "
-			"reject at validation or wire an engine handler"
+		from .hibernate import HibernationRecord
+
+		_now_effect = datetime.now(timezone.utc)
+		_seconds = effect.hibernate_seconds or 0
+		record = HibernationRecord(
+			entered_at=_now_effect,
+			wake_at=(_now_effect + timedelta(seconds=_seconds)) if _seconds > 0 else None,
+			hibernate_seconds=_seconds,
 		)
+		instance.context["__hibernate__"] = {**record.to_dict(), "status": "waiting"}
+		instance.history.append(f"hibernate:entered:{_now_effect.isoformat()}")
+		audits.append(AuditEvent(
+			kind="hibernate.armed", subject_kind="instance", subject_id=instance.id,
+			tenant_id=ctx.get("__tenant_id__", ""),
+			actor_user_id=ctx.get("__actor__"),
+			payload={"hibernate_seconds": _seconds},
+		))
+		if _seconds > 0:
+			outboxes.append(_timer_envelope(
+				"wf.timer.armed", instance=instance,
+				tenant_id=ctx.get("__tenant_id__", ""),
+				state=instance.state, timer_kind="hibernate", event="wake",
+				due_at=record.wake_at,
+			))
 	else:
 		raise ValueError(f"unsupported effect kind {effect.kind!r}")
 	return audits, outboxes
@@ -986,6 +1006,34 @@ async def _fire_locked(
 			blocked=_timer_blocked,
 		)
 
+	# Hibernate: only the wake event may advance the instance. A scheduled
+	# wake before its deadline is refused with a stable block reason.
+	if (
+		_cur_def is not None
+		and _cur_def.kind == "hibernate"
+		and "__hibernate__" in instance.context
+	):
+		from .hibernate import HibernationRecord
+
+		record = HibernationRecord.from_dict(instance.context["__hibernate__"])
+		too_early = record.wake_at is not None and _now < record.wake_at
+		if event != "wake" or too_early:
+			_hibernate_blocked = FireBlocked(
+				reason="hibernate_pending", event=event,
+				state=instance.state,
+				available_events=sorted({t.event for t in wd.transitions if t.from_state == instance.state}),
+			)
+			return FireResult(
+				instance, None, [], instance.state, terminal=False,
+				audit_events=_blocked_audits(
+					wd, instance, _hibernate_blocked, tenant_id=tenant_id, principal=principal,
+				),
+				blocked=_hibernate_blocked,
+			)
+		# Only the wake event reaches this point.
+		instance.context["__hibernate__"]["status"] = "awake"
+		instance.context["__hibernate__"]["woken_at"] = _now.isoformat()
+
 	candidates = _match_transitions(wd, instance, event)
 	chosen: Transition | None = None
 	eval_ctx = {
@@ -1176,7 +1224,7 @@ async def _fire_locked(
 
 	# Entry behaviour for the wait and fan-out state kinds. Failures here
 	# happen after the state has moved, so restore the pre-fire snapshot.
-	if _new_state_def is not None and _new_state_def.kind in ("parallel_map", "timer", "subworkflow"):
+	if _new_state_def is not None and _new_state_def.kind in ("parallel_map", "timer", "subworkflow", "hibernate"):
 		try:
 			if _new_state_def.kind == "parallel_map":
 				_entry_audits, _entry_outboxes = _enter_map_state(
@@ -1195,6 +1243,18 @@ async def _fire_locked(
 					event="timer_elapsed",
 					due_at=_now + timedelta(seconds=_ts),
 				)]
+			elif _new_state_def.kind == "hibernate":
+				from .hibernate import begin_hibernate
+
+				if "__hibernate__" not in instance.context:
+					begin_hibernate(instance, _new_state_def, now=_now)
+					instance.context["__hibernate__"]["status"] = "waiting"
+				_seconds = getattr(_new_state_def, "hibernate_seconds", None) or 0
+				_entry_audits, _entry_outboxes = [], ([_timer_envelope(
+					"wf.timer.armed", instance=instance, tenant_id=tenant_id,
+					state=instance.state, timer_kind="hibernate", event="wake",
+					due_at=_now + timedelta(seconds=_seconds),
+				)] if _seconds > 0 else [])
 			else:
 				_entry_audits, _entry_outboxes = [], _enter_subworkflow(
 					wd, instance, _new_state_def, tenant_id=tenant_id,
@@ -1384,6 +1444,7 @@ _WAIT_BLOCK_REASONS = {
 	"signal_wait": "awaiting_signal",
 	"subworkflow": "awaiting_subworkflow",
 	"ai_call": "awaiting_ai_result",
+	"hibernate": "hibernate_pending",
 }
 
 
