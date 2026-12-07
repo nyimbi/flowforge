@@ -2,10 +2,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { useEffect, useState } from "react";
 import { Button, FlatList, Text, View } from "react-native";
+import { enqueueIn, readQueueFrom } from "@flowforge/mobile/queue";
 
 type Task = { id: string; title: string; state: string; assignee: string | null };
 
-const QUEUE_KEY = "flowforge.mobile.queue.v1";
+const storage = {
+  getItem: (key: string) => AsyncStorage.getItem(key),
+  setItem: (key: string, value: string) => AsyncStorage.setItem(key, value),
+  removeItem: (key: string) => AsyncStorage.removeItem(key),
+};
 
 export default function TasksScreen() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -19,16 +24,13 @@ export default function TasksScreen() {
 
   useEffect(() => {
     void (async () => {
-      const raw = await AsyncStorage.getItem(QUEUE_KEY);
-      setPending(raw ? JSON.parse(raw).length : 0);
+      const items = await readQueueFrom(storage);
+      setPending(items.length);
     })();
   }, [tasks]);
 
   const queue = async (kind: "claim" | "complete", taskId: string) => {
-    const raw = await AsyncStorage.getItem(QUEUE_KEY);
-    const items = raw ? JSON.parse(raw) : [];
-    items.push({ id: `${Date.now()}-${taskId}`, kind, taskId, payload: {}, createdAt: Date.now() });
-    await AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+    const items = await enqueueIn(storage, { kind, taskId }, Date.now());
     setPending(items.length);
   };
 

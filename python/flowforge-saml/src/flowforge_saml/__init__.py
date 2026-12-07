@@ -8,9 +8,12 @@ from .assertion import (
     verify_assertion,
 )
 from .config import SamlConfig
+from .router import build_saml_router, config_from_env
 from .extractor import SamlPrincipalExtractor
 
 __all__ = [
+	"build_saml_router",
+	"config_from_env",
     "FederationError",
     "SamlConfig",
     "SamlPrincipalExtractor",

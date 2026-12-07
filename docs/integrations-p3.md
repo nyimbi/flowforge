@@ -69,3 +69,20 @@ certificate; no live IdP is required for verification.
 
 Production federation still needs a tenant IdP entity id, SSO URL, signing
 certificate and audience, which are host configuration, not repository data.
+
+## SAML HTTP surface
+
+`flowforge_saml.build_saml_router(config, acs_url)` mounts
+`GET /saml/metadata` and `POST /saml/acs`. The latter verifies the
+POST-bound assertion, checks issuer/audience/time/replay, and returns the
+mapped principal. `config_from_env()` reads host configuration from
+`FF_SAML_ISSUER`, `FF_SAML_IDP_ENTITY_ID`, `FF_SAML_IDP_SSO_URL`,
+`FF_SAML_AUDIENCE`, and either `FF_SAML_CERTIFICATE_PEM` or
+`FF_SAML_CERTIFICATE_PATH`. A real IdP configuration is still supplied by
+the host.
+
+## Shared mobile queue
+
+`js/flowforge-mobile/src/queue.ts` is the framework-agnostic action queue
+used by both the PWA and the Expo native client. It accepts any
+`StorageLike` implementation (browser `localStorage` or `AsyncStorage`).
