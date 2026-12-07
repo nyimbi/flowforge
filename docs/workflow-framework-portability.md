@@ -1,4 +1,4 @@
-# Workflow Framework Portability — `flowforge`
+# Workflow Framework Portability - `flowforge`
 
 Companion to `docs/workflow-ed.md` (capability spec) and
 `docs/workflow-ed-arch.md` (UMS-specific architecture). This doc extends
@@ -6,7 +6,7 @@ the architecture for **portable extraction**: the designer + runtime as a
 reusable framework (`flowforge`) plus a **JTBD-driven app generator** that
 emits a full project skeleton from Jobs-To-Be-Done specs.
 
-> Scope: docs only — no code in `backend/` or `frontend/` is modified.
+> Scope: docs only - no code in `backend/` or `frontend/` is modified.
 > All UMS code paths are absolute (`backend/app/...`,
 > `frontend/src/...`).
 
@@ -22,9 +22,9 @@ the same engine + designer. Three options:
 
 | Option | Cost | Drift risk |
 |---|---|---|
-| Copy `app/workflows_v2/` per project | low up-front | high — fixes diverge in weeks |
-| Vendor as git submodule | medium | medium — host-specific patches accrete |
-| Publish as packaged framework with pluggable host adapters | high one-off | low — semver gates BC |
+| Copy `app/workflows_v2/` per project | low up-front | high - fixes diverge in weeks |
+| Vendor as git submodule | medium | medium - host-specific patches accrete |
+| Publish as packaged framework with pluggable host adapters | high one-off | low - semver gates BC |
 
 This doc commits to option 3.
 
@@ -36,14 +36,14 @@ release). Below, package names use that prefix.
 ### 1.2 Non-goals (to keep extraction tractable)
 
 - BPMN XML import/export (DSL is the public surface).
-- Multiple runtime languages — Python backend stays.
+- Multiple runtime languages - Python backend stays.
 - Dropping Postgres dependency in v1 (multi-DB tracked in §13 risks).
 - Replacing Next.js as the reference frontend (other frameworks are
   consumers of `@flowforge/renderer` only).
 
 ---
 
-## 2. Decoupling Strategy — UMS Assumptions → Pluggable Interfaces
+## 2. Decoupling strategy: UMS assumptions to pluggable interfaces
 
 Each row below identifies one UMS-specific assumption baked into the
 current `backend/app/workflows_v2/` design, the **interface contract**
@@ -57,20 +57,20 @@ in a sibling adapter package, and the **host plug-in surface**.
 | 3 | Audit hash chain via `audit_events` table + `app.audit.service.record` | `backend/app/audit/service.py:116` | `AuditSink` ABC: `record(event: AuditEvent)`, `verify_chain(range)`, `redact(paths, reason)` | `flowforge-audit-pg` (hash chain default), `flowforge-audit-loki` (append-only log shipper), `flowforge-audit-noop` | Single registration; engine never writes audit rows directly |
 | 4 | Outbox handlers via `app.workers.outbox_worker.HANDLERS` dict | `backend/app/workers/outbox_worker.py:55` | `OutboxRegistry` ABC: `register(kind, handler)`, `dispatch(envelope)`; `OutboxEnvelope` dataclass | `flowforge-outbox-pg` (existing pattern, dramatiq actor), `flowforge-outbox-temporal`, `flowforge-outbox-celery` | Host calls `outbox.register("wf.notify", my_handler)` |
 | 5 | Document subsystem (av/ocr/storage/retention) | `backend/app/documents/` | `DocumentPort` ABC: `list_for_subject(subject_id, kinds)`, `attach(subject_id, doc_id)`, `get_classification(doc_id)`, `freshness_days(doc_id)` | `flowforge-documents-noop` (returns empty), `flowforge-documents-s3` (S3 + magic-bytes) | Host implements the 4 methods or installs adapter |
-| 6 | FX/money via `app.platform.fx` and `app.money` | `backend/app/money/`, `backend/app/platform/fx/` | `MoneyPort` ABC: `convert(amount, from, to, at)`, `format(amount, currency, locale)` | `flowforge-money-static` (config rates), `flowforge-money-ecb` (live ECB feed) | Optional — only if DSL uses `convert_currency` |
+| 6 | FX/money via `app.platform.fx` and `app.money` | `backend/app/money/`, `backend/app/platform/fx/` | `MoneyPort` ABC: `convert(amount, from, to, at)`, `format(amount, currency, locale)` | `flowforge-money-static` (config rates), `flowforge-money-ecb` (live ECB feed) | Optional - only if DSL uses `convert_currency` |
 | 7 | Settings registry | `backend/app/platform/settings/` | `SettingsPort` ABC: `get(key)`, `set(key, value, signed_by)`, `register(spec)` | `flowforge-settings-pg`, `flowforge-settings-env` (read-only) | Setting keys namespaced `flowforge.*` |
 | 8 | Signing (HSM-backed) for elevation log + webhooks | `backend/app/platform/signing.py` | `SigningPort` ABC: `sign_payload(bytes) -> bytes`, `verify(payload, sig, key_id)`, `current_key_id()` | `flowforge-signing-hmac` (dev), `flowforge-signing-kms` (AWS), `flowforge-signing-vault` | Mandatory in prod; framework refuses elevation without it |
 | 9 | Notification channel router | `backend/app/notifications/transports/` | `NotificationPort` ABC: `render(template, locale, ctx)`, `send(channel, recipient, rendered)`, `register_template(spec)` | `flowforge-notify-noop`, `flowforge-notify-mailgun`, `flowforge-notify-multichannel` (in-app + email + slack + webhook) | Host registers templates at startup; channel selection per recipient pref |
-| 10 | RLS GUC pattern (`app.tenant_id`, `app.elevated`) | `backend/app/db/lifecycle.py:71`, alembic `20260424_0001_cut1_core.py:64` | `RlsBinder` ABC: `bind(session, ctx)`; `ctx` carries tenant + elevation + actor | `flowforge-rls-pg` (default — emits `set_config()` calls), `flowforge-rls-noop` (single-tenant SQLite) | Plugged through `TenancyResolver`; alembic templates ship `flowforge_rls_template.py.mako` |
+| 10 | RLS GUC pattern (`app.tenant_id`, `app.elevated`) | `backend/app/db/lifecycle.py:71`, alembic `20260424_0001_cut1_core.py:64` | `RlsBinder` ABC: `bind(session, ctx)`; `ctx` carries tenant + elevation + actor | `flowforge-rls-pg` (default - emits `set_config()` calls), `flowforge-rls-noop` (single-tenant SQLite) | Plugged through `TenancyResolver`; alembic templates ship `flowforge_rls_template.py.mako` |
 | 11 | FastAPI integration (routers, deps, CSRF, cookie auth) | `app/main.py`, `app/auth/middleware.py` | `WebAdapter` ABC: `mount_routers(app)`, `auth_dep`, `csrf_dep` | `flowforge-fastapi` (default), `flowforge-litestar`, `flowforge-starlette` | Framework engine has zero web dependencies; adapter is opt-in |
 | 12 | Alembic conventions (numbered `YYYYMMDD_NNNN_*` files, `ums.` schema) | `backend/alembic/versions/` | `MigrationBundle` ABC: `apply(connection)`, `revision_id`, `dependencies` | `flowforge-alembic` provides one bundle per release; host wires into its own alembic chain | Host creates a thin per-release migration that calls `flowforge_alembic.upgrade(...)` |
-| 13 | Catalog-discoverable domain entities (`workflow_adapter` modules) | `backend/app/claims/workflow_adapter.py` (planned) | `EntityAdapter` Protocol: `create`, `update`, `lookup`, `compensations` | None default — host code | Host registers adapters via decorator: `@register_entity("claim")` |
+| 13 | Catalog-discoverable domain entities (`workflow_adapter` modules) | `backend/app/claims/workflow_adapter.py` (planned) | `EntityAdapter` Protocol: `create`, `update`, `lookup`, `compensations` | None default - host code | Host registers adapters via decorator: `@register_entity("claim")` |
 | 14 | Permission catalog seed shape | §20.8 | `PermissionSeed` dataclass + `PermissionCatalogPort` | `flowforge-rbac-*` impls | Host calls `register_permission(name, description)` at startup |
 | 15 | Threshold-alerts metric kinds | `backend/app/threshold_alerts/evaluator.py` | `MetricsPort`: `emit(name, value, labels)` | `flowforge-metrics-prometheus`, `flowforge-metrics-noop` | Optional |
-| 16 | Operational tasks integration ("workflow stuck" surfacing) | `backend/app/tasks/service.py` | `TaskTrackerPort`: `create_task(kind, ref, note)` | `flowforge-tasks-noop` | Optional — engine still emits diagnosis JSON regardless |
+| 16 | Operational tasks integration ("workflow stuck" surfacing) | `backend/app/tasks/service.py` | `TaskTrackerPort`: `create_task(kind, ref, note)` | `flowforge-tasks-noop` | Optional - engine still emits diagnosis JSON regardless |
 | 17 | SpiceDB grant fanout (delegations) | `backend/app/auth/spicedb.py` | `AccessGrantPort`: `grant(rel, until)`, `revoke(rel)` | `flowforge-grants-spicedb`, `flowforge-grants-noop` | Optional; engine no-ops if absent |
 
-### 2.1 Interface Boundary Diagram
+### 2.1 Interface boundary diagram
 
 ```mermaid
 flowchart LR
@@ -112,7 +112,7 @@ flowchart LR
   end
 ```
 
-### 2.2 Contract example — `RbacResolver`
+### 2.2 Contract example - `RbacResolver`
 
 ```python
 # flowforge-core/src/flowforge/ports/rbac.py
@@ -153,7 +153,7 @@ class UmsRbac:
 config.rbac = UmsRbac()
 ```
 
-### 2.3 Contract example — `RlsBinder`
+### 2.3 Contract example - `RlsBinder`
 
 ```python
 @runtime_checkable
@@ -211,11 +211,11 @@ engine code.
 
 | Package | Depends on | Responsibility |
 |---|---|---|
-| `@flowforge/types` | — | TS types generated from `flowforge-core/schema/*.json` (`pnpm gen:flowforge-types`) |
+| `@flowforge/types` | - | TS types generated from `flowforge-core/schema/*.json` (`pnpm gen:flowforge-types`) |
 | `@flowforge/renderer` | `react`, `react-hook-form`, `ajv`, `@flowforge/types` | `FormRenderer`, field components, validators |
 | `@flowforge/designer` | `reactflow`, `dagre`, `monaco-editor`, `zustand`, `@flowforge/renderer`, `@flowforge/types` | Canvas, property panel, form builder, simulation panel, diff viewer |
 | `@flowforge/runtime-client` | `@flowforge/types` | REST + WS client, `useTenantQueryKey`-style hook (host-pluggable) |
-| `@flowforge/step-adapters` | `@flowforge/renderer` | Generic step components (`ManualReviewStep`, `FormStep`, `DocumentReviewStep`) — host extends with domain-specific |
+| `@flowforge/step-adapters` | `@flowforge/renderer` | Generic step components (`ManualReviewStep`, `FormStep`, `DocumentReviewStep`) - host extends with domain-specific |
 
 ### 3.3 Source-tree shape (`flowforge-core` as exemplar)
 
@@ -321,9 +321,9 @@ This keeps generated apps reproducible while offering optional polish.
 
 ### 4.3 Per-JTBD output budget
 
-For one JTBD `claim_intake`, the generator emits ~12–15 files totalling
+For one JTBD `claim_intake`, the generator emits ~12-15 files totalling
 ~600 LOC of host code (see §6 for a full sample chain). For a bundle of
-N JTBDs the generator additionally emits 4–6 cross-cutting files
+N JTBDs the generator additionally emits 4-6 cross-cutting files
 (permission seeds, RBAC seed test, navigation index, JTBD glossary).
 
 ### 4.4 What the generator does NOT do
@@ -334,12 +334,12 @@ N JTBDs the generator additionally emits 4–6 cross-cutting files
 - It does not hand-craft expressions. Guards default to
   `{ "kind": "expr", "expr": true }` with a `// TODO(jtbd)` marker; the
   designer GUI is where humans refine them.
-- It does not configure secrets or deploy targets — those live in the
+- It does not configure secrets or deploy targets - those live in the
   generated `.env.example`.
 
 ---
 
-## 5. JTBD Spec Schema
+## 5. JTBD spec schema
 
 ### 5.1 JSON schema (single JTBD)
 
@@ -500,7 +500,7 @@ N JTBDs the generator additionally emits 4–6 cross-cutting files
 
 ### 5.3 Worked Examples
 
-#### Example A — Insurance claim intake
+#### Example A - Insurance claim intake
 
 ```yaml
 project:
@@ -546,7 +546,7 @@ jtbds:
       - { trigger: sla_breach, channel: slack, audience: claims_supervisor }
 ```
 
-#### Example B — Hiring recruitment pipeline
+#### Example B - Hiring recruitment pipeline
 
 ```yaml
 project: { name: ats-lite, package: ats, domain: hr, tenancy: single, currencies: [USD] }
@@ -589,7 +589,7 @@ jtbds:
     sla: { breach_seconds: 432000 }
 ```
 
-#### Example C — Building permit application
+#### Example C - Building permit application
 
 ```yaml
 project: { name: permits, package: permits, domain: gov, tenancy: multi, languages: [en, fr] }
@@ -627,7 +627,7 @@ jtbds:
       - { trigger: rejected, channel: email, audience: applicant }
 ```
 
-### 5.4 JTBD → DSL transform table
+### 5.4 JTBD to DSL transform table
 
 | JTBD field | Generates |
 |---|---|
@@ -712,7 +712,7 @@ my-app/
         └── claim_intake.spec.ts
 ```
 
-### 6.2 Sample generated chain — `claim_intake`
+### 6.2 Sample generated chain - `claim_intake`
 
 #### a) Alembic migration (`alembic/versions/0002_jtbd_claim_intake.py`)
 
@@ -996,18 +996,18 @@ export function ClaimStep(props: WorkflowStepProps) {
 
 ---
 
-## 7. Customisation Extension Points
+## 7. Customisation extension points
 
 | Area | Default | Override mechanism | Phase locked? |
 |---|---|---|---|
 | Domain hooks: `before_create`, `after_transition`, `on_compensate` | No-op | `@flowforge.hooks.on("after_transition", workflow_key="claim_intake")` decorator | Hot-reload OK |
 | Custom gates | 8 built-in (`permission`, `documents_complete`, `checklist_complete`, `approval`, `co_signature`, `compliance`, `custom_webhook`, `expr`) | `flowforge.gates.register("kyc_clear", evaluator_fn)` | Publish-time validated |
-| Custom expression operators | 100+ whitelisted | `flowforge.expr.register_op("cred_score", fn, signature=...)` — must be pure | Validator re-validates at publish |
+| Custom expression operators | 100+ whitelisted | `flowforge.expr.register_op("cred_score", fn, signature=...)` - must be pure | Validator re-validates at publish |
 | Branding tokens | Tailwind v4 default tokens | `frontend/src/styles/flowforge-theme.css` overrides via CSS custom properties (`--ff-color-primary`, `--ff-radius`, …) | Hot-reload |
 | Localisation | English only | External catalog at `frontend/locales/<lang>.json`; backend-side via `flowforge.i18n.register_catalog(lang, dict)` | i18n keyed by `form_spec_id.field_id.label` |
 | Environment config | `.env.example` skeleton | `app.config.py` reads via `flowforge.config.from_env(...)` | Restart |
 | Designer permissions | `workflow.designer.*` | Re-seed via `register_permission` with same names + scoped variants | Catalog-drift CI guard |
-| Adapter retention | All adapters required while def-version uses them (§17.8.3) | Cannot override — guard rejects PR | — |
+| Adapter retention | All adapters required while def-version uses them (§17.8.3) | Cannot override - guard rejects PR | - |
 | Step components | Generic `FormStep`, `ManualReviewStep`, `DocumentReviewStep` | Host registers in `frontend/src/lib/step-registry.ts`; framework reads via lazy import | Hot-reload |
 | WS reconnect strategy | Exp back-off 1→60s | `useFlowforgeWS({ backoff: customFn })` | Hot-reload |
 | Snapshot interval | 100 events | `flowforge.config.snapshot_interval = 50` | Restart |
@@ -1021,7 +1021,7 @@ export function ClaimStep(props: WorkflowStepProps) {
 Hooks fire in registration order, all in the **same DB transaction** as
 the firing transition (so they see committed state of effects within the
 plan). A failing hook aborts the whole transition (treated as guard
-failure) — this matches the saga-pending-block rule in §17.4.3 of the
+failure) - this matches the saga-pending-block rule in §17.4.3 of the
 arch doc.
 
 ### 7.2 What MUST stay framework-controlled (no override)
@@ -1037,7 +1037,7 @@ These are correctness-critical; overriding them defeats the framework.
 
 ---
 
-## 8. Migrating Existing UMS Workflows
+## 8. Migrating existing UMS workflows
 
 ### 8.1 Mapping
 
@@ -1047,7 +1047,7 @@ UMS becomes the first host project to consume the framework.
 |---|---|
 | `backend/app/workflows/engine.py` | Replaced by `flowforge.engine.*` calls; thin shim retained for legacy Python defs during cutover |
 | `backend/app/workflows/definitions/*.py` (23 files) | Reflected to JSON DSL via `scripts/reflect_python_workflows.py` (existing plan in §8 of arch); files deleted in P-WD-7 once adapter-retention guard is green |
-| `backend/app/workflows_v2/` | Becomes `app/flowforge_wiring.py` — port impls + permission seeds |
+| `backend/app/workflows_v2/` | Becomes `app/flowforge_wiring.py` - port impls + permission seeds |
 | `backend/app/workflows_v2/catalog/` | Catalog file moves under `app/workflows/catalog.json`; build script lives in framework but UMS-specific entity selection stays host-side |
 | `backend/app/audit/service.py` | Becomes UMS impl of `AuditSink` (registered at startup) |
 | `backend/app/workers/outbox_worker.py` `HANDLERS` | Becomes UMS registrations of `flowforge.ports.outbox.OutboxRegistry` |
@@ -1070,9 +1070,9 @@ UMS becomes the first host project to consume the framework.
   `workflow_definition_versions` tables retain their schema. Framework
   expects them as-is (migrations only **add** tables/columns).
 - `app.tenant_id` GUC name preserved; default `RlsBinder` matches.
-- Existing audit chain rows are not rewritten — chain continues forward.
+- Existing audit chain rows are not rewritten - chain continues forward.
 - Outbox handler kinds (`wf.notify`, `wf.spicedb_grant`, `wf.webhook`,
-  `wf.saga.compensate`) are framework-stable — UMS just registers them.
+  `wf.saga.compensate`) are framework-stable - UMS just registers them.
 
 ---
 
@@ -1130,7 +1130,7 @@ adapter test grid on every PR.
 
 ---
 
-## 10. CLI Design — `flowforge`
+## 10. CLI Design - `flowforge`
 
 ### 10.1 Commands
 
@@ -1149,11 +1149,11 @@ adapter test grid on every PR.
 | `flowforge audit verify --file <audit-export.jsonl> --range <label>` | Verifies an exported audit hash chain |
 | `flowforge ai-assist <jtbd-bundle.json> [--job <id>]` | Emits a copyable AI authoring/review prompt |
 
-### 10.2 Sample output — `flowforge new`
+### 10.2 Sample output - `flowforge new`
 
 ```
 $ flowforge new my-claims --jtbd ./claim_intake.yaml
-flowforge 1.0.0 — scaffolder
+flowforge 1.0.0 - scaffolder
 
 [1/8] Validating JTBD bundle
       ✓ schema valid (1 JTBD, 1 actor, 4 fields, 2 doc reqs, 1 approval, 3 edge cases)
@@ -1197,7 +1197,7 @@ next steps:
 generated 27 files. ai-assist available: flowforge ai-assist ./claim_intake.yaml
 ```
 
-### 10.3 Sample output — `flowforge validate`
+### 10.3 Sample output - `flowforge validate`
 
 ```
 $ flowforge validate
@@ -1223,7 +1223,7 @@ permits_intake@1.0.0
 2 errors, 1 warning. validation failed.
 ```
 
-### 10.4 Sample output — `flowforge simulate`
+### 10.4 Sample output - `flowforge simulate`
 
 ```
 $ flowforge simulate --def workflows/claim_intake/definition.json \
@@ -1252,7 +1252,7 @@ outbox rows: 1 (wf.notify)
 |---|---|---|---|
 | R1 | Over-generalisation: framework grows ports for every UMS quirk | High | Port admission rule: a port is justified only when ≥2 hosts need a different impl. UMS-only behaviour stays in UMS code, not the framework. |
 | R2 | Multi-DB beyond Postgres (MySQL, CockroachDB, SQL Server) | Medium | Defer to v2; v1 ships Postgres only. RLS GUC pattern ports to Cockroach (compatible); MySQL needs alternative because no `set_config()`. Proposed v2 strategy: `RlsBinder` impls per dialect, RLS implemented at app-layer via `EXECUTE … WHERE tenant_id = ?` instrumentation when DB lacks RLS. |
-| R3 | Multi-runtime (Deno, Bun) for the engine | Low | Reject — Python engine only. JS/TS clients consume the engine over HTTP/WS. |
+| R3 | Multi-runtime (Deno, Bun) for the engine | Low | Reject - Python engine only. JS/TS clients consume the engine over HTTP/WS. |
 | R4 | GraphQL adapter | Medium | `flowforge-graphql` (community-maintained) tracked as v1.1; schema generated from DSL on demand. |
 | R5 | Mobile rendering | Medium | Out of scope for v1 designer; `@flowforge/renderer` already supports mobile-responsive forms. Native mobile SDK is a v2 line item. |
 | R6 | LLM-generated DSL drift | Medium | AI-assist always emits diffs, never auto-applies. Validator re-runs after every AI pass. |
@@ -1260,7 +1260,7 @@ outbox rows: 1 (wf.notify)
 | R8 | PII path discovery | High | Framework provides `pii_paths` declaration on entities (§20.11). Generator marks every JTBD field with `pii: true` automatically; default behaviour redacts on erasure, never leaves enabled-by-default. |
 | R9 | Backwards-compat cost as the framework matures | Medium | Semver §9 + adapter test grid + per-major upgrade guides. CHANGELOG-driven release notes. |
 | R10 | JTBD authors generate 50-state messes | Medium | CLI rejects bundles where any single JTBD produces > 12 states / > 25 transitions; nudges author to split. |
-| R11 | Replay determinism with FX rates that change daily | Low | `convert_currency` records the rate snapshot at evaluation time; replay reads from snapshot — same as calendar snapshot pattern (§17.9.2). |
+| R11 | Replay determinism with FX rates that change daily | Low | `convert_currency` records the rate snapshot at evaluation time; replay reads from snapshot - same as calendar snapshot pattern (§17.9.2). |
 | R12 | Designer canvas dependency on `reactflow` (paid pro features) | Low | Stay on OSS reactflow + dagre. Avoid reactflow-pro features; lazy-load minimap. |
 | R13 | Test fixtures balloon for large bundles | Low | `flowforge.testing.parametrize_jtbd_examples` generator emits one parametrised test per JTBD instead of duplicates. |
 | R14 | License compatibility (Apache-2 vs proprietary host code) | Medium | Framework dual-licensed Apache-2 / commercial; adapter packages MIT. CLA required for community contributions. |
@@ -1278,16 +1278,16 @@ outbox rows: 1 (wf.notify)
 
 ---
 
-## 12. Inline Critic Pass (THOROUGH → ADVERSARIAL)
+## 12. Inline critic pass (thorough to adversarial)
 
 The same rubric used in `docs/workflow-ed-arch-review.md` is applied
 inline below: predict findings before scanning, then scan, then disposition.
 
-### 12.1 Iteration 1 — THOROUGH
+### 12.1 Iteration 1 - THOROUGH
 
 **Pre-commitment predictions (3):**
 
-P1. §2 will leave one UMS-specific assumption unmapped — likely the
+P1. §2 will leave one UMS-specific assumption unmapped - likely the
     `numbering` subsystem (`backend/app/numbering/`) used for claim/case
     IDs.
 P2. §6 sample workflow will reference a `permission` (`claim.create`)
@@ -1304,8 +1304,8 @@ P3. §10 CLI output will quote a version string that is inconsistent
 | F-3 (P3 hit) | MINOR | §10.2 quotes `1.0.0` but §9 has no concrete release version yet | Annotated §10.2 sample as illustrative; §9 already states semver discipline without anchoring on a number. Acceptable. |
 | F-4 | MAJOR | §4 generator pipeline lists `domain service.py + router.py` but §6.1 tree omits `service.py`/`router.py` for the `claims/` JTBD entity | Added rows under §6.1 explicitly (`service.py`, `router.py` were already present; verified). False alarm. |
 | F-5 | MINOR | §8 migration table refers to `app/workflows/catalog/` which doesn't exist in current UMS tree | Path shown as the *target* path post-migration; clarified column heading "Becomes" already implies that. Acceptable. |
-| F-6 | MAJOR | §5.1 schema lacks a `version` field on the JTBD spec — bundles can't evolve | Added `$id` and reserved `schema_version` is implicit in `$id` (`jtbd-1.0`). Acceptable; cross-version migration tracked in Q2. |
-| F-7 | MAJOR | §7 ordering rule says hooks fire in the same DB tx — but §17.4.4 of arch says compensation handlers run un-elevated, sometimes via outbox | Clarified §7.1: compensation hooks fire in the compensation worker context, not the firing transition; only `before_create` / `after_transition` fire in-tx |
+| F-6 | MAJOR | §5.1 schema lacks a `version` field on the JTBD spec - bundles can't evolve | Added `$id` and reserved `schema_version` is implicit in `$id` (`jtbd-1.0`). Acceptable; cross-version migration tracked in Q2. |
+| F-7 | MAJOR | §7 ordering rule says hooks fire in the same DB tx - but §17.4.4 of arch says compensation handlers run un-elevated, sometimes via outbox | Clarified §7.1: compensation hooks fire in the compensation worker context, not the firing transition; only `before_create` / `after_transition` fire in-tx |
 | F-8 | MAJOR | §9.2 BC guarantee "tables NEVER renamed within a major" conflicts with §17.13 of arch which renames `workflow_instances.status` → `aggregate_status` in P-WD-1 | Clarified §9.2: rename happened pre-framework extraction (UMS phase). Once framework is published, no renames within a major. |
 | F-9 (P2 hit) | MINOR | §6 form spec includes `claimant_name` (PII) but example A's `shared.permissions` doesn't gate it | Added to §11 R8 explicitly; PII fields are excluded from `workflow_projection` by default. Verified §6.2.b. |
 
@@ -1313,7 +1313,7 @@ Iteration 1 verdict: **ACCEPT-WITH-RESERVATIONS**. F-1, F-7, F-8 fixed
 inline. F-2, F-4, F-5, F-6 resolved as false alarms or already
 mitigated. F-3, F-9 minor; documented.
 
-### 12.2 Iteration 2 — ADVERSARIAL
+### 12.2 Iteration 2 - ADVERSARIAL
 
 **Pre-commitment predictions (3):**
 
@@ -1332,8 +1332,8 @@ P3. §6.2.d definition.json will have a transition with `priority: 10`
 |---|---|---|---|
 | A-1 (P1 hit) | MAJOR | Single `OutboxRegistry` ABC assumes one backend per app; multi-backend hosts (e.g., temporal for long-running, dramatiq for fan-out) cannot register both | Updated §2 row 4: `OutboxRegistry` accepts a `backend` parameter on `register(kind, handler, backend="default")`. Multiple `OutboxRegistry` instances supported via `flowforge.config.outbox_backends["temporal"]`. |
 | A-2 (P2 hit) | MAJOR | `compensate` edge-case handle generates no concrete `compensation_kind` | Updated §5.4 transform table: `compensate` emits `// TODO(jtbd): name a compensation` marker on the saga step; CLI `flowforge validate` produces a WARN, not ERROR, until the host fills it in. |
-| A-3 (P3 hit) | MINOR | §6.2.d transitions: `submit` (no priority) + `branch_large_loss` (priority 10) + `reject_lapsed` (different event). Duplicate-priority validator triggers if both `submit`-event transitions share priority slot | Clarified §6.2.d: implicit priority `0` for the unannotated transition and `10` for the branch — guarantees disjoint priorities. Generator now emits priorities explicitly. |
-| A-4 | MAJOR | §6.2.f generated test calls `flowforge.testing.simulate` but §3.3 source tree puts `simulator.py` under `replay/` — public surface unclear | Public surface clarified: `flowforge.testing.simulate` re-exports `flowforge.replay.simulator.simulate` (testing is the host-visible facade). Tree updated. |
+| A-3 (P3 hit) | MINOR | §6.2.d transitions: `submit` (no priority) + `branch_large_loss` (priority 10) + `reject_lapsed` (different event). Duplicate-priority validator triggers if both `submit`-event transitions share priority slot | Clarified §6.2.d: implicit priority `0` for the unannotated transition and `10` for the branch - guarantees disjoint priorities. Generator now emits priorities explicitly. |
+| A-4 | MAJOR | §6.2.f generated test calls `flowforge.testing.simulate` but §3.3 source tree puts `simulator.py` under `replay/` - public surface unclear | Public surface clarified: `flowforge.testing.simulate` re-exports `flowforge.replay.simulator.simulate` (testing is the host-visible facade). Tree updated. |
 | A-5 | MINOR | §7 table mentions "Tailwind v4" but UMS frontend is on Tailwind v4 already; framework contract should be version-agnostic | Updated §7: "Tailwind ≥ v3, CSS custom-property tokens. Framework ships tokens; host overrides via CSS variables or Tailwind theme extension." |
 | A-6 | MAJOR | §10.1 `flowforge audit verify` requires the `AuditSink` to support range queries; no-op sinks would fail | Added §2 contract clarification: `AuditSink.verify_chain(range)` returns `Verdict.unsupported` for sinks that lack history (CLI reports gracefully). |
 | A-7 | MAJOR | §11 R2 says MySQL needs app-layer RLS but §2 doesn't surface a `RowFilter` port | Folded into existing `RlsBinder` per §2 row 10; clarified that `RlsBinder` may inject WHERE filters through a SQLAlchemy event listener instead of GUCs. |
@@ -1344,16 +1344,16 @@ Iteration 2 verdict: **ACCEPT-WITH-RESERVATIONS**. A-1, A-2, A-3, A-4,
 A-7 fixed inline. A-5, A-6, A-8, A-9 documentation tightened. No
 contradictions remain after fixes.
 
-### 12.3 Iteration 3 — ADVERSARIAL (final)
+### 12.3 Iteration 3 - ADVERSARIAL (final)
 
 **Pre-commitment predictions (3):**
 
 P1. §6.1 tree shows `frontend/package.json` but no explicit pin of
-    `@flowforge/*` versions — breaks reproducibility.
+    `@flowforge/*` versions - breaks reproducibility.
 P2. §8 migration table claims "default `RlsBinder` matches" UMS exactly
     but UMS uses both `app.tenant_id` AND `app.elevated`; framework
     description only enumerates tenant.
-P3. §11 R8 says generator marks PII fields automatically — but the JTBD
+P3. §11 R8 says generator marks PII fields automatically - but the JTBD
     schema (§5.1) makes `pii` optional and defaults `false`; that's a
     leak path.
 
@@ -1361,18 +1361,18 @@ P3. §11 R8 says generator marks PII fields automatically — but the JTBD
 
 | ID | Severity | Finding | Resolution in iteration 3 |
 |---|---|---|---|
-| B-1 (P3 hit) | MAJOR | JTBD `field.pii` defaults `false` (§5.1) — but §11 R8 claims auto-marking. Mismatch leaks PII. | Updated §5.1: `pii` default removed; field is REQUIRED for `kind in {email, phone, party_ref, signature, file, address, text, textarea}`. Validator rejects absent `pii` for those kinds. §11 R8 reworded: generator REQUIRES the JTBD author to mark every potentially-PII field; CLI errors if missing. |
-| B-2 (P2 hit) | MINOR | §8 / §2 row 10 — clarified that `RlsBinder.bind` sets BOTH `app.tenant_id` and (when in elevated scope) `app.elevated`; UMS impl matches. | Sentence added to §2 row 10. |
+| B-1 (P3 hit) | MAJOR | JTBD `field.pii` defaults `false` (§5.1) - but §11 R8 claims auto-marking. Mismatch leaks PII. | Updated §5.1: `pii` default removed; field is REQUIRED for `kind in {email, phone, party_ref, signature, file, address, text, textarea}`. Validator rejects absent `pii` for those kinds. §11 R8 reworded: generator REQUIRES the JTBD author to mark every potentially-PII field; CLI errors if missing. |
+| B-2 (P2 hit) | MINOR | §8 / §2 row 10 - clarified that `RlsBinder.bind` sets BOTH `app.tenant_id` and (when in elevated scope) `app.elevated`; UMS impl matches. | Sentence added to §2 row 10. |
 | B-3 (P1 hit) | MINOR | §6.1 frontend `package.json` shown without version pins | Added: scaffolder pins to the framework version it was invoked with; lockfile (`pnpm-lock.yaml`) generated; `flowforge upgrade-deps` updates both. |
-| B-4 | MAJOR | §9 has no policy on **port version negotiation** — what happens if `flowforge-core@1.x` is loaded with `flowforge-rbac-spicedb@2.x`? | Added §9.5 last paragraph: cross-major mismatch is rejected at startup with a clear error referencing `compat-matrix.json`. |
+| B-4 | MAJOR | §9 has no policy on **port version negotiation** - what happens if `flowforge-core@1.x` is loaded with `flowforge-rbac-spicedb@2.x`? | Added §9.5 last paragraph: cross-major mismatch is rejected at startup with a clear error referencing `compat-matrix.json`. |
 | B-5 | MINOR | §12 (this section) inflates iteration count; some findings are nitpicks not findings | Reviewed; only severity-MAJOR + severity-MINOR with concrete remedy retained. Cosmetic items dropped. |
-| B-6 | MAJOR | §10.4 simulate output prints `audit events: 4` but `simulate` runs against fakes — would the fake audit sink count? | Clarified: `flowforge.testing.port_fakes.AuditSink` records events in-memory; `simulate` reports the count from the fake. Not a real-world hit. |
-| B-7 | MINOR | §6.2.d definition.json `priority` field for `submit` transition is implied `0` — but JSON schema must permit absence. | Confirmed: priority is optional in DSL (default 0); validator only rejects DUPLICATES, not missing values. |
+| B-6 | MAJOR | §10.4 simulate output prints `audit events: 4` but `simulate` runs against fakes - would the fake audit sink count? | Clarified: `flowforge.testing.port_fakes.AuditSink` records events in-memory; `simulate` reports the count from the fake. Not a real-world hit. |
+| B-7 | MINOR | §6.2.d definition.json `priority` field for `submit` transition is implied `0` - but JSON schema must permit absence. | Confirmed: priority is optional in DSL (default 0); validator only rejects DUPLICATES, not missing values. |
 | B-8 | MAJOR | §5.1 schema's `approvals[]` doesn't enforce that `n` is present when `policy = "n_of_m"` | Updated $defs.approval with `oneOf` constraint: `policy=n_of_m` requires `n`; `policy=authority_tier` requires `tier`. |
-| B-9 | MINOR | §11 R10 hard-codes "12 states / 25 transitions" — too prescriptive | Reworded as default thresholds, configurable via `flowforge.config.scaffolder.max_states_per_jtbd`. |
-| B-10 | MAJOR | §7 table omits "metrics taxonomy override" — host might want to relabel metrics for Datadog vs Prometheus | Added row: "Metrics labels — default `{tenant_id, def_key, state}`; host overrides via `MetricsPort` adapter wrapping default emitter." |
+| B-9 | MINOR | §11 R10 hard-codes "12 states / 25 transitions" - too prescriptive | Reworded as default thresholds, configurable via `flowforge.config.scaffolder.max_states_per_jtbd`. |
+| B-10 | MAJOR | §7 table omits "metrics taxonomy override" - host might want to relabel metrics for Datadog vs Prometheus | Added row: "Metrics labels - default `{tenant_id, def_key, state}`; host overrides via `MetricsPort` adapter wrapping default emitter." |
 
-Iteration 3 verdict: **ACCEPT — clean**. B-1 (the most important — PII
+Iteration 3 verdict: **ACCEPT - clean**. B-1 (the most important - PII
 defaulting) was the predicted leak path, fixed by removing the default
 and forcing JTBD authors to declare. B-4, B-8, B-10 fixed inline.
 B-2, B-3, B-5, B-6, B-7, B-9 are documentation tightening with no
@@ -1397,7 +1397,7 @@ No contradictions found.
 ## 13. Known Limitations (after 3 iterations)
 
 These items are tracked but not fully resolved in v1.0 of the
-framework. They are not architectural gaps — they are deliberate scope
+framework. They are not architectural gaps - they are deliberate scope
 deferrals.
 
 | Code | Description | Owner | Target |
@@ -1405,13 +1405,13 @@ deferrals.
 | KL-1 | Multi-DB beyond Postgres requires alternative `RlsBinder` impl; UX of falling back to app-layer WHERE injection is untested | framework | v2.0 |
 | KL-2 | GraphQL adapter not in v1.0 (REST + WS only) | community | v1.1 |
 | KL-3 | Native mobile SDK absent; `@flowforge/renderer` mobile-responsive only | framework | v2.0 |
-| KL-4 | `compat-matrix.json` (§9.5) is a proposed mechanism — exact format and CI publishing flow finalised in RC1 | framework | RC1 |
-| KL-5 | AI-assist diff format (§4.2) not yet specified beyond "unified diff" — providers, prompts, cost guardrails open | framework | RC2 |
+| KL-4 | `compat-matrix.json` (§9.5) is a proposed mechanism - exact format and CI publishing flow finalised in RC1 | framework | RC1 |
+| KL-5 | AI-assist diff format (§4.2) not yet specified beyond "unified diff" - providers, prompts, cost guardrails open | framework | RC2 |
 | KL-6 | `flowforge migrate-fork` (§10.1) operates per-def; bulk forking of operator-shared catalogs is manual | framework | v1.1 |
 | KL-7 | Multi-runtime engine: `js/flowforge-ts-engine` now ships a supported TypeScript two-phase engine with cross-runtime fire parity fixtures | framework | closed |
-| KL-8 | Designer collab beyond optimistic locking (CRDT) deferred — matches arch §20.3 | framework | v2.0 |
+| KL-8 | Designer collab beyond optimistic locking (CRDT) deferred - matches arch §20.3 | framework | v2.0 |
 | KL-9 | JTBD bundles cannot yet reference external entities defined elsewhere (cross-bundle inheritance) | framework | v1.1 |
-| KL-10 | Generator's `// TODO(jtbd)` markers require a follow-up review cycle — there is no CI gate that fails on unresolved markers; recommend host adds one | host | host-side |
+| KL-10 | Generator's `// TODO(jtbd)` markers require a follow-up review cycle - there is no CI gate that fails on unresolved markers; recommend host adds one | host | host-side |
 
 ---
 
@@ -1420,9 +1420,9 @@ deferrals.
 The framework extraction is *interface-shaped*, not *feature-flagged*:
 every UMS-specific assumption becomes a port ABC with a default impl
 shipped as a sibling adapter package. The JTBD generator turns
-declarative job descriptions into deterministic project skeletons —
+declarative job descriptions into deterministic project skeletons -
 DB → entity → adapter → workflow → form → notification → test → frontend
-stub — with an optional AI assist that always emits diffs for human
+stub - with an optional AI assist that always emits diffs for human
 review. The migration of UMS itself (FF-M1..M5) provides the working
 proof. Versioning (§9) keeps adapter packages independently upgradable
 under semver. The CLI (§10) gives JTBD-driven app authors a 5-minute
