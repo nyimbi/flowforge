@@ -25,7 +25,7 @@ def _jwks(pem: str, key_id: str) -> dict[str, str]:
     from cryptography.hazmat.primitives import serialization
 
     public = serialization.load_pem_public_key(pem.encode())
-    numbers = public.public_numbers()
+    numbers: Any = public.public_numbers()
     encode = lambda value: base64.urlsafe_b64encode(
         value.to_bytes((value.bit_length() + 7) // 8, "big")
     ).decode().rstrip("=")
