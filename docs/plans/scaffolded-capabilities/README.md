@@ -1304,7 +1304,7 @@ before its predecessors are verified.
 | Decision | Chosen | Why | Source |
 |---|---|---|---|
 | Collaboration algorithm | Yjs CRDT with state-vector sync | Convergent concurrent edits, established editor practice | [Yjs](../../research/scaffolded-capabilities/sources/yjs-crdt.md) |
-| Remaining-time model | PM4Py case-level split plus ElasticNet on `log1p` | Established process-mining baseline, deterministic with fixed seed and sorted input | [PM4Py](../../research/scaffolded-capabilities/sources/pm4py.md) |
+| Remaining-time model | Case-level split plus scikit-learn ElasticNet on `log1p` | PM4Py is AGPLv3 and cannot ship in an Apache-2.0 package; the same case-level split and ElasticNet baseline are implemented locally with BSD-licensed scikit-learn. See [PM4Py](../../research/scaffolded-capabilities/sources/pm4py.md) for the algorithmic precedent. | [PM4Py](../../research/scaffolded-capabilities/sources/pm4py.md) |
 | Durable effects | Idempotency keys, outbox, compensation | Event history alone is not enough for external side effects | [Temporal](../../research/scaffolded-capabilities/sources/temporal-durable.md) |
 | Tenant isolation | Postgres RLS with connection-local GUC; SQLite dev fallback | Database enforces isolation before user predicates | [PostgreSQL RLS](../../research/scaffolded-capabilities/sources/postgres-rls.md) |
 | Accessibility validation | Automated axe plus human NVDA/VoiceOver pass | WCAG 2.2 conformance cannot be proven by rule checks alone | [WCAG 2.2](../../research/scaffolded-capabilities/sources/wcag-22.md) |

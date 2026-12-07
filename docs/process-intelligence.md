@@ -38,3 +38,19 @@ score. `POST /intelligence/predict` derives histories from stored cases.
 These are deterministic, auditable estimates, not trained models: the
 same event log always yields the same answer, which matters for a system
 whose decisions must be replayable.
+
+## Trained remaining-time model
+
+`flowforge_sqlalchemy.predictive` trains a case-level ElasticNet model on
+`log1p(remaining_seconds)` with a deterministic 80/20 split and fixed random
+state. Artifacts are `model.joblib` plus a metadata JSON with feature order,
+vocabulary, MAE and a sha256. Inference calls `predict_remaining_time(...)`,
+returns seconds, model version, fallback flag and a drift flag, and falls
+back to the deterministic median heuristic when no artifact exists.
+
+PM4Py is the algorithmic precedent for case-level splitting, but it is
+AGPLv3 and is not a dependency of this Apache-2.0 package. scikit-learn
+provides the BSD-licensed ElasticNet implementation.
+
+Train with `train_model(events, out_dir=<dir>, version="v1")`. The model is
+never trained at request time, so replay stays deterministic.
