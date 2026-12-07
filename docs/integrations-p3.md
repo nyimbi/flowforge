@@ -58,3 +58,14 @@ The integration test launches a real MCP server subprocess.
 - The MCP client handles `tools/list` pagination, `list_changed`
   notifications, a confirmation callback, HTTP/SSE transport, resources and
   prompts. Tool schemas accept the standard `inputSchema` field.
+
+## SAML federation
+
+`flowforge-saml` verifies signed SAML 2.0 assertions with `signxml`, checks
+issuer, audience, time conditions and `InResponseTo` replay, maps NameID and
+`roles` attributes to a `Principal`, and provides `SamlPrincipalExtractor`
+for FastAPI hosts. Tests sign a real assertion with a locally generated RSA
+certificate; no live IdP is required for verification.
+
+Production federation still needs a tenant IdP entity id, SSO URL, signing
+certificate and audience, which are host configuration, not repository data.
