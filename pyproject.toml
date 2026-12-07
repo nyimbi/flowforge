@@ -51,6 +51,7 @@ dependencies = [
     "flowforge-jtbd",
     "flowforge-jtbd-hub",
     "flowforge-connectors",
+    "flowforge-saml",
 ]
 
 [tool.uv.workspace]
