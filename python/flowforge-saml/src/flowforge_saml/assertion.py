@@ -51,10 +51,10 @@ def verify_assertion(xml: bytes, config: SamlConfig, *, now: float | None = None
     except Exception as exc:  # noqa: BLE001 - untrusted XML
         raise FederationError("invalid SAML XML") from exc
     try:
-        verified = XMLVerifier().verify(root, x509_cert=config.idp_certificate_pem)
+        result: Any = XMLVerifier().verify(root, x509_cert=config.idp_certificate_pem)
     except Exception as exc:  # noqa: BLE001 - signature failures are opaque
         raise FederationError("invalid SAML signature") from exc
-    verified = getattr(verified, "signed_xml", verified)
+    verified: Any = result.signed_xml
 
     issuer_elem = verified.find(f".//{{{_SAML}}}Issuer")
     issuer = issuer_elem.text if issuer_elem is not None else None
