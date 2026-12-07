@@ -16,6 +16,7 @@ Required permission: ``jtbd.fork``  (see JTBD_FORK_PERMISSION constant below).
 from __future__ import annotations
 
 import copy
+import shutil
 import hashlib
 import json
 from pathlib import Path
@@ -32,6 +33,7 @@ JTBD_FORK_PERMISSION = "jtbd.fork"
 
 def register(app: typer.Typer) -> None:
 	app.command("fork", help="Fork an upstream JTBD library into a tenant-scoped copy.")(jtbd_fork_cmd)
+	app.command("fork-all", help="Fork every JTBD bundle in a directory for one tenant.")(fork_all_cmd)
 
 
 def jtbd_fork_cmd(
@@ -129,3 +131,70 @@ def _fork_bundle(
 		})
 
 	return forked
+
+
+class ForkError(RuntimeError):
+    """Raised before any file is written when the catalog cannot be forked."""
+
+
+def bulk_fork(source: Path, tenant: str, out_dir: Path) -> list[Path]:
+    """Fork every JSON/YAML bundle in *source* into *out_dir* deterministically."""
+    sources = sorted([
+        path for path in source.iterdir()
+        if path.is_file() and path.suffix.lower() in {".json", ".yaml", ".yml"}
+    ])
+    if not sources:
+        raise ForkError("no JTBD bundles found")
+    seen: set[str] = set()
+    payloads: list[tuple[Path, dict[str, Any]]] = []
+    for path in sources:
+        bundle = load_structured(path)
+        ids = [str(item.get("id", "")) for item in bundle.get("jtbds", [])]
+        for jtbd_id in ids:
+            if jtbd_id in seen:
+                raise ForkError(f"duplicate jtbd id: {jtbd_id}")
+            seen.add(jtbd_id)
+        payloads.append((path, bundle))
+
+    staging = out_dir.parent / f".{out_dir.name}.staging"
+    staging.mkdir(parents=True, exist_ok=True)
+    written: list[Path] = []
+    try:
+        for path, bundle in payloads:
+            upstream_bytes = json.dumps(bundle, sort_keys=True).encode()
+            spec_hash = "sha256:" + hashlib.sha256(upstream_bytes).hexdigest()
+            project = bundle.get("project") or {}
+            forked = _fork_bundle(
+                bundle, tenant=tenant,
+                upstream_name=project.get("name") or path.stem,
+                upstream_version=project.get("version", "unknown"),
+                spec_hash=spec_hash, upstream_path=str(path),
+            )
+            destination = staging / f"{path.stem}.json"
+            write_json(destination, forked)
+            written.append(destination)
+        if out_dir.exists():
+            for old in out_dir.iterdir():
+                if old.is_file():
+                    old.unlink()
+        else:
+            out_dir.mkdir(parents=True, exist_ok=True)
+        for destination in written:
+            (out_dir / destination.name).write_bytes(destination.read_bytes())
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return [out_dir / item.name for item in written]
+
+
+def fork_all_cmd(
+    source: Path = typer.Argument(..., exists=True, file_okay=False,
+                                  help="Directory of JTBD bundles to fork."),
+    tenant: str = typer.Option(..., "--tenant", help="Destination tenant id."),
+    out: Path = typer.Option(..., "--out", help="Output directory."),
+) -> None:
+    """Fork all bundles under *source* for *tenant* into *out*."""
+    assert tenant, "--tenant <id> is required"
+    written = bulk_fork(source, tenant, out)
+    typer.echo(f"forked {len(written)} bundles into {out} (tenant={tenant})")
+    for path in written:
+        typer.echo(f"  + {path.name}")

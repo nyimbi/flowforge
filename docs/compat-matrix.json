@@ -1,0 +1,557 @@
+{
+  "generated_by": "scripts/ci/generate_compat_matrix.py",
+  "js_packages": [
+    {
+      "name": "@flowforge/designer",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/host-test",
+      "version": "0.0.0"
+    },
+    {
+      "name": "@flowforge/integration-tests",
+      "version": "0.0.0"
+    },
+    {
+      "name": "@flowforge/jtbd-editor",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/mobile",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/mobile-native",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/ops-console",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/renderer",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/runtime-client",
+      "version": "0.1.0"
+    },
+    {
+      "name": "@flowforge/step-adapters",
+      "version": "0.0.0"
+    },
+    {
+      "name": "@flowforge/types",
+      "version": "0.1.0"
+    }
+  ],
+  "packages": [
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-ai",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-audit-pg",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-cli",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-connectors",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-documents-s3",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-fastapi",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-accounting-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-agritech-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-banking",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-compliance-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-construction-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-corp-finance-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-crm-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-ecom-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-edu-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-gaming-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-gov",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-healthcare",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-hr",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-hub",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-insurance",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-legal-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-logistics-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-media-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-mfg-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-municipal-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-nonprofit-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-platformeng-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-pm-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-procurement-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-realestate-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-restaurants-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-retail-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-saasops-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-telco-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-travel-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-jtbd-utilities-starter",
+      "requires_python": ">=3.11",
+      "version": "0.0.1"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-money",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-notify-multichannel",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-otel",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-outbox-pg",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-rbac-spicedb",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-rbac-static",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-saml",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-scheduler",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-signing-kms",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-sqlalchemy",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    },
+    {
+      "compat": [
+        "3.11",
+        "3.12",
+        "3.13"
+      ],
+      "name": "flowforge-tenancy",
+      "requires_python": ">=3.11",
+      "version": "0.5.0"
+    }
+  ],
+  "python": [
+    "3.11",
+    "3.12",
+    "3.13"
+  ],
+  "schema_version": 1
+}
