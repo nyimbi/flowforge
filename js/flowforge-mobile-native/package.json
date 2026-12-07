@@ -6,7 +6,9 @@
   "scripts": {
     "start": "expo start",
     "build:production": "eas build --platform all --profile production",
-    "submit": "eas submit --platform all --profile production"
+    "submit": "eas submit --platform all --profile production",
+    "lint": "tsc --noEmit -p .",
+    "build": "tsc --noEmit -p ."
   },
   "dependencies": {
     "expo": "~54.0.0",
