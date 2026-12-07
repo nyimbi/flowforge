@@ -1,18 +1,55 @@
 [project]
 name = "flowforge-saml"
 version = "0.5.0"
-description = "SAML 2.0 federation adapter for FlowForge hosts"
+description = "flowforge-saml — SAML 2.0 federation adapter for FlowForge hosts"
 license = "Apache-2.0"
 requires-python = ">=3.11"
+license-files = ["LICENSE"]
+authors = [{ name = "Nyimbi Odero, Datacraft", email = "nyimbi@gmail.com" }]
+maintainers = [{ name = "Nyimbi Odero, Datacraft", email = "nyimbi@gmail.com" }]
+keywords = ["workflow", "saml", "flowforge", "federation"]
+classifiers = [
+	"Development Status :: 4 - Beta",
+	"Intended Audience :: Developers",
+	"Intended Audience :: Information Technology",
+	"License :: OSI Approved :: Apache Software License",
+	"Operating System :: OS Independent",
+	"Programming Language :: Python",
+	"Programming Language :: Python :: 3",
+	"Programming Language :: Python :: 3.11",
+	"Programming Language :: Python :: 3.12",
+	"Programming Language :: Python :: 3.13",
+	"Topic :: Software Development :: Libraries",
+	"Topic :: Software Development :: Libraries :: Python Modules",
+	"Topic :: System :: Distributed Computing",
+	"Framework :: AsyncIO",
+	"Framework :: FastAPI",
+	"Framework :: Pydantic",
+	"Framework :: Pydantic :: 2",
+	"Typing :: Typed",
+]
+# pypi-metadata-stamped
+
+readme = "README.md"
 dependencies = [
-    "flowforge>=0.5.0,<0.6.0",
-    "signxml>=4,<5",
-    "defusedxml>=0.7",
-    "cryptography>=45",
+	"flowforge>=0.5.0,<0.6.0",
+	"signxml>=4,<5",
+	"defusedxml>=0.7",
+	"cryptography>=45",
 ]
 
 [project.optional-dependencies]
-test = ["pytest>=9", "pytest-asyncio>=1"]
+test = [
+	"pytest>=9",
+	"pytest-asyncio>=1",
+]
+
+[project.urls]
+Homepage = "https://github.com/nyimbi/flowforge"
+Documentation = "https://github.com/nyimbi/flowforge/tree/main/docs"
+Repository = "https://github.com/nyimbi/flowforge"
+Issues = "https://github.com/nyimbi/flowforge/issues"
+Changelog = "https://github.com/nyimbi/flowforge/blob/main/CHANGELOG.md"
 
 [build-system]
 requires = ["hatchling"]
