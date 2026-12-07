@@ -41,3 +41,38 @@ Each phase was merged only after `bash scripts/check_all.sh` (U24 gate) and
    claiming UX validation.
 3. Provide platform SDKs/signing credentials for native store binaries.
 4. Provide hosting, billing and on-call infrastructure for a managed SaaS.
+
+## Scaffolded capability plan: implementation status (2026-12-07)
+
+All 40 units in `docs/plans/scaffolded-capabilities/README.md` have been
+implemented and verified. The DSL has no remaining Rejected kinds; gate
+fields and effect retry are load-bearing. Protocol gaps are closed by the
+embedding provider, OCR extras, Playwright driver, connector enablement API,
+OTel telemetry wiring and the full MCP client surface. Product depth now
+includes SAML, a trained remaining-time model, advanced BPMN mappings,
+consented SUS instrumentation, a native client source tree and a tenant
+operator. Portability adds the TypeScript engine, cross-bundle inheritance,
+generated TODO ratchet, SQLite tenant scoping, GraphQL adapter and canonical
+event log. Editor surfaces add drag reorder, SKOS glossary, connector panel,
+versioning, reports/alerts, key management, discovery, portal links, external
+i18n catalogs and signed bundles.
+
+### External blockers (no result claimed)
+
+- `BLOCKED_ON` human: the manual NVDA/VoiceOver pass. The signed checklist
+  is `docs/audit-2026/screen-reader-checklist.md`; its rows are still pending.
+- `BLOCKED_ON` participants: a consented SUS/funnel/heatmap study. The
+  instrument and protocol exist at `docs/research/ux-study/README.md`.
+- `BLOCKED_ON` credentials: signed App Store and Play Store binaries. The
+  Expo source and EAS configuration are in `js/flowforge-mobile-native/`.
+- `BLOCKED_ON` infrastructure: a vendor-hosted SaaS tenant. The CRD,
+  reconciler and Helm values are in `deploy/operator/` and
+  `deploy/helm/flowforge/values.saas.yaml`.
+
+### Final verification
+
+- `bash scripts/check_all.sh`: U24 gate PASSED, 61 packages, 5333 tests.
+- `make audit-2026`: exit 0, 14/14 signoff rows.
+- Touched Python packages: 100% branch coverage.
+- JS packages: all test and typecheck gates clean.
+- `docs-qa`: 0 errors, 0 warnings on all changed documentation.
