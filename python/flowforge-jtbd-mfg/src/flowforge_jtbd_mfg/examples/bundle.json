@@ -1,610 +1,2355 @@
 {
-  "project": {
-    "name": "mfg-bundle",
-    "package": "flowforge_jtbd_mfg",
-    "domain": "mfg",
-    "tenancy": "multi",
-    "languages": ["en"],
-    "currencies": ["USD"]
-  },
-  "shared": {
-    "roles": ["production_engineer", "quality_engineer", "plant_manager", "procurement_specialist", "maintenance_technician", "supplier_quality_engineer", "compliance_officer"],
-    "permissions": ["bom.read", "order.read", "quality.read", "supplier.read"]
-  },
   "jtbds": [
     {
-      "id": "manage_BOM_change",
-      "title": "Manage a Bill of Materials change",
-      "actor": {"role": "production_engineer"},
-      "situation": "a component is obsoleted, redesigned, or substituted requiring a formal BOM revision across affected assemblies",
+      "actor": {
+        "role": "production_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "original_id": "manage_BOM_change",
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "quality_engineer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "plant_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "bom_id",
+          "kind": "text",
+          "label": "BOM identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rev_from",
+          "kind": "text",
+          "label": "Revision from",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rev_to",
+          "kind": "text",
+          "label": "Revision to",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "change_reason",
+          "kind": "enum",
+          "label": "Change reason",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "affected_parts",
+          "kind": "textarea",
+          "label": "Affected part numbers",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "redline_drawing",
+          "kind": "file",
+          "label": "Redline drawing",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "effectivity_date",
+          "kind": "date",
+          "label": "Effectivity date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "disposition",
+          "kind": "enum",
+          "label": "Inventory disposition",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "affected assembly is currently in active production run",
+          "handle": "escalate",
+          "id": "active_production"
+        },
+        {
+          "condition": "changed component is safety-critical per FMEA",
+          "handle": "escalate",
+          "id": "safety_critical"
+        },
+        {
+          "branch_to": "supplier_qualification",
+          "condition": "replacement component has a single qualified supplier",
+          "handle": "branch",
+          "id": "supplier_sole_source"
+        }
+      ],
+      "id": "manage_bom_change",
+      "metrics": [
+        "bom_change_cycle_time",
+        "first_pass_approval_rate",
+        "erp_sync_latency_hours"
+      ],
       "motivation": "ensure manufacturing uses correct component revisions and downstream systems reflect the change before production",
+      "notifications": [
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "in_app",
+          "trigger": "approved"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "BOM revision approved, ERP updated, affected work orders replanned, and change notice distributed",
+      "requires": [],
+      "situation": "a component is obsoleted, redesigned, or substituted requiring a formal BOM revision across affected assemblies",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "change request reviewed and approved within 5 business days",
         "all affected assemblies identified and flagged before approval",
         "ERP BOM updated within 24h of approval",
         "affected open work orders notified of change"
       ],
-      "data_capture": [
-        {"id": "bom_id",           "kind": "text",     "label": "BOM identifier",         "required": true,  "pii": false},
-        {"id": "rev_from",         "kind": "text",     "label": "Revision from",           "required": true,  "pii": false},
-        {"id": "rev_to",           "kind": "text",     "label": "Revision to",             "required": true,  "pii": false},
-        {"id": "change_reason",    "kind": "enum",     "label": "Change reason",           "required": true,  "pii": false},
-        {"id": "affected_parts",   "kind": "textarea", "label": "Affected part numbers",   "required": true,  "pii": false},
-        {"id": "redline_drawing",  "kind": "file",     "label": "Redline drawing",         "required": false, "pii": false},
-        {"id": "effectivity_date", "kind": "date",     "label": "Effectivity date",        "required": true,  "pii": false},
-        {"id": "disposition",      "kind": "enum",     "label": "Inventory disposition",   "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "active_production", "condition": "affected assembly is currently in active production run", "handle": "escalate"},
-        {"id": "safety_critical",   "condition": "changed component is safety-critical per FMEA", "handle": "escalate"},
-        {"id": "supplier_sole_source", "condition": "replacement component has a single qualified supplier", "handle": "branch", "branch_to": "supplier_qualification"}
-      ],
-      "approvals": [
-        {"role": "quality_engineer",  "policy": "1_of_1"},
-        {"role": "plant_manager",     "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "approved",     "channel": "in_app", "audience": "plant_manager"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "plant_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 432000},
-      "metrics": ["bom_change_cycle_time", "first_pass_approval_rate", "erp_sync_latency_hours"],
-      "compliance": ["ISO_9001_clause_8_5_6", "AS9100D_change_control"],
-      "data_sensitivity": ["internal"]
+      "title": "Manage a Bill of Materials change",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "production_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "product_code",
+          "kind": "text",
+          "label": "Product code",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "quantity",
+          "kind": "number",
+          "label": "Order quantity",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "uom",
+          "kind": "enum",
+          "label": "Unit of measure",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Required by date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "work_centre",
+          "kind": "text",
+          "label": "Work centre",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "lot_number",
+          "kind": "text",
+          "label": "Lot / batch number",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "routing_version",
+          "kind": "text",
+          "label": "Routing revision",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "priority",
+          "kind": "enum",
+          "label": "Priority",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Special instructions",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "material_requisition",
+          "condition": "one or more BOM components are below required stock level",
+          "handle": "branch",
+          "id": "material_shortage"
+        },
+        {
+          "condition": "work centre utilisation > 100% in planning window",
+          "handle": "escalate",
+          "id": "capacity_overload"
+        },
+        {
+          "condition": "routing revision is not current",
+          "handle": "reject",
+          "id": "expired_routing"
+        }
+      ],
       "id": "process_production_order",
-      "title": "Process a production order",
-      "actor": {"role": "production_engineer"},
-      "situation": "a sales order or forecast demand triggers creation of a production order to manufacture a finished good",
+      "metrics": [
+        "order_release_cycle_time",
+        "material_availability_rate",
+        "on_time_start_rate"
+      ],
       "motivation": "translate demand into a scheduled, resourced manufacturing plan with full traceability",
+      "notifications": [
+        {
+          "audience": "production_engineer",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "production order confirmed, materials reserved, work centre scheduled, and order released to shop floor",
+      "requires": [],
+      "situation": "a sales order or forecast demand triggers creation of a production order to manufacture a finished good",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "materials availability confirmed before order release",
         "work centre capacity allocated within planning horizon",
         "order released to MES within 1 business day of confirmation",
         "serialised lot number assigned for traceability"
       ],
-      "data_capture": [
-        {"id": "product_code",    "kind": "text",     "label": "Product code",           "required": true,  "pii": false},
-        {"id": "quantity",        "kind": "number",   "label": "Order quantity",          "required": true,  "pii": false},
-        {"id": "uom",             "kind": "enum",     "label": "Unit of measure",         "required": true,  "pii": false},
-        {"id": "due_date",        "kind": "date",     "label": "Required by date",        "required": true,  "pii": false},
-        {"id": "work_centre",     "kind": "text",     "label": "Work centre",             "required": true,  "pii": false},
-        {"id": "lot_number",      "kind": "text",     "label": "Lot / batch number",      "required": false, "pii": false},
-        {"id": "routing_version", "kind": "text",     "label": "Routing revision",        "required": true,  "pii": false},
-        {"id": "priority",        "kind": "enum",     "label": "Priority",                "required": true,  "pii": false},
-        {"id": "notes",           "kind": "textarea", "label": "Special instructions",    "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "material_shortage",  "condition": "one or more BOM components are below required stock level", "handle": "branch", "branch_to": "material_requisition"},
-        {"id": "capacity_overload",  "condition": "work centre utilisation > 100% in planning window", "handle": "escalate"},
-        {"id": "expired_routing",    "condition": "routing revision is not current", "handle": "reject"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "in_app", "audience": "production_engineer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "plant_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 86400},
-      "metrics": ["order_release_cycle_time", "material_availability_rate", "on_time_start_rate"],
-      "compliance": ["ISO_9001_clause_8_5"],
-      "data_sensitivity": ["internal"]
+      "title": "Process a production order",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "quality_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "quality_engineer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "plant_manager",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "ncr_number",
+          "kind": "text",
+          "label": "NCR number",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "defect_code",
+          "kind": "enum",
+          "label": "Defect code",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "defect_description",
+          "kind": "textarea",
+          "label": "Defect description",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "quantity_affected",
+          "kind": "number",
+          "label": "Quantity affected",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "lot_number",
+          "kind": "text",
+          "label": "Affected lot/batch",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "detection_stage",
+          "kind": "enum",
+          "label": "Detection stage",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "photos",
+          "kind": "file",
+          "label": "Evidence photos",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "disposition",
+          "kind": "enum",
+          "label": "Disposition",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "capa_required",
+          "kind": "boolean",
+          "label": "CAPA required",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "affected lot has already shipped to customer",
+          "handle": "escalate",
+          "id": "customer_shipment_risk"
+        },
+        {
+          "condition": "product is regulated medical or aerospace device",
+          "handle": "escalate",
+          "id": "regulatory_device"
+        },
+        {
+          "branch_to": "capa_escalation",
+          "condition": "same defect code appeared in last 30 days",
+          "handle": "branch",
+          "id": "repeat_defect"
+        }
+      ],
       "id": "handle_quality_deviation",
-      "title": "Handle a quality deviation",
-      "actor": {"role": "quality_engineer"},
-      "situation": "in-process inspection or final QC identifies a non-conformance requiring formal disposition before product can proceed",
+      "metrics": [
+        "ncr_closure_cycle_time",
+        "repeat_defect_rate",
+        "capa_on_time_rate",
+        "cost_of_poor_quality"
+      ],
       "motivation": "contain non-conforming material, determine root cause, and prevent recurrence without halting production unnecessarily",
+      "notifications": [
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "NCR raised, material quarantined, disposition decided (use-as-is / rework / scrap / return), and CAPA initiated",
+      "requires": [],
+      "situation": "in-process inspection or final QC identifies a non-conformance requiring formal disposition before product can proceed",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "non-conforming material physically quarantined within 2 hours of detection",
         "initial disposition decision within 1 business day",
         "CAPA initiated within 5 business days for repeat defects",
         "disposition recorded with authorised signature"
       ],
-      "data_capture": [
-        {"id": "ncr_number",      "kind": "text",     "label": "NCR number",             "required": true,  "pii": false},
-        {"id": "defect_code",     "kind": "enum",     "label": "Defect code",            "required": true,  "pii": false},
-        {"id": "defect_description","kind": "textarea","label": "Defect description",    "required": true,  "pii": false},
-        {"id": "quantity_affected","kind": "number",  "label": "Quantity affected",      "required": true,  "pii": false},
-        {"id": "lot_number",      "kind": "text",     "label": "Affected lot/batch",     "required": true,  "pii": false},
-        {"id": "detection_stage", "kind": "enum",     "label": "Detection stage",        "required": true,  "pii": false},
-        {"id": "photos",          "kind": "file",     "label": "Evidence photos",        "required": false, "pii": false},
-        {"id": "disposition",     "kind": "enum",     "label": "Disposition",            "required": true,  "pii": false},
-        {"id": "capa_required",   "kind": "boolean",  "label": "CAPA required",          "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "customer_shipment_risk", "condition": "affected lot has already shipped to customer", "handle": "escalate"},
-        {"id": "regulatory_device",      "condition": "product is regulated medical or aerospace device", "handle": "escalate"},
-        {"id": "repeat_defect",          "condition": "same defect code appeared in last 30 days", "handle": "branch", "branch_to": "capa_escalation"}
-      ],
-      "approvals": [
-        {"role": "quality_engineer",  "policy": "1_of_1"},
-        {"role": "plant_manager",     "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "quality_engineer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "quality_engineer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "quality_engineer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 86400},
-      "metrics": ["ncr_closure_cycle_time", "repeat_defect_rate", "capa_on_time_rate", "cost_of_poor_quality"],
-      "compliance": ["ISO_9001_clause_8_7", "AS9100D_nonconformance"],
-      "data_sensitivity": ["internal"]
+      "title": "Handle a quality deviation",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "supplier_quality_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "supplier_quality_engineer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "procurement_specialist"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "plant_manager",
+          "tier": 3
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "supplier_name",
+          "kind": "text",
+          "label": "Supplier name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "supplier_id",
+          "kind": "text",
+          "label": "Supplier ID",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "commodity",
+          "kind": "text",
+          "label": "Commodity / category",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "certifications",
+          "kind": "file",
+          "label": "Quality certifications",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "self_assessment",
+          "kind": "file",
+          "label": "Self-assessment form",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_date",
+          "kind": "date",
+          "label": "Planned audit date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_score",
+          "kind": "number",
+          "label": "Audit score (0-100)",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "ppap_level",
+          "kind": "enum",
+          "label": "PPAP submission level",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "risk_tier",
+          "kind": "enum",
+          "label": "Risk tier (A/B/C)",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "audit_score < 70",
+          "handle": "reject",
+          "id": "low_audit_score"
+        },
+        {
+          "condition": "ISO 9001 certificate expired or expiring within 90 days",
+          "handle": "escalate",
+          "id": "expired_cert"
+        },
+        {
+          "branch_to": "dual_source_plan",
+          "condition": "commodity has no other qualified supplier",
+          "handle": "branch",
+          "id": "single_source_risk"
+        }
+      ],
       "id": "qualify_supplier",
-      "title": "Qualify a new supplier",
-      "actor": {"role": "supplier_quality_engineer"},
-      "situation": "procurement identifies a new vendor for a critical component or material requiring formal quality qualification before approved supplier list entry",
+      "metrics": [
+        "supplier_approval_cycle_time",
+        "ppap_first_pass_rate",
+        "audit_score_average"
+      ],
       "motivation": "ensure supplier meets quality, delivery, and regulatory requirements before production dependency is established",
+      "notifications": [
+        {
+          "audience": "supplier_quality_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "procurement_specialist",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "supplier_quality_engineer",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "supplier_quality_engineer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "supplier assessed, audited, sample parts evaluated, and conditionally or fully approved on ASL",
+      "requires": [],
+      "situation": "procurement identifies a new vendor for a critical component or material requiring formal quality qualification before approved supplier list entry",
+      "sla": {
+        "breach_seconds": 5184000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "supplier self-assessment questionnaire returned within 10 business days",
         "on-site audit completed within 60 days of nomination",
         "first article inspection (PPAP/FAI) passed before production approval",
         "ASL entry created with risk tier assigned"
       ],
-      "data_capture": [
-        {"id": "supplier_name",     "kind": "text",    "label": "Supplier name",          "required": true,  "pii": false},
-        {"id": "supplier_id",       "kind": "text",    "label": "Supplier ID",            "required": false, "pii": false},
-        {"id": "commodity",         "kind": "text",    "label": "Commodity / category",   "required": true,  "pii": false},
-        {"id": "certifications",    "kind": "file",    "label": "Quality certifications", "required": true,  "pii": false},
-        {"id": "self_assessment",   "kind": "file",    "label": "Self-assessment form",   "required": true,  "pii": false},
-        {"id": "audit_date",        "kind": "date",    "label": "Planned audit date",     "required": false, "pii": false},
-        {"id": "audit_score",       "kind": "number",  "label": "Audit score (0-100)",    "required": false, "pii": false},
-        {"id": "ppap_level",        "kind": "enum",    "label": "PPAP submission level",  "required": true,  "pii": false},
-        {"id": "risk_tier",         "kind": "enum",    "label": "Risk tier (A/B/C)",      "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "low_audit_score",    "condition": "audit_score < 70", "handle": "reject"},
-        {"id": "expired_cert",       "condition": "ISO 9001 certificate expired or expiring within 90 days", "handle": "escalate"},
-        {"id": "single_source_risk", "condition": "commodity has no other qualified supplier", "handle": "branch", "branch_to": "dual_source_plan"}
-      ],
-      "approvals": [
-        {"role": "supplier_quality_engineer", "policy": "1_of_1"},
-        {"role": "procurement_specialist",    "policy": "1_of_1"},
-        {"role": "plant_manager",             "policy": "authority_tier", "tier": 3}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "supplier_quality_engineer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "procurement_specialist"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "supplier_quality_engineer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "supplier_quality_engineer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 5184000},
-      "metrics": ["supplier_approval_cycle_time", "ppap_first_pass_rate", "audit_score_average"],
-      "compliance": ["ISO_9001_clause_8_4", "IATF_16949_supplier_development"],
-      "data_sensitivity": ["internal", "confidential"]
+      "title": "Qualify a new supplier",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "production_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "plant_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "tool_id",
+          "kind": "text",
+          "label": "Tool ID / drawing number",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "tool_type",
+          "kind": "enum",
+          "label": "Tool type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "reason",
+          "kind": "enum",
+          "label": "Request reason",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "urgency",
+          "kind": "enum",
+          "label": "Urgency",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "estimated_cost",
+          "kind": "money",
+          "label": "Estimated cost",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "preferred_vendor",
+          "kind": "text",
+          "label": "Preferred vendor",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "lead_time_days",
+          "kind": "number",
+          "label": "Expected lead time (days)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "drawing",
+          "kind": "file",
+          "label": "Tool drawing",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "tool failure has caused production line stoppage",
+          "handle": "escalate",
+          "id": "line_down"
+        },
+        {
+          "branch_to": "capex_approval",
+          "condition": "estimated_cost exceeds departmental capital threshold",
+          "handle": "branch",
+          "id": "budget_exceeded"
+        },
+        {
+          "condition": "only one qualified tool vendor exists",
+          "handle": "escalate",
+          "id": "sole_source"
+        }
+      ],
       "id": "request_tooling",
-      "title": "Request new or replacement tooling",
-      "actor": {"role": "production_engineer"},
-      "situation": "tooling is worn beyond limits, broken, or a new product requires custom tooling that must be procured or fabricated",
+      "metrics": [
+        "tooling_approval_cycle_time",
+        "unplanned_downtime_minutes",
+        "tooling_cost_variance"
+      ],
       "motivation": "restore or establish production capability without line stoppage or quality degradation",
+      "notifications": [
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "procurement_specialist",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "tooling request approved, PO raised, tooling received, inspected, and qualified for production use",
+      "requires": [],
+      "situation": "tooling is worn beyond limits, broken, or a new product requires custom tooling that must be procured or fabricated",
+      "sla": {
+        "breach_seconds": 172800,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "tool qualification inspection completed before first production use",
         "tool life counter reset in MES after qualification",
         "backup tooling strategy documented for critical tools"
       ],
-      "data_capture": [
-        {"id": "tool_id",          "kind": "text",    "label": "Tool ID / drawing number","required": true,  "pii": false},
-        {"id": "tool_type",        "kind": "enum",    "label": "Tool type",               "required": true,  "pii": false},
-        {"id": "reason",           "kind": "enum",    "label": "Request reason",          "required": true,  "pii": false},
-        {"id": "urgency",          "kind": "enum",    "label": "Urgency",                 "required": true,  "pii": false},
-        {"id": "estimated_cost",   "kind": "money",   "label": "Estimated cost",          "required": true,  "pii": false},
-        {"id": "preferred_vendor", "kind": "text",    "label": "Preferred vendor",        "required": false, "pii": false},
-        {"id": "lead_time_days",   "kind": "number",  "label": "Expected lead time (days)","required": true, "pii": false},
-        {"id": "drawing",          "kind": "file",    "label": "Tool drawing",            "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "line_down",        "condition": "tool failure has caused production line stoppage", "handle": "escalate"},
-        {"id": "budget_exceeded",  "condition": "estimated_cost exceeds departmental capital threshold", "handle": "branch", "branch_to": "capex_approval"},
-        {"id": "sole_source",      "condition": "only one qualified tool vendor exists", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "plant_manager", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "procurement_specialist"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "plant_manager"},
-        {"trigger": "sla_breach",  "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 172800},
-      "metrics": ["tooling_approval_cycle_time", "unplanned_downtime_minutes", "tooling_cost_variance"],
-      "compliance": ["ISO_9001_clause_7_1_3"],
-      "data_sensitivity": ["internal"]
+      "title": "Request new or replacement tooling",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "maintenance_technician"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "equipment_id",
+          "kind": "text",
+          "label": "Equipment ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "pm_type",
+          "kind": "enum",
+          "label": "PM type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "scheduled_date",
+          "kind": "datetime",
+          "label": "Scheduled start",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "duration_hours",
+          "kind": "number",
+          "label": "Estimated duration (h)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "checklist",
+          "kind": "file",
+          "label": "PM checklist",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "parts_required",
+          "kind": "textarea",
+          "label": "Spare parts required",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "technician_id",
+          "kind": "text",
+          "label": "Assigned technician",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "condition_rating",
+          "kind": "enum",
+          "label": "Post-PM condition",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "actual_duration",
+          "kind": "number",
+          "label": "Actual duration (h)",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "emergency_procurement",
+          "condition": "required spare parts not in stock",
+          "handle": "branch",
+          "id": "parts_unavailable"
+        },
+        {
+          "branch_to": "corrective_maintenance",
+          "condition": "technician discovers damage beyond PM scope",
+          "handle": "branch",
+          "id": "unexpected_damage"
+        },
+        {
+          "condition": "scheduled window conflicts with urgent production run",
+          "handle": "escalate",
+          "id": "production_conflict"
+        }
+      ],
       "id": "schedule_maintenance",
-      "title": "Schedule preventive maintenance",
-      "actor": {"role": "maintenance_technician"},
-      "situation": "equipment reaches its PM interval or predictive sensor data triggers a maintenance work order",
+      "metrics": [
+        "pm_compliance_rate",
+        "mtbf_hours",
+        "mttr_hours",
+        "planned_vs_unplanned_ratio"
+      ],
       "motivation": "prevent unplanned downtime by executing maintenance within the scheduled production window",
+      "notifications": [
+        {
+          "audience": "maintenance_technician",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "maintenance_technician",
+          "channel": "in_app",
+          "trigger": "approved"
+        },
+        {
+          "audience": "maintenance_technician",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "PM work order completed, equipment signed off as fit for production, and maintenance records updated",
+      "requires": [],
+      "situation": "equipment reaches its PM interval or predictive sensor data triggers a maintenance work order",
+      "sla": {
+        "breach_seconds": 604800,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "PM completed within scheduled maintenance window without overrunning into production time",
         "all checklist items signed off by qualified technician",
         "equipment condition rating recorded post-PM",
         "next PM date calculated and scheduled in CMMS"
       ],
-      "data_capture": [
-        {"id": "equipment_id",     "kind": "text",     "label": "Equipment ID",           "required": true,  "pii": false},
-        {"id": "pm_type",          "kind": "enum",     "label": "PM type",                "required": true,  "pii": false},
-        {"id": "scheduled_date",   "kind": "datetime", "label": "Scheduled start",        "required": true,  "pii": false},
-        {"id": "duration_hours",   "kind": "number",   "label": "Estimated duration (h)", "required": true,  "pii": false},
-        {"id": "checklist",        "kind": "file",     "label": "PM checklist",           "required": true,  "pii": false},
-        {"id": "parts_required",   "kind": "textarea", "label": "Spare parts required",   "required": false, "pii": false},
-        {"id": "technician_id",    "kind": "text",     "label": "Assigned technician",    "required": true,  "pii": false},
-        {"id": "condition_rating", "kind": "enum",     "label": "Post-PM condition",      "required": true,  "pii": false},
-        {"id": "actual_duration",  "kind": "number",   "label": "Actual duration (h)",    "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "parts_unavailable", "condition": "required spare parts not in stock", "handle": "branch", "branch_to": "emergency_procurement"},
-        {"id": "unexpected_damage", "condition": "technician discovers damage beyond PM scope", "handle": "branch", "branch_to": "corrective_maintenance"},
-        {"id": "production_conflict", "condition": "scheduled window conflicts with urgent production run", "handle": "escalate"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "in_app", "audience": "maintenance_technician"},
-        {"trigger": "state_enter",  "channel": "email",  "audience": "plant_manager"},
-        {"trigger": "approved",     "channel": "in_app", "audience": "maintenance_technician"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "maintenance_technician"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 604800},
-      "metrics": ["pm_compliance_rate", "mtbf_hours", "mttr_hours", "planned_vs_unplanned_ratio"],
-      "compliance": ["ISO_55001_asset_management"],
-      "data_sensitivity": ["internal"]
+      "title": "Schedule preventive maintenance",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "quality_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "quality_engineer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "plant_manager"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "recall_id",
+          "kind": "text",
+          "label": "Recall / field action ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "product_codes",
+          "kind": "textarea",
+          "label": "Affected product codes",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "lot_range",
+          "kind": "textarea",
+          "label": "Affected lot range",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "defect_description",
+          "kind": "textarea",
+          "label": "Defect / hazard description",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "recall_class",
+          "kind": "enum",
+          "label": "Recall class (I/II/III)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "regulatory_body",
+          "kind": "text",
+          "label": "Notifying regulator",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "notification_deadline",
+          "kind": "date",
+          "label": "Regulatory deadline",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "customer_letter",
+          "kind": "file",
+          "label": "Customer notification letter",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "recall_class = I (risk of serious injury or death)",
+          "handle": "escalate",
+          "id": "class_one_recall"
+        },
+        {
+          "condition": "affected units distributed across multiple jurisdictions",
+          "handle": "escalate",
+          "id": "international_product"
+        },
+        {
+          "condition": "recall has active media coverage",
+          "handle": "escalate",
+          "id": "media_coverage"
+        }
+      ],
       "id": "execute_recall",
-      "title": "Execute a product recall",
-      "actor": {"role": "quality_engineer"},
-      "situation": "a safety defect, regulatory notification, or customer field failure triggers a formal product recall or field action",
+      "metrics": [
+        "recall_notification_time_hours",
+        "field_recovery_rate_pct",
+        "regulatory_deadline_compliance"
+      ],
       "motivation": "remove affected product from the field, protect end users, meet regulatory notification deadlines, and limit liability",
+      "notifications": [
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "all affected serial/lot numbers identified, customers notified, product quarantined or returned, regulator notified within deadline",
+      "requires": [],
+      "situation": "a safety defect, regulatory notification, or customer field failure triggers a formal product recall or field action",
+      "sla": {
+        "breach_seconds": 14400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "affected population identified within 4 hours of recall decision",
         "customer notifications sent within 24 hours",
         "regulatory authority notified within statutory deadline",
         "100% of recalled units accounted for within 30 days"
       ],
-      "data_capture": [
-        {"id": "recall_id",          "kind": "text",     "label": "Recall / field action ID","required": true,  "pii": false},
-        {"id": "product_codes",      "kind": "textarea", "label": "Affected product codes",  "required": true,  "pii": false},
-        {"id": "lot_range",          "kind": "textarea", "label": "Affected lot range",      "required": true,  "pii": false},
-        {"id": "defect_description", "kind": "textarea", "label": "Defect / hazard description","required": true,"pii": false},
-        {"id": "recall_class",       "kind": "enum",     "label": "Recall class (I/II/III)", "required": true,  "pii": false},
-        {"id": "regulatory_body",    "kind": "text",     "label": "Notifying regulator",     "required": false, "pii": false},
-        {"id": "notification_deadline","kind": "date",   "label": "Regulatory deadline",     "required": false, "pii": false},
-        {"id": "customer_letter",    "kind": "file",     "label": "Customer notification letter","required": true,"pii": false}
-      ],
-      "edge_cases": [
-        {"id": "class_one_recall",  "condition": "recall_class = I (risk of serious injury or death)", "handle": "escalate"},
-        {"id": "international_product","condition": "affected units distributed across multiple jurisdictions", "handle": "escalate"},
-        {"id": "media_coverage",    "condition": "recall has active media coverage", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "quality_engineer",    "policy": "1_of_1"},
-        {"role": "plant_manager",       "policy": "1_of_1"},
-        {"role": "compliance_officer",  "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "slack",  "audience": "plant_manager"},
-        {"trigger": "state_enter",  "channel": "email",  "audience": "compliance_officer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "quality_engineer"},
-        {"trigger": "sla_warn",     "channel": "slack",  "audience": "compliance_officer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 14400},
-      "metrics": ["recall_notification_time_hours", "field_recovery_rate_pct", "regulatory_deadline_compliance"],
-      "compliance": ["21_CFR_Part_7", "EU_2017_745_MDR", "ISO_13485_recall", "NIST-800-53"],
-      "data_sensitivity": ["confidential", "regulated"]
+      "title": "Execute a product recall",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "plant_manager",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "review_period",
+          "kind": "text",
+          "label": "Review period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "controlled_record_scope",
+          "kind": "textarea",
+          "label": "Controlled record scope",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "privileged_roles",
+          "kind": "textarea",
+          "label": "Privileged roles reviewed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "exceptions_found",
+          "kind": "number",
+          "label": "Exceptions found",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "revocations_completed",
+          "kind": "number",
+          "label": "Revocations completed",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "account owner cannot be identified",
+          "handle": "escalate",
+          "id": "orphaned_account"
+        },
+        {
+          "condition": "break-glass access was used during recall or quality hold",
+          "handle": "escalate",
+          "id": "emergency_access"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "exception remains unresolved after 2 business days",
+          "handle": "branch",
+          "id": "access_exception_open"
+        }
+      ],
       "id": "access_control",
-      "title": "Review manufacturing access controls",
-      "actor": {"role": "compliance_officer"},
-      "situation": "regulated production, quality, or recall records require periodic access review to confirm only authorized personnel can view or change controlled manufacturing data",
+      "metrics": [
+        "access_review_completion_rate",
+        "access_revocation_latency_hours",
+        "open_access_exceptions"
+      ],
       "motivation": "protect regulated manufacturing records and prevent unauthorized changes that could compromise product quality or recall traceability",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "access review record exists, exceptions are assigned to owners, and revoked access is recorded within 2 business days",
+      "requires": [],
+      "situation": "regulated production, quality, or recall records require periodic access review to confirm only authorized personnel can view or change controlled manufacturing data",
+      "sla": {
+        "breach_seconds": 172800,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "all privileged production and quality roles reviewed at least every 90 days",
         "terminated or transferred users removed from controlled record access within 2 business days",
         "access exceptions assigned to accountable owners before review closure",
         "review evidence retained with approver identity and timestamp"
       ],
-      "data_capture": [
-        {"id": "review_period", "kind": "text", "label": "Review period", "required": true, "pii": false},
-        {"id": "controlled_record_scope", "kind": "textarea", "label": "Controlled record scope", "required": true, "pii": false},
-        {"id": "privileged_roles", "kind": "textarea", "label": "Privileged roles reviewed", "required": true, "pii": false},
-        {"id": "exceptions_found", "kind": "number", "label": "Exceptions found", "required": true, "pii": false},
-        {"id": "revocations_completed", "kind": "number", "label": "Revocations completed", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "orphaned_account", "condition": "account owner cannot be identified", "handle": "escalate"},
-        {"id": "emergency_access", "condition": "break-glass access was used during recall or quality hold", "handle": "escalate"},
-        {"id": "access_exception_open", "condition": "exception remains unresolved after 2 business days", "handle": "branch", "branch_to": "incident_response"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "plant_manager", "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "plant_manager"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 172800},
-      "metrics": ["access_review_completion_rate", "access_revocation_latency_hours", "open_access_exceptions"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Review manufacturing access controls",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "quality_engineer"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "audit_period",
+          "kind": "text",
+          "label": "Audit period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "records_reviewed",
+          "kind": "number",
+          "label": "Records reviewed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "high_severity_events",
+          "kind": "number",
+          "label": "High severity events",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "unexplained_changes",
+          "kind": "number",
+          "label": "Unexplained changes",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "evidence_package",
+          "kind": "file",
+          "label": "Audit evidence package",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "expected audit events are absent for a controlled record",
+          "handle": "escalate",
+          "id": "missing_audit_events"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "change lacks approved quality or production authorization",
+          "handle": "branch",
+          "id": "unauthorized_change"
+        },
+        {
+          "condition": "audit evidence cannot be retained for required period",
+          "handle": "escalate",
+          "id": "retention_gap"
+        }
+      ],
       "id": "audit_accountability",
-      "title": "Review regulated manufacturing audit logs",
-      "actor": {"role": "compliance_officer"},
-      "situation": "controlled production, quality, and recall records generate audit events that must be reviewed for unauthorized changes or missing traceability",
+      "metrics": [
+        "audit_log_review_cycle_time",
+        "high_severity_triage_rate",
+        "unexplained_change_count"
+      ],
       "motivation": "maintain accountability for regulated manufacturing decisions and preserve evidence for audits, recalls, and corrective actions",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "audit review record exists, suspicious events are triaged, and required accountability evidence is retained within 5 business days",
+      "requires": [],
+      "situation": "controlled production, quality, and recall records generate audit events that must be reviewed for unauthorized changes or missing traceability",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "audit logs for controlled records reviewed at least every 30 days",
         "100% of high-severity audit events triaged within 1 business day",
         "unexplained record changes linked to an investigation owner before review closure",
         "audit review package retained with reviewer identity and timestamp"
       ],
-      "data_capture": [
-        {"id": "audit_period", "kind": "text", "label": "Audit period", "required": true, "pii": false},
-        {"id": "records_reviewed", "kind": "number", "label": "Records reviewed", "required": true, "pii": false},
-        {"id": "high_severity_events", "kind": "number", "label": "High severity events", "required": true, "pii": false},
-        {"id": "unexplained_changes", "kind": "number", "label": "Unexplained changes", "required": true, "pii": false},
-        {"id": "evidence_package", "kind": "file", "label": "Audit evidence package", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "missing_audit_events", "condition": "expected audit events are absent for a controlled record", "handle": "escalate"},
-        {"id": "unauthorized_change", "condition": "change lacks approved quality or production authorization", "handle": "branch", "branch_to": "incident_response"},
-        {"id": "retention_gap", "condition": "audit evidence cannot be retained for required period", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "quality_engineer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "quality_engineer"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["audit_log_review_cycle_time", "high_severity_triage_rate", "unexplained_change_count"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Review regulated manufacturing audit logs",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "production_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "quality_engineer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "plant_manager",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "configuration_id",
+          "kind": "text",
+          "label": "Configuration identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "change_reason",
+          "kind": "textarea",
+          "label": "Change reason",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "impact_assessment",
+          "kind": "file",
+          "label": "Impact assessment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "baseline_version",
+          "kind": "text",
+          "label": "Baseline version",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "release_date",
+          "kind": "date",
+          "label": "Release date",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "change was applied before approval",
+          "handle": "escalate",
+          "id": "unapproved_change"
+        },
+        {
+          "condition": "configuration affects a safety-critical process parameter",
+          "handle": "escalate",
+          "id": "safety_critical_parameter"
+        },
+        {
+          "branch_to": "handle_quality_deviation",
+          "condition": "production setting does not match approved baseline",
+          "handle": "branch",
+          "id": "baseline_mismatch"
+        }
+      ],
       "id": "configuration_management",
-      "title": "Control regulated manufacturing configuration changes",
-      "actor": {"role": "production_engineer"},
-      "situation": "a regulated manufacturing recipe, equipment setting, inspection plan, or controlled production parameter needs a configuration change before release to production",
+      "metrics": [
+        "configuration_change_cycle_time",
+        "baseline_mismatch_count",
+        "pre_release_approval_rate"
+      ],
       "motivation": "ensure controlled configurations are reviewed, approved, versioned, and traceable before they affect product quality or recall scope",
+      "notifications": [
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "configuration baseline record exists, approval evidence is recorded, and affected production areas are notified before release",
+      "requires": [],
+      "situation": "a regulated manufacturing recipe, equipment setting, inspection plan, or controlled production parameter needs a configuration change before release to production",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "configuration impact assessment completed before approval",
         "quality approval recorded for 100% of regulated configuration changes",
         "released baseline version stored before production use",
         "affected production and quality owners notified within 1 business day of release"
       ],
-      "data_capture": [
-        {"id": "configuration_id", "kind": "text", "label": "Configuration identifier", "required": true, "pii": false},
-        {"id": "change_reason", "kind": "textarea", "label": "Change reason", "required": true, "pii": false},
-        {"id": "impact_assessment", "kind": "file", "label": "Impact assessment", "required": true, "pii": false},
-        {"id": "baseline_version", "kind": "text", "label": "Baseline version", "required": true, "pii": false},
-        {"id": "release_date", "kind": "date", "label": "Release date", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "unapproved_change", "condition": "change was applied before approval", "handle": "escalate"},
-        {"id": "safety_critical_parameter", "condition": "configuration affects a safety-critical process parameter", "handle": "escalate"},
-        {"id": "baseline_mismatch", "condition": "production setting does not match approved baseline", "handle": "branch", "branch_to": "handle_quality_deviation"}
-      ],
-      "approvals": [
-        {"role": "quality_engineer", "policy": "1_of_1"},
-        {"role": "plant_manager", "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "production_engineer"},
-        {"trigger": "approved", "channel": "email", "audience": "quality_engineer"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "production_engineer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["configuration_change_cycle_time", "baseline_mismatch_count", "pre_release_approval_rate"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Control regulated manufacturing configuration changes",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "plant_manager"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "incident_type",
+          "kind": "enum",
+          "label": "Incident type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "severity",
+          "kind": "enum",
+          "label": "Severity",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "affected_lots",
+          "kind": "textarea",
+          "label": "Affected lots or records",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "containment_actions",
+          "kind": "textarea",
+          "label": "Containment actions",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "notification_required",
+          "kind": "boolean",
+          "label": "Notification required",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "execute_recall",
+          "condition": "affected product has already shipped",
+          "handle": "branch",
+          "id": "released_product_impact"
+        },
+        {
+          "condition": "required audit or configuration evidence is unavailable",
+          "handle": "escalate",
+          "id": "evidence_loss"
+        },
+        {
+          "condition": "notification_required = true",
+          "handle": "escalate",
+          "id": "regulator_notification"
+        }
+      ],
       "id": "incident_response",
-      "title": "Respond to a regulated manufacturing control incident",
-      "actor": {"role": "compliance_officer"},
-      "situation": "an access, audit, configuration, or quality-control anomaly could affect regulated manufacturing records, product release, or recall traceability",
+      "metrics": [
+        "incident_containment_time_hours",
+        "product_impact_decision_time_hours",
+        "notification_deadline_compliance"
+      ],
       "motivation": "contain the incident, preserve evidence, determine product impact, and complete required regulatory or customer notifications",
+      "notifications": [
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "incident record exists, containment actions are completed, product impact decision is recorded, and required notifications are sent within deadline",
+      "requires": [],
+      "situation": "an access, audit, configuration, or quality-control anomaly could affect regulated manufacturing records, product release, or recall traceability",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "incident severity assigned within 2 hours of detection",
         "containment owner assigned before potentially affected product is released",
         "product impact decision recorded within 1 business day",
         "regulatory or customer notification sent within contractual or statutory deadline"
       ],
-      "data_capture": [
-        {"id": "incident_id", "kind": "text", "label": "Incident identifier", "required": true, "pii": false},
-        {"id": "incident_type", "kind": "enum", "label": "Incident type", "required": true, "pii": false},
-        {"id": "severity", "kind": "enum", "label": "Severity", "required": true, "pii": false},
-        {"id": "affected_lots", "kind": "textarea", "label": "Affected lots or records", "required": false, "pii": false},
-        {"id": "containment_actions", "kind": "textarea", "label": "Containment actions", "required": true, "pii": false},
-        {"id": "notification_required", "kind": "boolean", "label": "Notification required", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "released_product_impact", "condition": "affected product has already shipped", "handle": "branch", "branch_to": "execute_recall"},
-        {"id": "evidence_loss", "condition": "required audit or configuration evidence is unavailable", "handle": "escalate"},
-        {"id": "regulator_notification", "condition": "notification_required = true", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "plant_manager", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "slack", "audience": "plant_manager"},
-        {"trigger": "approved", "channel": "email", "audience": "quality_engineer"},
-        {"trigger": "sla_warn", "channel": "slack", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 86400},
-      "metrics": ["incident_containment_time_hours", "product_impact_decision_time_hours", "notification_deadline_compliance"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Respond to a regulated manufacturing control incident",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "production_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "plant_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "plan_period",
+          "kind": "text",
+          "label": "Planning period (ISO week)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "demand_source",
+          "kind": "enum",
+          "label": "Demand source",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "utilisation_data",
+          "kind": "file",
+          "label": "Work centre utilisation",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "bottleneck_wc",
+          "kind": "textarea",
+          "label": "Bottleneck work centres",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "headcount_req",
+          "kind": "number",
+          "label": "Required headcount delta",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "subcon_required",
+          "kind": "boolean",
+          "label": "Subcontracting required",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "approved_by",
+          "kind": "text",
+          "label": "Approved by",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "demand increase > 30% vs prior period",
+          "handle": "escalate",
+          "id": "demand_spike"
+        },
+        {
+          "branch_to": "subcontracting_approval",
+          "condition": "subcon_required = true",
+          "handle": "branch",
+          "id": "subcon_needed"
+        },
+        {
+          "condition": "bottleneck cannot be resolved within planning horizon",
+          "handle": "escalate",
+          "id": "constraint_unresolved"
+        }
+      ],
       "id": "plan_capacity",
-      "title": "Plan production capacity",
-      "actor": {"role": "production_engineer"},
-      "situation": "demand forecast or master production schedule requires a capacity planning review to confirm feasibility across work centres",
+      "metrics": [
+        "capacity_plan_accuracy_pct",
+        "utilisation_vs_plan",
+        "subcon_spend"
+      ],
       "motivation": "identify capacity gaps or surpluses in advance to allow staffing, tooling, or subcontracting decisions before the planning horizon",
+      "notifications": [
+        {
+          "audience": "production_engineer",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "production_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "capacity plan approved, constraints identified, resource actions raised, and S&OP sync completed",
+      "requires": [],
+      "situation": "demand forecast or master production schedule requires a capacity planning review to confirm feasibility across work centres",
+      "sla": {
+        "breach_seconds": 259200,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "capacity plan covers rolling 13-week horizon",
         "all work centres with utilisation > 90% flagged for action",
         "subcontracting decisions approved before lead-time cutoff",
         "plan version controlled and accessible to shift supervisors"
       ],
-      "data_capture": [
-        {"id": "plan_period",      "kind": "text",    "label": "Planning period (ISO week)", "required": true,  "pii": false},
-        {"id": "demand_source",    "kind": "enum",    "label": "Demand source",              "required": true,  "pii": false},
-        {"id": "utilisation_data", "kind": "file",    "label": "Work centre utilisation",    "required": true,  "pii": false},
-        {"id": "bottleneck_wc",    "kind": "textarea","label": "Bottleneck work centres",    "required": false, "pii": false},
-        {"id": "headcount_req",    "kind": "number",  "label": "Required headcount delta",   "required": false, "pii": false},
-        {"id": "subcon_required",  "kind": "boolean", "label": "Subcontracting required",    "required": true,  "pii": false},
-        {"id": "approved_by",      "kind": "text",    "label": "Approved by",                "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "demand_spike",       "condition": "demand increase > 30% vs prior period", "handle": "escalate"},
-        {"id": "subcon_needed",      "condition": "subcon_required = true", "handle": "branch", "branch_to": "subcontracting_approval"},
-        {"id": "constraint_unresolved","condition": "bottleneck cannot be resolved within planning horizon", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "plant_manager", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "in_app", "audience": "production_engineer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "production_engineer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "plant_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 259200},
-      "metrics": ["capacity_plan_accuracy_pct", "utilisation_vs_plan", "subcon_spend"],
-      "compliance": ["ISO_9001_clause_8_1"],
-      "data_sensitivity": ["internal", "confidential"]
+      "title": "Plan production capacity",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "quality_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "quality_engineer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "plant_manager",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "complaint_ref",
+          "kind": "text",
+          "label": "Customer complaint reference",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "customer_name",
+          "kind": "text",
+          "label": "Customer name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "product_code",
+          "kind": "text",
+          "label": "Product code",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "failure_description",
+          "kind": "textarea",
+          "label": "Failure description",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "quantity_rejected",
+          "kind": "number",
+          "label": "Quantity rejected",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "lot_number",
+          "kind": "text",
+          "label": "Lot number",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "customer_photos",
+          "kind": "file",
+          "label": "Customer photos / evidence",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "d3_containment",
+          "kind": "textarea",
+          "label": "D3 interim containment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "eight_d_report",
+          "kind": "file",
+          "label": "8D report",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "complaint includes personal injury or property damage claim",
+          "handle": "escalate",
+          "id": "safety_claim"
+        },
+        {
+          "condition": "complaint triggers chargeback or contractual penalty clause",
+          "handle": "escalate",
+          "id": "contractual_penalty"
+        },
+        {
+          "branch_to": "major_corrective_action",
+          "condition": "same failure mode in last 12 months from same customer",
+          "handle": "branch",
+          "id": "repeat_complaint"
+        }
+      ],
       "id": "resolve_complaint",
-      "title": "Resolve a customer quality complaint",
-      "actor": {"role": "quality_engineer"},
-      "situation": "a customer reports a product quality failure in the field and expects a formal 8D or structured response within a contractual timeline",
+      "metrics": [
+        "d3_response_time_hours",
+        "customer_complaint_closure_days",
+        "repeat_complaint_rate"
+      ],
       "motivation": "restore customer confidence, prevent recurrence, and meet contractual response commitments",
+      "notifications": [
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "quality_engineer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "8D report completed, root cause confirmed, containment verified, and corrective action implemented and monitored",
+      "requires": [],
+      "situation": "a customer reports a product quality failure in the field and expects a formal 8D or structured response within a contractual timeline",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "D3 containment confirmed within 24 hours of complaint receipt",
         "D5 root cause agreed with customer within 10 business days",
         "D7 corrective action implemented within 30 days",
         "8D report accepted and closed by customer"
       ],
-      "data_capture": [
-        {"id": "complaint_ref",    "kind": "text",     "label": "Customer complaint reference","required": true,  "pii": false},
-        {"id": "customer_name",    "kind": "text",     "label": "Customer name",               "required": true,  "pii": false},
-        {"id": "product_code",     "kind": "text",     "label": "Product code",                "required": true,  "pii": false},
-        {"id": "failure_description","kind": "textarea","label": "Failure description",        "required": true,  "pii": false},
-        {"id": "quantity_rejected","kind": "number",   "label": "Quantity rejected",           "required": true,  "pii": false},
-        {"id": "lot_number",       "kind": "text",     "label": "Lot number",                  "required": false, "pii": false},
-        {"id": "customer_photos",  "kind": "file",     "label": "Customer photos / evidence",  "required": false, "pii": false},
-        {"id": "d3_containment",   "kind": "textarea", "label": "D3 interim containment",      "required": true,  "pii": false},
-        {"id": "eight_d_report",   "kind": "file",     "label": "8D report",                   "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "safety_claim",     "condition": "complaint includes personal injury or property damage claim", "handle": "escalate"},
-        {"id": "contractual_penalty","condition": "complaint triggers chargeback or contractual penalty clause", "handle": "escalate"},
-        {"id": "repeat_complaint", "condition": "same failure mode in last 12 months from same customer", "handle": "branch", "branch_to": "major_corrective_action"}
-      ],
-      "approvals": [
-        {"role": "quality_engineer", "policy": "1_of_1"},
-        {"role": "plant_manager",    "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "quality_engineer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "quality_engineer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "quality_engineer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 86400},
-      "metrics": ["d3_response_time_hours", "customer_complaint_closure_days", "repeat_complaint_rate"],
-      "compliance": ["IATF_16949_customer_focus", "VDA_6_3"],
-      "data_sensitivity": ["confidential"]
+      "title": "Resolve a customer quality complaint",
+      "version": "1.0.0"
     },
     {
-      "id": "conduct_ISO_audit",
-      "title": "Conduct an internal ISO quality audit",
-      "actor": {"role": "compliance_officer"},
-      "situation": "the annual internal audit schedule requires an ISO 9001 clause audit of a manufacturing process or support function",
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "original_id": "conduct_ISO_audit",
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "plant_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "audit_number",
+          "kind": "text",
+          "label": "Audit number",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "scope_clauses",
+          "kind": "textarea",
+          "label": "ISO clauses in scope",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "auditee_dept",
+          "kind": "text",
+          "label": "Auditee department",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "lead_auditor",
+          "kind": "text",
+          "label": "Lead auditor",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_date",
+          "kind": "date",
+          "label": "Audit date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_checklist",
+          "kind": "file",
+          "label": "Audit checklist",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "major_nc_count",
+          "kind": "number",
+          "label": "Major NCs found",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "minor_nc_count",
+          "kind": "number",
+          "label": "Minor NCs found",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_report",
+          "kind": "file",
+          "label": "Audit report",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "major_nc_count >= 3",
+          "handle": "escalate",
+          "id": "major_systemic_nc"
+        },
+        {
+          "condition": "lead auditor is from same department being audited",
+          "handle": "reject",
+          "id": "auditor_conflict"
+        },
+        {
+          "condition": "findings would jeopardise certification scope",
+          "handle": "escalate",
+          "id": "cert_at_risk"
+        }
+      ],
+      "id": "conduct_iso_audit",
+      "metrics": [
+        "audit_schedule_adherence",
+        "nc_closure_rate",
+        "major_nc_recurrence_rate"
+      ],
       "motivation": "verify conformance to the QMS, identify improvement opportunities, and prepare evidence for external certification body audit",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "plant_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "audit completed, findings categorised (major NC / minor NC / OFI), corrective actions raised, and management review briefed",
+      "requires": [],
+      "situation": "the annual internal audit schedule requires an ISO 9001 clause audit of a manufacturing process or support function",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "audit plan issued to auditee 5 business days in advance",
         "audit completed within scheduled timebox",
         "all major NCs have corrective action plans within 10 business days",
         "audit report issued within 5 business days of close"
       ],
-      "data_capture": [
-        {"id": "audit_number",     "kind": "text",     "label": "Audit number",           "required": true,  "pii": false},
-        {"id": "scope_clauses",    "kind": "textarea", "label": "ISO clauses in scope",   "required": true,  "pii": false},
-        {"id": "auditee_dept",     "kind": "text",     "label": "Auditee department",     "required": true,  "pii": false},
-        {"id": "lead_auditor",     "kind": "text",     "label": "Lead auditor",           "required": true,  "pii": false},
-        {"id": "audit_date",       "kind": "date",     "label": "Audit date",             "required": true,  "pii": false},
-        {"id": "audit_checklist",  "kind": "file",     "label": "Audit checklist",        "required": true,  "pii": false},
-        {"id": "major_nc_count",   "kind": "number",   "label": "Major NCs found",        "required": false, "pii": false},
-        {"id": "minor_nc_count",   "kind": "number",   "label": "Minor NCs found",        "required": false, "pii": false},
-        {"id": "audit_report",     "kind": "file",     "label": "Audit report",           "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "major_systemic_nc", "condition": "major_nc_count >= 3", "handle": "escalate"},
-        {"id": "auditor_conflict",  "condition": "lead auditor is from same department being audited", "handle": "reject"},
-        {"id": "cert_at_risk",      "condition": "findings would jeopardise certification scope", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "plant_manager",      "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "compliance_officer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "plant_manager"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "plant_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 432000},
-      "metrics": ["audit_schedule_adherence", "nc_closure_rate", "major_nc_recurrence_rate"],
-      "compliance": ["ISO_9001_clause_9_2", "AS9100D_internal_audit"],
-      "data_sensitivity": ["internal", "confidential"]
+      "title": "Conduct an internal ISO quality audit",
+      "version": "1.0.0"
     }
-  ]
+  ],
+  "project": {
+    "currencies": [
+      "USD"
+    ],
+    "domain": "mfg",
+    "languages": [
+      "en"
+    ],
+    "name": "mfg-bundle",
+    "package": "flowforge_jtbd_mfg",
+    "tenancy": "multi"
+  },
+  "shared": {
+    "permissions": [
+      "bom.read",
+      "order.read",
+      "quality.read",
+      "supplier.read"
+    ],
+    "roles": [
+      "production_engineer",
+      "quality_engineer",
+      "plant_manager",
+      "procurement_specialist",
+      "maintenance_technician",
+      "supplier_quality_engineer",
+      "compliance_officer"
+    ]
+  }
 }

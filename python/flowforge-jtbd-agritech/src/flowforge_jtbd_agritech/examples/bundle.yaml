@@ -1,19 +1,965 @@
 project:
-  name: agritech-example
-  package: flowforge_jtbd_agritech_example
+  currencies:
+  - USD
+  - EUR
+  - GBP
   domain: agritech
-  version: 1.0.0
+  languages:
+  - en
+  name: agritech
+  package: flowforge_jtbd_agritech
+  tenancy: multi
 shared:
-  roles: []
-  permissions: []
+  permissions:
+  - field.read
+  - crop.read
+  - equipment.read
+  - subsidy.read
+  roles:
+  - farm_manager
+  - agronomist
+  - procurement_officer
+  - certifying_agent
+  - equipment_technician
+  - sustainability_officer
+  - subsidy_administrator
 jtbds:
-- id: close_request
+- actor:
+    role: farm_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: farm_manager
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: season
+    kind: text
+    label: Season (e.g. 2026-spring)
+    required: true
+    pii: false
+  - id: field_allocations
+    kind: textarea
+    label: Field-to-crop allocations
+    required: true
+    pii: false
+  - id: expected_yield_t
+    kind: number
+    label: Expected yield (tonnes)
+    required: true
+    pii: false
+  - id: input_budget
+    kind: money
+    label: Input budget (USD)
+    required: true
+    pii: false
+  - id: irrigation_plan
+    kind: textarea
+    label: Irrigation schedule summary
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: rotation_violation
+    condition: same crop on same field for second consecutive season
+    handle: reject
+  - id: budget_overrun
+    condition: input_budget exceeds approved annual cap by >10%
+    handle: escalate
+  id: plan_crop_cycle
+  metrics:
+  - plan_submission_lead_time
+  - budget_variance_pct
+  - rotation_compliance_rate
+  motivation: maximise yield per hectare within input cost constraints and soil health rotation requirements
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: farm_manager
+  - trigger: approved
+    channel: email
+    audience: procurement_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: farm_manager
+  outcome: crop plan approved, field allocations committed, seed and fertiliser orders initiated
+  requires: []
+  situation: approaching planting season requires allocation of field blocks to crops, rotation scheduling, and input budgeting
+  sla:
+    warn_pct: 75
+    breach_seconds: 3888000
+  success_criteria:
+  - crop plan submitted at least 45 days before planting window opens
+  - field rotation rules validated against 3-year history with no repeat violations
+  - input budget approved by farm manager and finance officer
+  title: Plan the seasonal crop cycle
   version: 1.0.0
-- id: initiate_request
+- actor:
+    role: farm_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    field_kind_detail:
+      weight_ticket_url: url
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: field_id
+    kind: text
+    label: Field block ID
+    required: true
+    pii: false
+  - id: crop_code
+    kind: text
+    label: Crop code
+    required: true
+    pii: false
+  - id: actual_yield_t
+    kind: number
+    label: Actual yield (tonnes)
+    required: true
+    pii: false
+  - id: weight_ticket_url
+    kind: text
+    label: Weighbridge ticket URL
+    required: true
+    pii: false
+  - id: storage_location
+    kind: text
+    label: Storage bin/silo ID
+    required: true
+    pii: false
+  - id: quality_grade
+    kind: enum
+    label: Quality grade
+    required: true
+    pii: false
+  - id: moisture_pct
+    kind: number
+    label: Moisture content (%)
+    required: true
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: high_variance
+    condition: actual_yield_t deviates >25% from plan
+    handle: branch
+    branch_to: agronomist_variance_review
+  - id: quality_reject
+    condition: quality_grade is below contract minimum specification
+    handle: escalate
+  id: report_yield
+  metrics:
+  - yield_variance_pct
+  - report_timeliness_rate
+  - quality_grade_distribution
+  motivation: accurate yield data feeds subsidy claims, contract fulfilment verification, and next-season planning models
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: farm_manager
+  - trigger: approved
+    channel: email
+    audience: subsidy_administrator
+  - trigger: sla_warn
+    channel: in_app
+    audience: farm_manager
+  outcome: yield data recorded per field block, variance against plan documented, lots assigned storage locations
+  requires: []
+  situation: harvest is complete and actual yield must be recorded against plan, by field block and crop lot
+  sla:
+    warn_pct: 80
+    breach_seconds: 432000
+  success_criteria:
+  - yield report submitted within 5 days of harvest completion per field block
+  - weight tickets from certified weighbridge attached for each lot
+  - variance >10% against plan triggers agronomist review note
+  title: Report post-harvest yield
   version: 1.0.0
-- id: process_request
+- actor:
+    role: agronomist
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: agronomist
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: field_id
+    kind: text
+    label: Affected field block ID
+    required: true
+    pii: false
+  - id: pest_species
+    kind: text
+    label: Pest/pathogen species
+    required: true
+    pii: false
+  - id: severity
+    kind: enum
+    label: Severity (low/med/high)
+    required: true
+    pii: false
+  - id: treatment_plan
+    kind: textarea
+    label: Treatment plan
+    required: true
+    pii: false
+  - id: product_code
+    kind: text
+    label: Agrichemical product code
+    required: true
+    pii: false
+  - id: application_date
+    kind: date
+    label: Planned application date
+    required: true
+    pii: false
+  - id: phi_days
+    kind: number
+    label: Pre-harvest interval (days)
+    required: true
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: phi_violation
+    condition: application_date + phi_days > planned harvest date
+    handle: reject
+  - id: organic_cert
+    condition: field is under organic certification and product_code is synthetic
+    handle: escalate
+  - id: spread_risk
+    condition: severity is high and adjacent fields have same crop
+    handle: branch
+    branch_to: multi_field_treatment
+  id: respond_to_pest
+  metrics:
+  - response_time_to_detection
+  - treatment_efficacy_rate
+  - phi_violation_count
+  motivation: contain the outbreak before it spreads to adjacent blocks and breaches certification thresholds for pesticide
+    residue
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: farm_manager
+  - trigger: approved
+    channel: email
+    audience: farm_manager
+  - trigger: sla_warn
+    channel: in_app
+    audience: agronomist
+  - trigger: sla_breach
+    channel: email
+    audience: farm_manager
+  outcome: treatment plan approved, intervention applied within treatment window, outcome monitored and recorded
+  requires: []
+  situation: field scouting, sensor alert, or satellite imagery indicates a pest or pathogen outbreak in one or more field
+    blocks
+  sla:
+    warn_pct: 75
+    breach_seconds: 86400
+  success_criteria:
+  - agronomist assessment completed within 24 hours of detection
+  - treatment plan approved and materials sourced within 48 hours
+  - post-treatment monitoring assessment completed 7 days after application
+  title: Respond to a pest or disease detection
   version: 1.0.0
-- id: report_outcomes
+- actor:
+    role: farm_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: zone_ids
+    kind: textarea
+    label: Irrigation zone IDs
+    required: true
+    pii: false
+  - id: prescribed_mm
+    kind: number
+    label: Prescribed depth (mm)
+    required: true
+    pii: false
+  - id: actual_mm
+    kind: number
+    label: Actual depth applied (mm)
+    required: false
+    pii: false
+  - id: start_time
+    kind: datetime
+    label: Run start time
+    required: true
+    pii: false
+  - id: duration_minutes
+    kind: number
+    label: Run duration (minutes)
+    required: false
+    pii: false
+  - id: licence_balance_ml
+    kind: number
+    label: Remaining licence (ML)
+    required: true
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: licence_exhausted
+    condition: licence_balance_ml < prescribed volume
+    handle: reject
+  - id: pump_fault
+    condition: pump telemetry indicates fault during run
+    handle: branch
+    branch_to: equipment_fault_response
+  - id: rainfall_event
+    condition: forecast precipitation >10mm within 12 hours of run
+    handle: branch
+    branch_to: defer_irrigation
+  id: schedule_irrigation
+  metrics:
+  - irrigation_efficiency_pct
+  - licence_utilisation_pct
+  - pump_fault_rate
+  motivation: apply the right water volume at the right time to optimise yield while staying within water licence allocation
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: farm_manager
+  - trigger: approved
+    channel: in_app
+    audience: farm_manager
+  - trigger: sla_breach
+    channel: email
+    audience: farm_manager
+  outcome: irrigation run scheduled, executed, water volume recorded against licence, soil moisture confirmed in target range
+  requires: []
+  situation: soil moisture sensors or evapotranspiration models indicate irrigation is required for one or more zones
+  sla:
+    warn_pct: 80
+    breach_seconds: 43200
+  success_criteria:
+  - irrigation scheduled within the sensor-triggered recommendation window (±12 hours)
+  - water applied within 5% of prescribed volume
+  - water use logged against annual allocation licence before run starts
+  title: Schedule and execute an irrigation run
   version: 1.0.0
-- id: review_request
+- actor:
+    role: procurement_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: procurement_officer
+    policy: 1_of_1
+  - role: farm_manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: input_category
+    kind: enum
+    label: Input category
+    required: true
+    pii: false
+  - id: quantity_kg
+    kind: number
+    label: Quantity (kg or L)
+    required: true
+    pii: false
+  - id: supplier_id
+    kind: text
+    label: Selected supplier ID
+    required: true
+    pii: false
+  - id: unit_price
+    kind: money
+    label: Unit price (USD/kg)
+    required: true
+    pii: false
+  - id: po_number
+    kind: text
+    label: Purchase order number
+    required: false
+    pii: false
+  - id: delivery_date
+    kind: date
+    label: Confirmed delivery date
+    required: true
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: sole_supplier
+    condition: fewer than 3 quotes obtained due to market shortage
+    handle: branch
+    branch_to: single_source_justification
+  - id: gmo_restricted
+    condition: seed variety is GMO and farm is in EU GMO-restricted zone
+    handle: reject
+  id: procure_inputs
+  metrics:
+  - input_cost_variance_pct
+  - delivery_on_time_rate
+  - supplier_concentration_index
+  motivation: secure required quantities at competitive prices with delivery confirmed before field application windows
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: procurement_officer
+  - trigger: approved
+    channel: email
+    audience: procurement_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: procurement_officer
+  outcome: purchase orders issued to approved suppliers, delivery schedule confirmed, storage allocated
+  requires: []
+  situation: crop plan is approved and input requirements must be sourced, compared, and ordered before seasonal price increases
+  sla:
+    warn_pct: 80
+    breach_seconds: 432000
+  success_criteria:
+  - supplier quotes obtained from at least 3 vendors for each input category
+  - POs issued within 5 business days of crop plan approval
+  - delivery confirmation received at least 7 days before first application date
+  title: Procure season inputs (seed, fertiliser, agrichemicals)
+  version: 1.0.0
+- actor:
+    role: farm_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: harvest_start
+    kind: datetime
+    label: Harvest start date/time
+    required: true
+    pii: false
+  - id: contractor_ids
+    kind: textarea
+    label: Contractor IDs
+    required: true
+    pii: false
+  - id: machine_hours
+    kind: number
+    label: Total machine hours
+    required: true
+    pii: false
+  - id: fuel_usage_l
+    kind: number
+    label: Fuel usage (litres)
+    required: true
+    pii: false
+  - id: contractor_cost
+    kind: money
+    label: Contractor cost (USD)
+    required: true
+    pii: false
+  - id: completion_date
+    kind: date
+    label: Harvest completion date
+    required: true
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: equipment_breakdown
+    condition: primary harvester breaks down mid-harvest
+    handle: branch
+    branch_to: emergency_equipment_hire
+  - id: weather_delay
+    condition: rain forecast forces >48 hour delay
+    handle: branch
+    branch_to: harvest_delay_management
+  - id: labour_shortage
+    condition: contracted workforce falls below 70% of requirement
+    handle: escalate
+  id: coordinate_harvest
+  metrics:
+  - harvest_efficiency_ha_per_hour
+  - field_loss_pct
+  - cost_per_tonne
+  motivation: harvest within the optimal moisture window to maximise grade and avoid drying costs or field losses
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: farm_manager
+  - trigger: approved
+    channel: email
+    audience: procurement_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: farm_manager
+  - trigger: sla_breach
+    channel: email
+    audience: farm_manager
+  outcome: harvest completed, yield weighed and stored, equipment returned, contractor invoices approved
+  requires: []
+  situation: crop maturity indicators confirm harvest readiness; equipment, labour, and logistics must be coordinated to minimise
+    weather risk
+  sla:
+    warn_pct: 70
+    breach_seconds: 172800
+  success_criteria:
+  - harvest start within 24 hours of maturity confirmation
+  - all field blocks completed within the forecasted weather window
+  - contractor time records reconciled within 3 business days of completion
+  title: Coordinate the harvest operation
+  version: 1.0.0
+- actor:
+    role: farm_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    field_kind_detail:
+      doc_package_url: url
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: farm_manager
+    policy: 1_of_1
+  - role: certifying_agent
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: cert_scheme
+    kind: enum
+    label: Certification scheme
+    required: true
+    pii: false
+  - id: audit_date
+    kind: date
+    label: Scheduled audit date
+    required: true
+    pii: false
+  - id: certifying_body
+    kind: text
+    label: Certifying body name
+    required: true
+    pii: false
+  - id: prior_ncrs
+    kind: number
+    label: Prior NCR count
+    required: true
+    pii: false
+  - id: doc_package_url
+    kind: text
+    label: Documentation package URL
+    required: true
+    pii: false
+  - id: audit_result
+    kind: enum
+    label: Audit result
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: major_ncr_raised
+    condition: audit_result contains major non-conformance
+    handle: branch
+    branch_to: major_ncr_remediation
+  - id: cert_suspended
+    condition: certification body issues suspension notice
+    handle: escalate
+  id: prepare_certification_audit
+  metrics:
+  - major_ncr_count
+  - minor_ncr_count
+  - certification_pass_rate
+  motivation: pass the audit without major non-conformances to maintain market access and premium price premiums
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: farm_manager
+  - trigger: approved
+    channel: email
+    audience: certifying_agent
+  - trigger: sla_warn
+    channel: in_app
+    audience: farm_manager
+  outcome: audit documentation package assembled, corrective actions from prior audit closed, audit passed
+  requires: []
+  situation: annual GlobalGAP, organic, or food safety certification is due and the certifying body has scheduled an on-farm
+    audit
+  sla:
+    warn_pct: 75
+    breach_seconds: 1209600
+  success_criteria:
+  - all required records assembled 14 days before audit date
+  - prior non-conformances remediated and evidence uploaded before audit
+  - no major non-conformances raised in audit report
+  title: Prepare for a third-party certification audit
+  version: 1.0.0
+- actor:
+    role: farm_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: farm_manager
+    policy: 1_of_1
+  - role: subsidy_administrator
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: scheme_code
+    kind: text
+    label: Subsidy scheme code
+    required: true
+    pii: false
+  - id: claim_year
+    kind: text
+    label: Claim year
+    required: true
+    pii: false
+  - id: eligible_hectares
+    kind: number
+    label: Eligible hectares claimed
+    required: true
+    pii: false
+  - id: activity_evidence
+    kind: file
+    label: Activity evidence bundle
+    required: true
+    pii: false
+  - id: claim_amount
+    kind: money
+    label: Claimed amount (USD)
+    required: true
+    pii: false
+  - id: agency_reference
+    kind: text
+    label: Agency claim reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: late_submission
+    condition: submission date is after published closing date
+    handle: reject
+  - id: inspection_triggered
+    condition: claim amount >$50,000 or anomaly flag from agency
+    handle: branch
+    branch_to: agency_inspection_preparation
+  - id: area_discrepancy
+    condition: eligible_hectares differ >3% from satellite measurement
+    handle: escalate
+  id: claim_subsidy
+  metrics:
+  - claim_success_rate
+  - days_to_payment
+  - discrepancy_rate
+  motivation: maximise subsidy entitlement within claim window to offset input costs
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: farm_manager
+  - trigger: approved
+    channel: email
+    audience: farm_manager
+  - trigger: sla_warn
+    channel: in_app
+    audience: farm_manager
+  - trigger: sla_breach
+    channel: email
+    audience: farm_manager
+  outcome: subsidy claim submitted with full evidence, claim reference received, payment confirmed in declared period
+  requires: []
+  situation: annual agricultural subsidy claim window opens and eligible activities must be evidenced and submitted to the
+    government agency
+  sla:
+    warn_pct: 70
+    breach_seconds: 86400
+  success_criteria:
+  - claim submitted before published closing date
+  - all field activity evidence (maps, photos, records) attached
+  - claim reference number received from agency within 5 business days of submission
+  title: Submit a government subsidy claim
+  version: 1.0.0
+- actor:
+    role: equipment_technician
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: equipment_technician
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: equipment_id
+    kind: text
+    label: Equipment asset ID
+    required: true
+    pii: false
+  - id: fault_code
+    kind: text
+    label: Fault/OBD code
+    required: false
+    pii: false
+  - id: fault_description
+    kind: textarea
+    label: Fault description
+    required: true
+    pii: false
+  - id: parts_required
+    kind: textarea
+    label: Parts required list
+    required: true
+    pii: false
+  - id: repair_cost
+    kind: money
+    label: Estimated repair cost
+    required: true
+    pii: false
+  - id: completion_date
+    kind: date
+    label: Actual completion date
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: critical_season
+    condition: equipment is required for harvest within 72 hours
+    handle: branch
+    branch_to: emergency_hire
+  - id: warranty_claim
+    condition: equipment is under manufacturer warranty
+    handle: branch
+    branch_to: warranty_claim_process
+  - id: write_off
+    condition: repair_cost exceeds 60% of current book value
+    handle: escalate
+  id: repair_equipment
+  metrics:
+  - mean_time_to_repair
+  - equipment_utilisation_pct
+  - unplanned_downtime_hours
+  motivation: return equipment to operational status within the repair window to avoid harvest or planting delays
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: farm_manager
+  - trigger: approved
+    channel: in_app
+    audience: farm_manager
+  - trigger: sla_warn
+    channel: in_app
+    audience: equipment_technician
+  outcome: fault diagnosed, parts sourced, repair completed, service record updated
+  requires: []
+  situation: field machinery (tractor, combine, pivot irrigation) develops a fault or reaches service interval requiring downtime
+    management
+  sla:
+    warn_pct: 75
+    breach_seconds: 14400
+  success_criteria:
+  - initial fault diagnosis completed within 4 hours of breakdown report
+  - parts ordered within 1 business day of diagnosis
+  - equipment returned to service within repair time estimate ±20%
+  title: Manage a machinery repair or service event
+  version: 1.0.0
+- actor:
+    role: sustainability_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    field_kind_detail:
+      report_url: url
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: sustainability_officer
+    policy: 1_of_1
+  - role: farm_manager
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: reporting_year
+    kind: text
+    label: Reporting year
+    required: true
+    pii: false
+  - id: scope1_tco2e
+    kind: number
+    label: Scope 1 emissions (tCO2e)
+    required: true
+    pii: false
+  - id: scope2_tco2e
+    kind: number
+    label: Scope 2 emissions (tCO2e)
+    required: true
+    pii: false
+  - id: water_use_ml
+    kind: number
+    label: Total water use (ML)
+    required: true
+    pii: false
+  - id: sequestration_tco2e
+    kind: number
+    label: Carbon sequestered (tCO2e)
+    required: false
+    pii: false
+  - id: report_url
+    kind: text
+    label: Published report URL
+    required: false
+    pii: false
+  - id: assurance_doc
+    kind: file
+    label: Assurance statement PDF
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: data_gap
+    condition: Scope 3 data unavailable from >20% of supply chain
+    handle: branch
+    branch_to: estimated_scope3_methodology
+  - id: restatement
+    condition: prior year figures require restatement
+    handle: escalate
+  id: file_sustainability_report
+  metrics:
+  - ghg_intensity_kg_tonne
+  - water_intensity_ml_tonne
+  - report_on_time_rate
+  motivation: meet investor ESG disclosure requirements and supply chain sustainability standards on schedule
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: sustainability_officer
+  - trigger: approved
+    channel: email
+    audience: sustainability_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: sustainability_officer
+  - trigger: sla_breach
+    channel: email
+    audience: farm_manager
+  outcome: sustainability report published to external stakeholders, carbon sequestration credits registered if applicable
+  requires: []
+  situation: annual reporting cycle requires assembly of GHG emissions data, water use, biodiversity indicators, and sustainability
+    KPIs for external disclosure
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - GHG inventory completed using Scope 1, 2, and relevant Scope 3 categories
+  - report submitted to scheme registry within published deadline
+  - third-party assurance statement obtained for material emissions figures
+  title: File the annual sustainability and carbon report
   version: 1.0.0

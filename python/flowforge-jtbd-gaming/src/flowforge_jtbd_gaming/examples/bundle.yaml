@@ -1,19 +1,1460 @@
 project:
-  name: gaming-example
-  package: flowforge_jtbd_gaming_example
+  currencies:
+  - USD
   domain: gaming
-  version: 1.0.0
+  languages:
+  - en
+  name: gaming-bundle
+  package: flowforge_jtbd_gaming
+  tenancy: multi
 shared:
-  roles: []
-  permissions: []
+  permissions:
+  - player.read
+  - report.read
+  - transaction.read
+  - tournament.read
+  roles:
+  - trust_safety_agent
+  - senior_moderator
+  - tournament_admin
+  - billing_agent
+  - compliance_officer
+  - player
+  - community_manager
 jtbds:
-- id: close_request
+- actor:
+    role: trust_safety_agent
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_moderator
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: report_id
+    kind: text
+    label: Report ID
+    required: true
+    pii: false
+  - id: reporter_id
+    kind: text
+    label: Reporter player ID
+    required: true
+    pii: true
+  - id: reported_id
+    kind: text
+    label: Reported player ID
+    required: true
+    pii: true
+  - id: category
+    kind: enum
+    label: Violation category
+    required: true
+    pii: false
+  - id: description
+    kind: textarea
+    label: Report description
+    required: true
+    pii: false
+  - id: chat_logs
+    kind: file
+    label: Chat log excerpt
+    required: false
+    pii: false
+  - id: replay_id
+    kind: text
+    label: Match/replay ID
+    required: false
+    pii: false
+  - id: finding
+    kind: enum
+    label: Finding
+    required: false
+    pii: false
+  - id: action_taken
+    kind: enum
+    label: Action taken
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: minor_reporter
+    condition: reporter account flagged as minor (<18)
+    handle: escalate
+  - id: legal_threat
+    condition: report contains credible threat of violence or self-harm
+    handle: escalate
+  - id: repeat_offender
+    condition: reported player has 3+ prior violations in 90 days
+    handle: branch
+    branch_to: senior_review
+  id: investigate_report
+  metrics:
+  - report_triage_time_hours
+  - investigation_cycle_time_days
+  - false_positive_rate
+  - action_appeal_rate
+  motivation: determine whether a policy violation occurred and take proportionate action to maintain a safe environment
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: trust_safety_agent
+  - trigger: approved
+    channel: in_app
+    audience: reporter_id
+  - trigger: sla_warn
+    channel: in_app
+    audience: senior_moderator
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: report triaged, evidence reviewed, finding issued, action taken or dismissed, and reporter notified of outcome
+  requires: []
+  situation: a player submits a report of harassment, hate speech, or abusive behaviour against another player
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - report triaged within 24 hours of submission
+  - investigation completed within 5 business days for standard reports
+  - action applied within 1 hour of finding
+  - reporter notified of outcome (without disclosing action specifics)
+  title: Investigate a player abuse report
   version: 1.0.0
-- id: initiate_request
+- actor:
+    role: senior_moderator
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_moderator
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: player_id
+    kind: text
+    label: Player ID
+    required: true
+    pii: true
+  - id: ban_reference
+    kind: text
+    label: Ban case reference
+    required: true
+    pii: false
+  - id: appeal_statement
+    kind: textarea
+    label: Appeal statement
+    required: true
+    pii: false
+  - id: appeal_evidence
+    kind: file
+    label: Supporting evidence
+    required: false
+    pii: false
+  - id: ban_type
+    kind: enum
+    label: Ban type
+    required: true
+    pii: false
+  - id: ban_duration
+    kind: text
+    label: Original ban duration
+    required: true
+    pii: false
+  - id: outcome
+    kind: enum
+    label: Appeal outcome
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: hardware_ban
+    condition: original ban is a hardware/IP ban
+    handle: escalate
+  - id: fraud_linked
+    condition: account linked to confirmed fraud case
+    handle: reject
+  - id: duplicate_appeal
+    condition: player submitted appeal within 30 days of previous dismissed appeal
+    handle: reject
+  id: process_ban_appeal
+  metrics:
+  - appeal_overturn_rate
+  - appeal_cycle_time_days
+  - repeat_appeal_rate
+  motivation: ensure enforcement decisions are defensible, review edge cases, and correct erroneous bans while maintaining
+    policy integrity
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: player
+  - trigger: approved
+    channel: email
+    audience: player
+  - trigger: rejected
+    channel: email
+    audience: player
+  - trigger: sla_warn
+    channel: in_app
+    audience: senior_moderator
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: appeal reviewed, decision affirmed or reversed, account restored or ban maintained, and player notified with final
+    reasoning
+  requires: []
+  situation: a banned or suspended player submits a formal appeal disputing the action taken against their account
+  sla:
+    warn_pct: 75
+    breach_seconds: 864000
+  success_criteria:
+  - appeal acknowledged within 48 hours
+  - review completed within 10 business days
+  - decision communicated with reasoning to player
+  - account restored within 2 hours if appeal upheld
+  title: Process a ban appeal
   version: 1.0.0
-- id: process_request
+- actor:
+    role: tournament_admin
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: tournament_id
+    kind: text
+    label: Tournament ID
+    required: true
+    pii: false
+  - id: player_id
+    kind: text
+    label: Player/team ID
+    required: true
+    pii: true
+  - id: region
+    kind: enum
+    label: Region
+    required: true
+    pii: false
+  - id: rank_tier
+    kind: enum
+    label: Rank tier
+    required: true
+    pii: false
+  - id: entry_fee
+    kind: money
+    label: Entry fee
+    required: false
+    pii: false
+  - id: age_confirmed
+    kind: boolean
+    label: Age eligibility confirmed
+    required: true
+    pii: false
+  - id: prize_consent
+    kind: boolean
+    label: Prize terms accepted
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: rank_ineligible
+    condition: player rank is outside tournament tier range
+    handle: reject
+  - id: age_ineligible
+    condition: age_confirmed = false and prize pool > 0
+    handle: reject
+  - id: ban_active
+    condition: player has active competitive ban
+    handle: reject
+  id: register_tournament
+  metrics:
+  - registration_fill_rate
+  - eligibility_rejection_rate
+  - entry_fee_collection_rate
+  motivation: ensure all participants meet eligibility requirements, teams are correctly formed, and prize distribution rules
+    are set before the event starts
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: player
+  - trigger: approved
+    channel: email
+    audience: player
+  - trigger: rejected
+    channel: email
+    audience: player
+  - trigger: sla_warn
+    channel: in_app
+    audience: tournament_admin
+  outcome: registration validated, entry fee collected, bracket seeded, participants confirmed, and event published
+  requires: []
+  situation: a player or organisation submits a registration for a competitive tournament with prize money or ranking implications
+  sla:
+    warn_pct: 80
+    breach_seconds: 86400
+  success_criteria:
+  - eligibility checks completed for all registrants before bracket lock
+  - entry fee collected or waived before bracket publication
+  - bracket seeded and published at least 24 hours before start
+  - prize pool terms accepted by all participants
+  title: Register and validate a tournament
   version: 1.0.0
-- id: report_outcomes
+- actor:
+    role: billing_agent
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_moderator
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: player_id
+    kind: text
+    label: Player ID
+    required: true
+    pii: true
+  - id: item_id
+    kind: text
+    label: Item ID
+    required: true
+    pii: false
+  - id: transaction_id
+    kind: text
+    label: Related transaction ID
+    required: false
+    pii: false
+  - id: dispute_reason
+    kind: enum
+    label: Dispute reason
+    required: true
+    pii: false
+  - id: item_value_usd
+    kind: money
+    label: Item USD value
+    required: true
+    pii: false
+  - id: screenshot
+    kind: file
+    label: Screenshot evidence
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: high_value_item
+    condition: item_value_usd > 100
+    handle: escalate
+  - id: chargeback_risk
+    condition: player has pending payment chargeback
+    handle: branch
+    branch_to: chargeback_review
+  - id: duplicate_claim
+    condition: same item dispute filed within 7 days
+    handle: reject
+  id: resolve_item_dispute
+  metrics:
+  - dispute_resolution_time_days
+  - grant_rate
+  - chargeback_conversion_rate
+  motivation: restore player inventory to the correct state quickly to preserve trust in the economy and prevent chargeback
+    escalations
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: player
+  - trigger: approved
+    channel: in_app
+    audience: player
+  - trigger: rejected
+    channel: in_app
+    audience: player
+  - trigger: sla_warn
+    channel: in_app
+    audience: billing_agent
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: dispute investigated, item grant, correction, or denial issued, and player economy log updated
+  requires: []
+  situation: a player reports a missing, incorrect, or corrupted virtual item from a purchase, reward, or trade
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - dispute acknowledged within 24 hours
+  - transaction log reviewed within 2 business days
+  - item correction applied or denial communicated within 5 business days
+  - grant logged to economy audit trail with reason code
+  title: Resolve a virtual item dispute
   version: 1.0.0
-- id: review_request
+- actor:
+    role: billing_agent
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: player_id
+    kind: text
+    label: Player ID
+    required: true
+    pii: true
+  - id: order_id
+    kind: text
+    label: Order ID
+    required: true
+    pii: false
+  - id: purchase_date
+    kind: date
+    label: Purchase date
+    required: true
+    pii: false
+  - id: refund_reason
+    kind: enum
+    label: Refund reason
+    required: true
+    pii: false
+  - id: amount
+    kind: money
+    label: Refund amount
+    required: true
+    pii: false
+  - id: payment_method
+    kind: enum
+    label: Original payment method
+    required: true
+    pii: false
+  - id: items_consumed
+    kind: boolean
+    label: Items/content consumed
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: outside_window
+    condition: purchase_date outside refund policy window
+    handle: reject
+  - id: content_consumed
+    condition: items_consumed = true and reason not defect
+    handle: reject
+  - id: fraud_indicator
+    condition: player account flagged for refund abuse pattern
+    handle: escalate
+  id: process_refund
+  metrics:
+  - refund_approval_rate
+  - processing_time_hours
+  - chargeback_deflection_rate
+  motivation: fulfil legal and policy obligations while preventing refund fraud and minimising chargebacks
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: player
+  - trigger: approved
+    channel: email
+    audience: player
+  - trigger: rejected
+    channel: email
+    audience: player
+  - trigger: sla_warn
+    channel: in_app
+    audience: billing_agent
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: refund eligibility assessed, approved or denied, payment reversed to original method, and purchase revoked if applicable
+  requires: []
+  situation: a player requests a refund for a purchase of in-game currency, DLC, or subscription that falls within the refund
+    policy window
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - refund eligibility determined within 24 hours
+  - approved refund processed to payment provider within 48 hours
+  - virtual items purchased with refunded funds revoked before refund completes
+  - decision communicated to player with policy reference
+  title: Process a payment refund
+  version: 1.0.0
+- actor:
+    role: community_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_moderator
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: content_id
+    kind: text
+    label: Content ID
+    required: true
+    pii: false
+  - id: poster_id
+    kind: text
+    label: Poster player ID
+    required: true
+    pii: true
+  - id: content_type
+    kind: enum
+    label: Content type
+    required: true
+    pii: false
+  - id: flag_source
+    kind: enum
+    label: Flag source
+    required: true
+    pii: false
+  - id: policy_category
+    kind: enum
+    label: Policy category
+    required: true
+    pii: false
+  - id: severity
+    kind: enum
+    label: Severity tier
+    required: true
+    pii: false
+  - id: action
+    kind: enum
+    label: Moderation action
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: csam_detected
+    condition: content matches CSAM hash
+    handle: escalate
+  - id: violence_threat
+    condition: content contains credible offline threat
+    handle: escalate
+  - id: newscasting_fair_use
+    condition: flagged content may be legitimate news or satire
+    handle: escalate
+  id: moderate_community
+  metrics:
+  - content_review_time_hours
+  - false_positive_rate
+  - appeals_per_removal
+  motivation: remove harmful content promptly while preserving legitimate community expression and avoiding over-moderation
+  notifications:
+  - trigger: approved
+    channel: in_app
+    audience: poster_id
+  - trigger: rejected
+    channel: in_app
+    audience: poster_id
+  - trigger: sla_warn
+    channel: in_app
+    audience: community_manager
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: content reviewed, action taken (approved / edited / removed / escalated), and poster notified per policy
+  requires: []
+  situation: user-generated content (forum post, screenshot, video clip) is flagged by automated detection or community report
+    for policy review
+  sla:
+    warn_pct: 70
+    breach_seconds: 14400
+  success_criteria:
+  - tier-1 flagged content reviewed within 4 hours
+  - CSAM or credible threat content escalated to law enforcement within 1 hour
+  - moderation decision logged with policy reference
+  - poster appeal pathway communicated on any removal
+  title: Moderate community content
+  version: 1.0.0
+- actor:
+    role: trust_safety_agent
+  annotations:
+    compliance_detail:
+    - GDPR
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_moderator
+    policy: 1_of_1
+  compliance:
+  - GDPR
+  - CCPA
+  data_capture:
+  - id: player_id
+    kind: text
+    label: Player ID
+    required: true
+    pii: true
+  - id: email_on_file
+    kind: email
+    label: Email on account
+    required: true
+    pii: true
+  - id: report_type
+    kind: enum
+    label: Report type
+    required: true
+    pii: false
+  - id: last_access_ip
+    kind: text
+    label: Last known IP
+    required: false
+    pii: true
+  - id: identity_proof
+    kind: file
+    label: Identity document
+    required: false
+    pii: true
+  - id: fraud_transactions
+    kind: textarea
+    label: Suspected fraudulent transactions
+    required: false
+    pii: false
+  - id: new_email
+    kind: email
+    label: Recovery email
+    required: false
+    pii: true
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: social_engineering_scam
+    condition: account transfer appears to be voluntary social-engineering gift
+    handle: escalate
+  - id: payment_fraud
+    condition: compromised account used for fraudulent purchases
+    handle: branch
+    branch_to: payment_fraud_review
+  - id: identity_unverifiable
+    condition: player cannot provide any matching verification factor
+    handle: reject
+  id: recover_account
+  metrics:
+  - account_recovery_time_hours
+  - fraud_reversal_rate
+  - re_compromise_rate
+  motivation: restore the legitimate owner's access, reverse fraudulent transactions where possible, and secure the account
+    against re-compromise
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: player
+  - trigger: approved
+    channel: email
+    audience: player
+  - trigger: rejected
+    channel: email
+    audience: player
+  - trigger: sla_warn
+    channel: in_app
+    audience: trust_safety_agent
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: account ownership verified, access restored, fraudulent activity reversed, and security hardening applied
+  requires: []
+  situation: a player reports their account has been accessed without authorisation, often accompanied by virtual currency
+    theft or social engineering
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - account access suspended pending verification within 1 hour of report
+  - ownership verified within 2 business days
+  - access restored within 4 hours of verification
+  - fraudulent virtual currency transactions reviewed for reversal within 5 business days
+  title: Recover a compromised player account
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    - NIST-800-53
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - NIST-800-53
+  data_capture:
+  - id: audit_period
+    kind: text
+    label: Audit period (ISO dates)
+    required: true
+    pii: false
+  - id: currency_type
+    kind: enum
+    label: Currency type
+    required: true
+    pii: false
+  - id: total_issued
+    kind: number
+    label: Total units issued
+    required: true
+    pii: false
+  - id: total_spent
+    kind: number
+    label: Total units spent
+    required: true
+    pii: false
+  - id: anomaly_count
+    kind: number
+    label: Anomalies detected
+    required: false
+    pii: false
+  - id: audit_report
+    kind: file
+    label: Audit report
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: duplication_exploit
+    condition: currency supply increased anomalously due to server exploit
+    handle: escalate
+  - id: aml_signal
+    condition: accounts converting virtual currency to real money at suspicious velocity
+    handle: escalate
+  - id: audit_system_error
+    condition: economy ledger gaps detected during audit period
+    handle: escalate
+  id: audit_virtual_currency
+  metrics:
+  - audit_coverage_pct
+  - anomaly_false_positive_rate
+  - exploit_detection_latency_hours
+  motivation: detect economy manipulation, duplication exploits, or money-laundering signals before they erode trust or attract
+    regulatory action
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: compliance_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: compliance_officer
+  outcome: audit period reviewed, anomalies flagged, suspicious accounts escalated, and economy health report issued
+  requires: []
+  situation: a scheduled or triggered compliance audit reviews virtual currency grants, purchases, and redemptions for anomalies
+    or policy violations
+  sla:
+    warn_pct: 75
+    breach_seconds: 864000
+  success_criteria:
+  - audit covers all currency events in the period without sampling bias
+  - anomaly threshold breaches investigated within 5 business days
+  - suspicious accounts suspended pending review within 24 hours
+  - audit report delivered to compliance lead within 10 business days
+  title: Audit virtual currency issuance
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    - NIST-800-53
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - NIST-800-53
+  data_capture:
+  - id: jurisdiction
+    kind: text
+    label: Jurisdiction
+    required: true
+    pii: false
+  - id: regulation_ref
+    kind: text
+    label: Regulation reference
+    required: true
+    pii: false
+  - id: effective_date
+    kind: date
+    label: Effective date
+    required: true
+    pii: false
+  - id: affected_features
+    kind: textarea
+    label: Affected game features
+    required: true
+    pii: false
+  - id: odds_document
+    kind: file
+    label: Published odds document
+    required: false
+    pii: false
+  - id: age_gate_spec
+    kind: file
+    label: Age gate implementation spec
+    required: false
+    pii: false
+  - id: attestation
+    kind: file
+    label: Compliance attestation
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: market_withdrawal
+    condition: compliance cost exceeds market revenue
+    handle: escalate
+  - id: retroactive_rule
+    condition: regulation applies to existing purchased items
+    handle: escalate
+  - id: conflicting_rules
+    condition: two jurisdictions impose mutually exclusive requirements
+    handle: escalate
+  id: comply_loot_box_regulation
+  metrics:
+  - deadline_compliance_rate
+  - jurisdictions_covered
+  - odds_disclosure_accuracy
+  motivation: achieve compliance before regulatory deadline to avoid fines, platform removal, or market exclusion
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: compliance_officer
+  - trigger: sla_warn
+    channel: slack
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: compliance_officer
+  outcome: regulation analysed, product changes scoped, odds disclosed, age gates implemented, and compliance attestation
+    filed
+  requires: []
+  situation: a jurisdiction enacts or updates loot box / randomised reward legislation requiring disclosure, odds publication,
+    or feature modification
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - regulation impact assessment completed within 10 business days of enactment
+  - odds disclosure published in-game at least 30 days before deadline
+  - age verification gate deployed before deadline
+  - compliance attestation submitted to regulatory body on time
+  title: Comply with loot box regulation
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - NIST-800-53
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: senior_moderator
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - NIST-800-53
+  data_capture:
+  - id: review_period
+    kind: text
+    label: Review period
+    required: true
+    pii: false
+  - id: record_scope
+    kind: textarea
+    label: Regulated record scope
+    required: true
+    pii: false
+  - id: roles_reviewed
+    kind: textarea
+    label: Roles reviewed
+    required: true
+    pii: false
+  - id: exceptions_found
+    kind: number
+    label: Exceptions found
+    required: true
+    pii: false
+  - id: revocations_completed
+    kind: number
+    label: Revocations completed
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: former_staff_access
+    condition: former staff member retains regulated game record access
+    handle: escalate
+  - id: shared_admin_access
+    condition: access cannot be tied to a named staff member
+    handle: reject
+  - id: critical_exception_open
+    condition: critical access exception remains open after 2 business days
+    handle: branch
+    branch_to: incident_response
+  id: access_control
+  metrics:
+  - access_review_completion_rate
+  - access_revocation_latency_hours
+  - open_access_exceptions
+  motivation: protect player trust, regulated economy evidence, and compliance records while preventing unauthorized grants,
+    disclosures, or enforcement changes
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: senior_moderator
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded
+    within 2 business days
+  requires: []
+  situation: virtual currency, loot-box, account recovery, and moderation records require periodic access review to confirm
+    only authorized staff can view or change regulated game records
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - all economy, billing, trust-safety, and compliance roles reviewed at least every 90 days
+  - terminated or transferred staff removed from regulated record access within 2 business days
+  - 100% of access exceptions assigned to accountable owners before review closure
+  - review evidence retained with approver identity and timestamp
+  title: Review regulated game economy access controls
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - NIST-800-53
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: senior_moderator
+    policy: 1_of_1
+  compliance:
+  - NIST-800-53
+  data_capture:
+  - id: audit_period
+    kind: text
+    label: Audit period
+    required: true
+    pii: false
+  - id: records_reviewed
+    kind: number
+    label: Records reviewed
+    required: true
+    pii: false
+  - id: high_severity_changes
+    kind: number
+    label: High severity changes
+    required: true
+    pii: false
+  - id: missing_evidence_count
+    kind: number
+    label: Missing evidence count
+    required: true
+    pii: false
+  - id: evidence_package
+    kind: file
+    label: Audit evidence package
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: currency_grant_gap
+    condition: virtual currency grant lacks approval evidence
+    handle: escalate
+  - id: loot_box_odds_change
+    condition: odds disclosure changed without approval
+    handle: branch
+    branch_to: incident_response
+  - id: moderation_evidence_gap
+    condition: player enforcement record lacks required evidence
+    handle: escalate
+  id: audit_accountability
+  metrics:
+  - audit_review_cycle_time_days
+  - high_severity_triage_rate
+  - missing_evidence_count
+  motivation: maintain accountability for regulated game economy and player-safety decisions while preserving evidence for
+    regulators, platforms, and appeals
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: senior_moderator
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package
+    is retained within 5 business days
+  requires: []
+  situation: virtual currency grants, loot-box odds changes, refunds, account recoveries, and moderation decisions generate
+    audit evidence that must be reviewed for missing support or unauthorized changes
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - regulated game records reviewed at least every 30 days
+  - 100% of high-severity economy or enforcement changes triaged within 1 business day
+  - missing evidence assigned to an owner before review closure
+  - audit evidence package retained with reviewer identity and timestamp
+  title: Review regulated game audit accountability
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - NIST-800-53
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: senior_moderator
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - NIST-800-53
+  data_capture:
+  - id: configuration_id
+    kind: text
+    label: Configuration identifier
+    required: true
+    pii: false
+  - id: change_reason
+    kind: textarea
+    label: Change reason
+    required: true
+    pii: false
+  - id: impact_assessment
+    kind: file
+    label: Impact assessment
+    required: true
+    pii: false
+  - id: baseline_version
+    kind: text
+    label: Baseline version
+    required: true
+    pii: false
+  - id: release_date
+    kind: date
+    label: Release date
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: unapproved_currency_rule
+    condition: currency rule changed before approval
+    handle: escalate
+  - id: loot_box_odds_mismatch
+    condition: published odds do not match approved baseline
+    handle: branch
+    branch_to: comply_loot_box_regulation
+  - id: superseded_rule_active
+    condition: superseded regulated rule remains in use
+    handle: reject
+  id: configuration_management
+  metrics:
+  - configuration_change_cycle_time_days
+  - unapproved_rule_count
+  - team_notification_on_time_rate
+  motivation: ensure regulated game rules are reviewed, approved, versioned, and communicated before they affect player spend,
+    rewards, or enforcement outcomes
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: community_manager
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: configuration baseline record exists, approval evidence is recorded, affected teams are notified, and superseded
+    rules are withdrawn before release
+  requires: []
+  situation: a virtual currency rule, loot-box odds table, refund policy, tournament eligibility standard, or enforcement
+    rule needs a controlled change before player impact
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - impact assessment completed before approval for every regulated change
+  - compliance approval recorded for 100% of economy and loot-box rule changes
+  - released baseline version stored before player impact
+  - affected teams notified within 1 business day of release
+  title: Control regulated game configuration changes
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - NIST-800-53
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: senior_moderator
+    policy: 1_of_1
+  compliance:
+  - NIST-800-53
+  data_capture:
+  - id: incident_id
+    kind: text
+    label: Incident identifier
+    required: true
+    pii: false
+  - id: incident_type
+    kind: enum
+    label: Incident type
+    required: true
+    pii: false
+  - id: severity
+    kind: enum
+    label: Severity
+    required: true
+    pii: false
+  - id: affected_records
+    kind: textarea
+    label: Affected records
+    required: false
+    pii: false
+  - id: containment_actions
+    kind: textarea
+    label: Containment actions
+    required: true
+    pii: false
+  - id: notification_required
+    kind: boolean
+    label: Notification required
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: economy_integrity_impact
+    condition: incident may affect currency integrity or player balances
+    handle: branch
+    branch_to: audit_virtual_currency
+  - id: loot_box_regulatory_impact
+    condition: incident may affect odds disclosure or age-gate compliance
+    handle: branch
+    branch_to: comply_loot_box_regulation
+  - id: notification_deadline
+    condition: notification_required = true
+    handle: escalate
+  id: incident_response
+  metrics:
+  - incident_containment_time_hours
+  - impact_decision_time_hours
+  - notification_deadline_compliance
+  motivation: contain the incident, preserve evidence, determine player and regulator impact, and complete required notifications
+    before deadlines
+  notifications:
+  - trigger: state_enter
+    channel: slack
+    audience: senior_moderator
+  - trigger: approved
+    channel: email
+    audience: community_manager
+  - trigger: sla_warn
+    channel: slack
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: incident response record exists, containment actions are completed, impact decision is recorded, and required notifications
+    are sent within deadline
+  requires: []
+  situation: an access, audit, configuration, economy, loot-box, account, or enforcement anomaly could affect regulated player
+    records or reporting obligations
+  sla:
+    warn_pct: 70
+    breach_seconds: 86400
+  success_criteria:
+  - incident severity assigned within 2 hours of detection
+  - containment owner assigned before affected economy, account, or enforcement decision proceeds
+  - player, platform, or regulatory impact decision recorded within 1 business day
+  - required player, platform, or regulator notification sent within statutory deadline
+  title: Respond to a regulated game control incident
+  version: 1.0.0
+- actor:
+    role: trust_safety_agent
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_moderator
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: player_id
+    kind: text
+    label: Player ID
+    required: true
+    pii: true
+  - id: detection_source
+    kind: enum
+    label: Detection source
+    required: true
+    pii: false
+  - id: match_ids
+    kind: textarea
+    label: Flagged match IDs
+    required: true
+    pii: false
+  - id: telemetry_report
+    kind: file
+    label: Anti-cheat telemetry
+    required: false
+    pii: false
+  - id: replay_analysis
+    kind: file
+    label: Replay analysis
+    required: false
+    pii: false
+  - id: cheat_type
+    kind: enum
+    label: Suspected cheat type
+    required: true
+    pii: false
+  - id: confidence
+    kind: enum
+    label: Detection confidence
+    required: true
+    pii: false
+  - id: sanction
+    kind: enum
+    label: Sanction applied
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: pro_player
+    condition: player is professional or content partner with commercial contract
+    handle: escalate
+  - id: shared_device
+    condition: cheat evidence on shared/family device
+    handle: escalate
+  - id: false_positive_risk
+    condition: confidence = low and no corroborating evidence
+    handle: branch
+    branch_to: extended_monitoring
+  id: investigate_cheating
+  metrics:
+  - false_positive_rate_pct
+  - detection_to_ban_hours
+  - appeal_overturn_rate
+  motivation: confirm the violation with sufficient evidence to withstand appeal, apply a proportionate sanction, and preserve
+    ranked integrity
+  notifications:
+  - trigger: approved
+    channel: in_app
+    audience: player
+  - trigger: sla_warn
+    channel: in_app
+    audience: trust_safety_agent
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_moderator
+  outcome: evidence reviewed, cheating confirmed or dismissed, account actioned (ban / stat reset / competitive ban), and
+    detection signal fed back to anti-cheat team
+  requires: []
+  situation: anti-cheat telemetry or player reports indicate a player may be using unauthorised software, exploiting game
+    mechanics, or manipulating competitive outcomes
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - automated anti-cheat flags reviewed within 48 hours
+  - manual evidence review completed within 5 business days
+  - sanction applied within 1 hour of confirmed finding
+  - false positive rate tracked and kept below 0.5%
+  title: Investigate cheating / hacking
   version: 1.0.0

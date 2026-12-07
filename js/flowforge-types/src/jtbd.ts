@@ -162,6 +162,11 @@ export interface EdgeCase {
 }
 export interface Notification {
   audience: string;
-  channel: "email" | "sms" | "slack" | "webhook" | "in_app";
-  trigger: "state_enter" | "state_exit" | "sla_warn" | "sla_breach" | "approved" | "rejected" | "escalated";
+  channel: "email" | "sms" | "slack" | "webhook" | "in_app" | "mail" | "push";
+  /**
+   * Domain-specific event name; any non-empty string is accepted.
+   */
+  trigger: {
+    [k: string]: unknown;
+  };
 }

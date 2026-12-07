@@ -1,51 +1,2232 @@
 project:
-  name: "insurance-example"
-  package: "insurance_example"
-  domain: "insurance"
-  version: "1.0.0"
+  currencies:
+  - USD
+  domain: insurance
+  languages:
+  - en
+  name: insurance-example
+  package: insurance_example
+  tenancy: multi
 shared:
-  roles:
-    - policyholder
-    - third_party_reporter
-    - claims_intake_specialist
-    - claims_intake_supervisor
-    - claims_adjuster
-    - claims_supervisor
-    - claims_manager
-    - coverage_counsel
-    - siu_investigator
-    - subrogation_specialist
-    - subrogation_supervisor
-    - outside_counsel
-    - underwriter
-    - senior_underwriter
-    - chief_underwriting_officer
-    - cat_desk
-    - compliance_officer
-    - reinsurance_analyst
-    - chief_reinsurance_officer
-    - chief_actuary
-    - chief_financial_officer
   permissions:
-    - ins.claim.create
-    - ins.claim.assess
-    - ins.claim.settle
-    - ins.policy.underwrite
-    - ins.policy.renew
-    - ins.reins.place
-    - ins.subrogation.pursue
-    - ins.fraud.investigate
-    - ins.compliance.review
+  - ins.claim.create
+  - ins.claim.assess
+  - ins.claim.settle
+  - ins.policy.underwrite
+  - ins.policy.renew
+  - ins.reins.place
+  - ins.subrogation.pursue
+  - ins.fraud.investigate
+  - ins.compliance.report
+  - ins.litigation.manage
+  roles:
+  - policyholder
+  - claimant
+  - claims_adjuster
+  - claims_supervisor
+  - claims_manager
+  - siu_investigator
+  - subrogation_specialist
+  - outside_counsel
+  - underwriter
+  - senior_underwriter
+  - actuarial_analyst
+  - compliance_officer
+  - reinsurance_analyst
+  - litigation_manager
+  - finance_controller
+  - chief_reinsurance_officer
+  - subrogation_supervisor
+  - coverage_counsel
+  - chief_actuary
+  - policy_issuance_specialist
+  - department_director
+  - actuary
+  - cfo
+  - distribution_manager
+  - salvage_coordinator
+  - salvage_manager
+  - cat_manager
+  - pricing_actuary
+  - risk_manager
+  - board
+  - siu_supervisor
+  - wholesale_broker
+  - life_claims_examiner
+  - life_claims_supervisor
+  - account_manager
+  - reinsurance_accountant
+  - reinsurance_manager
+  - wc_adjuster
+  - wc_supervisor
+  - premium_auditor
+  - audit_supervisor
+  - cyber_claims_manager
+  - cyber_claims_director
+  - malpractice_adjuster
+  - claims_director
+  - legal_counsel
+  - loss_control_consultant
+  - loss_control_manager
+  - subrogation_attorney
+  - subrogation_manager
 jtbds:
-  - id: claim_fnol
-    version: "1.0.0"
-  - id: claim_assess
-    version: "1.0.0"
-  - id: policy_underwrite
-    version: "1.0.0"
-  - id: policy_renewal
-    version: "1.0.0"
-  - id: subrogation
-    version: "1.0.0"
-  - id: reins_place
-    version: "1.0.0"
+- actor:
+    role: claims_adjuster
+  annotations:
+    compliance_detail:
+    - SOX
+    - GDPR
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - PHI
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: claims_supervisor
+    policy: 1_of_1
+  - role: claims_manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  - GDPR
+  - CCPA
+  data_capture:
+  - id: claim_number
+    kind: text
+    label: Claim number
+    required: true
+    pii: false
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: claimant_name
+    kind: text
+    label: Claimant full name
+    required: true
+    pii: true
+  - id: claimant_ssn_ref
+    kind: text
+    label: SSN reference (masked)
+    required: false
+    pii: true
+  - id: loss_date
+    kind: date
+    label: Date of loss
+    required: true
+    pii: false
+  - id: loss_description
+    kind: textarea
+    label: Loss description
+    required: true
+    pii: false
+  - id: reserve_amount
+    kind: money
+    label: Initial reserve
+    required: true
+    pii: false
+  - id: settlement_amount
+    kind: money
+    label: Settlement amount
+    required: false
+    pii: false
+  - id: adjuster_notes
+    kind: textarea
+    label: Adjuster notes
+    required: false
+    pii: false
+  - id: supporting_docs
+    kind: file
+    label: Supporting documents
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - PHI
+  documents_required: []
+  edge_cases:
+  - id: coverage_dispute
+    condition: coverage_determination = disputed
+    handle: escalate
+  - id: large_loss
+    condition: reserve_amount > 250000
+    handle: escalate
+  - id: siu_referral
+    condition: fraud_indicators_score > 70
+    handle: branch
+    branch_to: fraud_investigation
+  - id: litigation_trigger
+    condition: claimant files suit
+    handle: branch
+    branch_to: handle_litigation
+  id: process_claim
+  metrics:
+  - time_to_acknowledge
+  - time_to_settle
+  - reserve_accuracy_pct
+  - litigation_rate
+  motivation: resolve the claim fairly and quickly to meet regulatory timelines and preserve customer trust
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: claimant
+  - trigger: approved
+    channel: email
+    audience: claimant
+  - trigger: rejected
+    channel: email
+    audience: claimant
+  - trigger: sla_warn
+    channel: in_app
+    audience: claims_adjuster
+  - trigger: sla_breach
+    channel: slack
+    audience: claims_manager
+  outcome: claim settled or denied with documented rationale, payment issued or denial letter sent
+  requires: []
+  situation: policyholder or claimant files a loss notice; adjuster must triage, investigate, evaluate, and settle or deny
+    within statutory timeframes
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - acknowledgement sent within 10 days of receipt
+  - coverage determination made within 15 business days
+  - payment or denial issued within 30 days of proof of loss
+  - reserve set within 48 hours of assignment
+  title: Process an insurance claim end-to-end
+  version: 1.0.0
+- actor:
+    role: underwriter
+  annotations:
+    compliance_detail:
+    - SOX
+    - GDPR
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_underwriter
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - GDPR
+  - CCPA
+  data_capture:
+  - id: applicant_name
+    kind: text
+    label: Applicant name
+    required: true
+    pii: true
+  - id: applicant_ein
+    kind: text
+    label: Employer ID (EIN)
+    required: false
+    pii: true
+  - id: coverage_type
+    kind: enum
+    label: Coverage type
+    required: true
+    pii: false
+  - id: requested_limit
+    kind: money
+    label: Requested limit
+    required: true
+    pii: false
+  - id: deductible
+    kind: money
+    label: Deductible
+    required: true
+    pii: false
+  - id: annual_premium
+    kind: money
+    label: Annual premium
+    required: true
+    pii: false
+  - id: risk_score
+    kind: number
+    label: Underwriting score
+    required: true
+    pii: false
+  - id: inspection_report
+    kind: file
+    label: Inspection report
+    required: false
+    pii: false
+  - id: subjectivities
+    kind: textarea
+    label: Subjectivities
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: above_authority
+    condition: requested_limit > underwriter_authority
+    handle: escalate
+  - id: ofac_hit
+    condition: ofac_screening_result = match
+    handle: reject
+  - id: poor_loss_history
+    condition: loss_ratio_5yr > 0.85
+    handle: escalate
+  id: underwrite_policy
+  metrics:
+  - quote_to_bind_rate
+  - time_to_quote
+  - premium_adequacy_ratio
+  - declination_rate
+  motivation: accept profitable risks at adequate price within authority limits while maintaining portfolio balance
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: underwriter
+  - trigger: approved
+    channel: email
+    audience: underwriter
+  - trigger: rejected
+    channel: email
+    audience: underwriter
+  - trigger: sla_warn
+    channel: in_app
+    audience: underwriter
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_underwriter
+  outcome: policy bound with documented rationale and signed binder, or declined with written reason
+  requires: []
+  situation: broker submits a new business application; underwriter must assess risk, rate, and bind or decline coverage
+  sla:
+    warn_pct: 70
+    breach_seconds: 432000
+  success_criteria:
+  - quote issued within 5 business days of complete application
+  - premium within actuarially approved rate range
+  - all subjectivities cleared before binding
+  - OFAC screening completed before binding
+  title: Underwrite a new insurance policy
+  version: 1.0.0
+- actor:
+    role: reinsurance_analyst
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_reinsurance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: cedent_policy_ref
+    kind: text
+    label: Cedent policy reference
+    required: true
+    pii: false
+  - id: cession_pct
+    kind: number
+    label: Cession percentage
+    required: true
+    pii: false
+  - id: reins_limit
+    kind: money
+    label: Reinsurance limit
+    required: true
+    pii: false
+  - id: reins_premium
+    kind: money
+    label: Reinsurance premium
+    required: true
+    pii: false
+  - id: reinsurer_name
+    kind: text
+    label: Reinsurer name
+    required: true
+    pii: false
+  - id: fac_cert_number
+    kind: text
+    label: Fac certificate number
+    required: true
+    pii: false
+  - id: fac_cert_file
+    kind: file
+    label: Fac certificate document
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: market_declination
+    condition: fewer than two markets quote
+    handle: escalate
+  - id: trust_deficit
+    condition: reg114_trust_balance < required_minimum
+    handle: reject
+  - id: inception_overrun
+    condition: cession_not_placed_before_inception
+    handle: escalate
+  id: handle_reinsurance
+  metrics:
+  - cession_fill_rate
+  - fac_placement_cycle_time
+  - bordereau_timeliness_pct
+  motivation: protect balance sheet from catastrophic loss while remaining competitive on pricing
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: reinsurance_analyst
+  - trigger: approved
+    channel: email
+    audience: reinsurance_analyst
+  - trigger: sla_warn
+    channel: in_app
+    audience: reinsurance_analyst
+  - trigger: sla_breach
+    channel: slack
+    audience: chief_reinsurance_officer
+  outcome: facultative certificate issued, cession recorded in bordereau, premium split booked
+  requires: []
+  situation: a large or unusual risk exceeds treaty capacity; analyst must obtain facultative reinsurance from markets before
+    binding
+  sla:
+    warn_pct: 80
+    breach_seconds: 259200
+  success_criteria:
+  - fac quote obtained from at least two markets
+  - cession recorded before policy inception
+  - bordereau updated within 5 business days of month-end
+  - trust fund balance verified for NY Reg 114 compliance
+  title: Place facultative reinsurance cession
+  version: 1.0.0
+- actor:
+    role: underwriter
+  annotations:
+    compliance_detail:
+    - SOX
+    - GDPR
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: senior_underwriter
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - GDPR
+  - CCPA
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Expiring policy number
+    required: true
+    pii: false
+  - id: expiry_date
+    kind: date
+    label: Expiry date
+    required: true
+    pii: false
+  - id: prior_premium
+    kind: money
+    label: Prior year premium
+    required: true
+    pii: false
+  - id: renewal_premium
+    kind: money
+    label: Renewal premium
+    required: true
+    pii: false
+  - id: loss_ratio_3yr
+    kind: number
+    label: 3-year loss ratio
+    required: true
+    pii: false
+  - id: rate_change_pct
+    kind: number
+    label: Rate change %
+    required: true
+    pii: false
+  - id: renewal_decision
+    kind: enum
+    label: Renew / non-renew
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: non_renewal_late
+    condition: non_renewal_notice_sent < 60_days_before_expiry
+    handle: escalate
+  - id: large_rate_increase
+    condition: rate_change_pct > 25
+    handle: escalate
+  - id: open_claims
+    condition: open_claim_count > 0
+    handle: branch
+    branch_to: reserve_review
+  id: manage_renewal
+  metrics:
+  - renewal_retention_rate
+  - rate_change_adequacy
+  - non_renewal_timeliness_pct
+  motivation: retain profitable accounts and achieve adequate rate on challenging ones before competitor quoting window closes
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: underwriter
+  - trigger: approved
+    channel: email
+    audience: underwriter
+  - trigger: sla_warn
+    channel: in_app
+    audience: underwriter
+  - trigger: sla_breach
+    channel: slack
+    audience: senior_underwriter
+  outcome: renewal quote issued and bound, or non-renewal notice sent within statutory deadline
+  requires: []
+  situation: policy approaching expiry; underwriter must re-evaluate loss history, update rating factors, and issue renewal
+    terms or non-renewal notice
+  sla:
+    warn_pct: 80
+    breach_seconds: 7776000
+  success_criteria:
+  - renewal review initiated 90 days before expiry
+  - non-renewal notice sent at least 60 days before expiry
+  - loss adjustment factor applied per actuarial indication
+  - renewed premium variance from prior year documented
+  title: Manage policy renewal underwriting
+  version: 1.0.0
+- actor:
+    role: siu_investigator
+  annotations:
+    compliance_detail:
+    - SOX
+    - GDPR
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    - PHI
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: claims_manager
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - GDPR
+  data_capture:
+  - id: siu_referral_reason
+    kind: textarea
+    label: Referral reason
+    required: true
+    pii: false
+  - id: fraud_score
+    kind: number
+    label: Fraud model score
+    required: true
+    pii: false
+  - id: iso_claim_search_ref
+    kind: text
+    label: ISO ClaimSearch ref
+    required: false
+    pii: false
+  - id: surveillance_report
+    kind: file
+    label: Surveillance report
+    required: false
+    pii: false
+  - id: recorded_statement
+    kind: file
+    label: Recorded statement
+    required: false
+    pii: true
+  - id: finding
+    kind: enum
+    label: SIU finding
+    required: true
+    pii: false
+  - id: le_referral_number
+    kind: text
+    label: Law enforcement ref
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  - PHI
+  documents_required: []
+  edge_cases:
+  - id: organized_ring
+    condition: multiple_claimants_linked = true
+    handle: escalate
+  - id: attorney_represented
+    condition: claimant_represented_by_counsel = true
+    handle: branch
+    branch_to: handle_litigation
+  - id: statute_expiring
+    condition: state_fraud_report_deadline_within_7_days
+    handle: escalate
+  id: detect_fraud
+  metrics:
+  - fraud_detection_rate
+  - siu_cycle_time
+  - le_referral_rate
+  - savings_per_investigation
+  motivation: prevent fraudulent payments and deter future fraud while avoiding wrongful denials on legitimate claims
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: siu_investigator
+  - trigger: approved
+    channel: email
+    audience: claims_adjuster
+  - trigger: sla_warn
+    channel: in_app
+    audience: siu_investigator
+  - trigger: sla_breach
+    channel: slack
+    audience: claims_manager
+  outcome: investigation report completed with finding and disposition recommendation
+  requires: []
+  situation: claim flagged by scoring model or adjuster referral; SIU investigator must gather evidence, assess fraud indicators,
+    and recommend accept / deny / refer to law enforcement
+  sla:
+    warn_pct: 70
+    breach_seconds: 3888000
+  success_criteria:
+  - SIU assignment acknowledged within 3 business days
+  - investigation report completed within 45 days
+  - law enforcement referral filed within 30 days if criminal fraud confirmed
+  - ISO ClaimSearch cross-checked before closing
+  title: Investigate suspected claim fraud
+  version: 1.0.0
+- actor:
+    role: subrogation_specialist
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: subrogation_supervisor
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: third_party_name
+    kind: text
+    label: Third party name
+    required: true
+    pii: true
+  - id: third_party_insurer
+    kind: text
+    label: Third party insurer
+    required: false
+    pii: false
+  - id: paid_loss_amount
+    kind: money
+    label: Paid loss amount
+    required: true
+    pii: false
+  - id: recovery_demand
+    kind: money
+    label: Demand amount
+    required: true
+    pii: false
+  - id: recovery_amount
+    kind: money
+    label: Actual recovery
+    required: false
+    pii: false
+  - id: demand_letter
+    kind: file
+    label: Demand letter
+    required: false
+    pii: false
+  - id: arbitration_forum
+    kind: enum
+    label: Arbitration forum
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: sol_risk
+    condition: statute_of_limitations_within_180_days
+    handle: escalate
+  - id: waiver_required
+    condition: insured_partially_at_fault
+    handle: branch
+    branch_to: waiver_approval
+  - id: intercompany_arbitration
+    condition: third_party_is_insurer
+    handle: branch
+    branch_to: ica_process
+  id: process_subrogation
+  metrics:
+  - subrogation_recovery_rate
+  - recovery_to_paid_ratio
+  - cycle_time_to_demand
+  - net_recovery_per_case
+  motivation: recover paid losses from responsible third parties to reduce net loss cost
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: subrogation_specialist
+  - trigger: approved
+    channel: email
+    audience: subrogation_specialist
+  - trigger: sla_warn
+    channel: in_app
+    audience: subrogation_specialist
+  - trigger: sla_breach
+    channel: slack
+    audience: claims_manager
+  outcome: recovery collected and claim file closed, or subrogation waived with documented rationale
+  requires: []
+  situation: claim paid where a third party is liable; specialist must identify subrogation potential, demand reimbursement,
+    and negotiate or litigate recovery
+  sla:
+    warn_pct: 75
+    breach_seconds: 5184000
+  success_criteria:
+  - subrogation evaluation completed within 30 days of claim payment
+  - demand letter issued within 60 days of payment where potential identified
+  - arbitration or litigation filed before statute of limitations minus 90 days
+  - recovery proceeds applied to correct claim and expense accounts
+  title: Pursue subrogation recovery
+  version: 1.0.0
+- actor:
+    role: litigation_manager
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: claims_manager
+    policy: authority_tier
+    tier: 2
+  - role: coverage_counsel
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: suit_filing_date
+    kind: date
+    label: Suit filing date
+    required: true
+    pii: false
+  - id: jurisdiction
+    kind: text
+    label: Court and jurisdiction
+    required: true
+    pii: false
+  - id: plaintiff_demand
+    kind: money
+    label: Plaintiff demand
+    required: true
+    pii: false
+  - id: litigation_reserve
+    kind: money
+    label: Litigation reserve
+    required: true
+    pii: false
+  - id: counsel_name
+    kind: text
+    label: Defense counsel
+    required: true
+    pii: false
+  - id: settlement_authority
+    kind: money
+    label: Settlement authority
+    required: false
+    pii: false
+  - id: resolution_amount
+    kind: money
+    label: Final resolution amount
+    required: false
+    pii: false
+  - id: resolution_type
+    kind: enum
+    label: Settlement / verdict / dismissal
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: excess_exposure
+    condition: plaintiff_demand > policy_limit
+    handle: escalate
+  - id: bad_faith_allegation
+    condition: bad_faith_claim_alleged = true
+    handle: escalate
+  - id: class_action
+    condition: suit_type = class_action
+    handle: escalate
+  id: handle_litigation
+  metrics:
+  - litigation_closure_rate
+  - avg_defense_cost
+  - settlement_vs_verdict_ratio
+  - excess_verdict_rate
+  motivation: achieve best possible outcome at minimum cost while protecting the insurer from precedent-setting adverse judgments
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: litigation_manager
+  - trigger: approved
+    channel: email
+    audience: litigation_manager
+  - trigger: sla_warn
+    channel: in_app
+    audience: litigation_manager
+  - trigger: sla_breach
+    channel: slack
+    audience: claims_manager
+  outcome: case resolved by settlement, verdict, or dismissal with litigation reserve closed
+  requires: []
+  situation: claimant or policyholder files suit; litigation manager must retain counsel, set litigation reserve, manage defense
+    strategy, and resolve case
+  sla:
+    warn_pct: 75
+    breach_seconds: 15552000
+  success_criteria:
+  - defense counsel retained within 5 business days of suit filing
+  - litigation reserve set within 10 business days
+  - status reports received at least quarterly
+  - settlement authority requested before mediation
+  title: Manage claim litigation
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    - GDPR
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: finance_controller
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - GDPR
+  - CCPA
+  data_capture:
+  - id: report_type
+    kind: enum
+    label: Report type
+    required: true
+    pii: false
+  - id: filing_jurisdiction
+    kind: text
+    label: Filing jurisdiction
+    required: true
+    pii: false
+  - id: filing_deadline
+    kind: date
+    label: Filing deadline
+    required: true
+    pii: false
+  - id: report_period
+    kind: text
+    label: Reporting period
+    required: true
+    pii: false
+  - id: report_file
+    kind: file
+    label: Report file
+    required: true
+    pii: false
+  - id: mgmt_certification
+    kind: signature
+    label: Management certification
+    required: true
+    pii: true
+  - id: confirmation_receipt
+    kind: file
+    label: Regulator confirmation
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: data_quality_fail
+    condition: validation_error_count > 0
+    handle: reject
+  - id: late_filing_risk
+    condition: days_to_deadline < 3
+    handle: escalate
+  - id: amendment_required
+    condition: regulator_requests_amendment = true
+    handle: branch
+    branch_to: amend_filing
+  id: file_regulatory_report
+  metrics:
+  - on_time_filing_rate
+  - amendment_rate
+  - data_quality_error_rate
+  motivation: maintain good standing with regulators and avoid fines or market conduct examinations
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: compliance_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: compliance_officer
+  outcome: report filed with regulatory authority, confirmation received and archived
+  requires: []
+  situation: state insurance department or NAIC requires periodic filing (market conduct, financial, fraud statistics, or
+    claim data call); compliance officer must compile, review, and submit on time
+  sla:
+    warn_pct: 85
+    breach_seconds: 1296000
+  success_criteria:
+  - data extracted and validated 15 days before filing deadline
+  - management certification obtained before submission
+  - confirmation receipt archived within 24 hours of filing
+  - prior-year comparison variance explained if > 10%
+  title: File regulatory compliance report
+  version: 1.0.0
+- actor:
+    role: finance_controller
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: payment_amount
+    kind: money
+    label: Payment amount
+    required: true
+    pii: false
+  - id: payment_method
+    kind: enum
+    label: Payment method
+    required: true
+    pii: false
+  - id: payment_reference
+    kind: text
+    label: Payment reference
+    required: true
+    pii: false
+  - id: billed_amount
+    kind: money
+    label: Billed premium
+    required: true
+    pii: false
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: payment_date
+    kind: date
+    label: Payment date
+    required: true
+    pii: false
+  - id: remittance_advice
+    kind: file
+    label: Remittance advice
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: short_pay
+    condition: payment_amount < billed_amount * 0.95
+    handle: branch
+    branch_to: short_pay_notice
+  - id: overpayment
+    condition: payment_amount > billed_amount * 1.01
+    handle: branch
+    branch_to: refund_process
+  - id: returned_check
+    condition: payment_method = check AND nsf = true
+    handle: branch
+    branch_to: nsf_cancellation
+  id: process_premium_payment
+  metrics:
+  - days_premium_outstanding
+  - suspense_balance_days
+  - short_pay_rate
+  - cancellation_reversal_rate
+  motivation: maintain accurate accounts receivable, avoid policy cancellations for non-payment, and close reconciling items
+    within period
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: finance_controller
+  - trigger: approved
+    channel: email
+    audience: finance_controller
+  - trigger: sla_warn
+    channel: in_app
+    audience: finance_controller
+  - trigger: sla_breach
+    channel: slack
+    audience: finance_controller
+  outcome: payment applied to policy, receipt issued, suspense items cleared, cancellation notice avoided or reversed
+  requires: []
+  situation: broker or policyholder remits premium; finance must apply payment, reconcile against billed amount, handle short
+    pays, and issue receipts
+  sla:
+    warn_pct: 80
+    breach_seconds: 172800
+  success_criteria:
+  - payment applied within 2 business days of receipt
+  - short-pay notice issued within 5 business days
+  - suspense balance zero at month-end
+  - cancellation reversed within 24 hours of payment clearance
+  title: Process premium payment and reconcile
+  version: 1.0.0
+- actor:
+    role: actuarial_analyst
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_actuary
+    policy: 1_of_1
+  - role: finance_controller
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: reserve_period
+    kind: text
+    label: Reserve period
+    required: true
+    pii: false
+  - id: line_of_business
+    kind: enum
+    label: Line of business
+    required: true
+    pii: false
+  - id: carried_reserve
+    kind: money
+    label: Carried reserve
+    required: true
+    pii: false
+  - id: actuarial_estimate
+    kind: money
+    label: Actuarial point estimate
+    required: true
+    pii: false
+  - id: confidence_interval
+    kind: text
+    label: Confidence interval
+    required: true
+    pii: false
+  - id: reserve_opinion
+    kind: file
+    label: Actuarial opinion
+    required: true
+    pii: false
+  - id: development_notes
+    kind: textarea
+    label: Development notes
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: reserve_deficiency
+    condition: carried_reserve < actuarial_estimate * 0.95
+    handle: escalate
+  - id: large_development
+    condition: abs(development_pct) > 10
+    handle: escalate
+  - id: caa_qualification
+    condition: actuarial_opinion_type = qualified
+    handle: escalate
+  id: audit_claims_reserve
+  metrics:
+  - reserve_development_pct
+  - opinion_timeliness
+  - actuarial_to_carried_ratio
+  motivation: ensure statutory and GAAP reserve adequacy, prevent regulator intervention, and provide accurate financial statements
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: actuarial_analyst
+  - trigger: approved
+    channel: email
+    audience: actuarial_analyst
+  - trigger: sla_warn
+    channel: in_app
+    audience: actuarial_analyst
+  - trigger: sla_breach
+    channel: slack
+    audience: chief_actuary
+  outcome: actuarial reserve opinion issued and signed, reserve adjustments booked, financial statements certified
+  requires: []
+  situation: quarter-end or year-end requires actuarial certification that loss reserves are adequate within stated confidence
+    interval
+  sla:
+    warn_pct: 80
+    breach_seconds: 864000
+  success_criteria:
+  - reserve analysis completed by T+10 business days after period close
+  - reserve development explained vs prior estimate
+  - actuarial opinion signed by credentialed actuary
+  - reserve strengthenings or releases approved by CFO
+  title: Audit and certify claims reserve adequacy
+  version: 1.0.0
+- actor:
+    role: policy_issuance_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: underwriter
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: insured_name
+    kind: text
+    label: Insured name
+    required: true
+    pii: true
+  - id: effective_date
+    kind: date
+    label: Effective date
+    required: true
+    pii: false
+  - id: premium
+    kind: money
+    label: Annual premium
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: issue_policy
+  metrics:
+  - policy_issuance_cycle_hours
+  - issuance_error_rate
+  motivation: activate coverage and start premium billing without delay
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: broker
+  - trigger: issued
+    channel: email
+    audience: insured
+  outcome: policy issued, signed, delivered, and active in PAS
+  requires: []
+  situation: underwriter has approved a risk; policy documents must be generated, countersigned, delivered to broker/insured,
+    and activated in the policy admin system
+  sla:
+    warn_pct: 75
+    breach_seconds: 7200
+  success_criteria:
+  - documents generated within 2 hours of bind order
+  - delivery confirmed within 24 hours
+  - premium billing activated
+  title: Issue a new policy
+  version: 1.0.0
+- actor:
+    role: underwriter
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: underwriter
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: change_description
+    kind: textarea
+    label: Change requested
+    required: true
+    pii: false
+  - id: effective_date
+    kind: date
+    label: Change effective date
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_endorsement
+  metrics:
+  - endorsement_cycle_days
+  - endorsement_premium_adjustment_accuracy
+  motivation: keep coverage aligned with insured risk profile without requiring a new policy
+  notifications:
+  - trigger: approved
+    channel: email
+    audience: broker
+  outcome: endorsement issued, premium adjustment billed, PAS updated
+  requires: []
+  situation: insured requests a change to coverage, limits, or named insureds mid-term; change must be rated, priced, documented,
+    and reflected in premium adjustment
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - endorsement rated within 48 hours
+  - premium adjustment calculated and billed
+  - policy documents updated and delivered
+  title: Process mid-term policy endorsement
+  version: 1.0.0
+- actor:
+    role: underwriter
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: department_director
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: cancellation_reason
+    kind: text
+    label: Cancellation reason
+    required: true
+    pii: false
+  - id: effective_date
+    kind: date
+    label: Cancellation effective date
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: cancel_policy
+  metrics:
+  - cancellation_notice_timeliness_rate
+  - return_premium_accuracy
+  motivation: exit the risk cleanly while meeting all regulatory notice and refund obligations
+  notifications:
+  - trigger: notice_sent
+    channel: mail
+    audience: insured
+  outcome: cancellation notice sent, return premium calculated and issued, PAS closed
+  requires: []
+  situation: underwriter or insured initiates cancellation or non-renewal; statutory notice periods, return-premium calculations,
+    and mid-term audit for auditable lines must be managed
+  sla:
+    warn_pct: 75
+    breach_seconds: 86400
+  success_criteria:
+  - statutory notice period observed
+  - return premium calculated within 24 hours
+  - refund issued within state-mandated timeframe
+  title: Cancel or non-renew a policy
+  version: 1.0.0
+- actor:
+    role: actuary
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_actuary
+    policy: 1_of_1
+  - role: cfo
+    policy: 1_of_1
+  data_capture:
+  - id: quarter
+    kind: text
+    label: Quarter
+    required: true
+    pii: false
+  - id: lines_of_business
+    kind: textarea
+    label: Lines of business covered
+    required: true
+    pii: false
+  - id: reserve_total
+    kind: money
+    label: Total reserve amount
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: conduct_actuarial_reserve_review
+  metrics:
+  - reserve_adequacy_ratio
+  - ibnr_model_run_time_hours
+  motivation: ensure reserves are adequate and opinion can be certified to regulators and auditors
+  notifications:
+  - trigger: opinion_signed
+    channel: email
+    audience: cfo
+  outcome: signed reserve opinion filed; management and board summary delivered
+  requires: []
+  situation: end-of-quarter close requires loss reserve adequacy certification; actuary pulls triangles, runs IBNR models,
+    documents assumptions, and signs off for CFO and external auditors
+  sla:
+    warn_pct: 75
+    breach_seconds: 864000
+  success_criteria:
+  - triangles pulled within 3 days of quarter end
+  - IBNR models run and documented
+  - reserve opinion signed within 10 business days
+  title: Conduct quarterly actuarial reserve review
+  version: 1.0.0
+- actor:
+    role: distribution_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: distribution_manager
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  data_capture:
+  - id: broker_name
+    kind: text
+    label: Broker/agency name
+    required: true
+    pii: false
+  - id: license_number
+    kind: text
+    label: Resident state license number
+    required: true
+    pii: false
+  - id: target_states
+    kind: text
+    label: Target states for appointment
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_broker_appointment
+  metrics:
+  - broker_onboarding_cycle_days
+  - appointment_filing_success_rate
+  motivation: onboard new distribution partner compliantly before they can bind business
+  notifications:
+  - trigger: appointed
+    channel: email
+    audience: broker
+  outcome: broker appointment record exists with active status, state filing confirmations recorded, contract executed, and
+    first-bind authorization sent within 5 business days
+  requires: []
+  situation: 'new broker or MGA must be appointed: licensing verified in all target states, E&O certificate collected, appointment
+    filed with DOI, contracting executed'
+  sla:
+    warn_pct: 75
+    breach_seconds: 1209600
+  success_criteria:
+  - licenses verified in 100% of target states within 2 business days
+  - E&O certificate current through appointment effective date before activation
+  - DOI appointment filings submitted in all target states before first bind
+  - contracting packet executed and first-bind authorization sent within 5 business days of approval
+  title: Manage producer/broker appointment
+  version: 1.0.0
+- actor:
+    role: salvage_coordinator
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: salvage_manager
+    policy: 1_of_1
+  data_capture:
+  - id: claim_number
+    kind: text
+    label: Claim number
+    required: true
+    pii: false
+  - id: salvage_description
+    kind: textarea
+    label: Salvage description
+    required: true
+    pii: false
+  - id: reserve_value
+    kind: money
+    label: Salvage reserve value
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: handle_salvage_recovery
+  metrics:
+  - salvage_recovery_rate
+  - avg_days_to_sale
+  motivation: maximize recovery on total-loss settlements to reduce net loss cost
+  notifications:
+  - trigger: sold
+    channel: email
+    audience: adjuster
+  outcome: salvage sold, title transferred, net recovery posted to claim
+  requires: []
+  situation: after a total-loss claim settlement, insurer acquires salvage title and must sell the vehicle or asset to recoup
+    value; title transfer, auction listing, and net recovery posting required
+  sla:
+    warn_pct: 75
+    breach_seconds: 864000
+  success_criteria:
+  - title acquired within 10 days of settlement
+  - salvage listed at auction within 5 business days
+  - net recovery posted within 3 days of sale
+  title: Handle salvage and recovery
+  version: 1.0.0
+- actor:
+    role: cat_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: cat_manager
+    policy: 1_of_1
+  - role: cfo
+    policy: 1_of_1
+  data_capture:
+  - id: event_name
+    kind: text
+    label: CAT event name
+    required: true
+    pii: false
+  - id: estimated_loss
+    kind: money
+    label: Estimated gross loss
+    required: true
+    pii: false
+  - id: claim_count
+    kind: text
+    label: Estimated claim count
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_catastrophe_event
+  metrics:
+  - cat_claim_triage_rate
+  - reinsurance_notice_timeliness
+  motivation: respond quickly to policyholders while protecting balance sheet via treaty recovery
+  notifications:
+  - trigger: event_declared
+    channel: email
+    audience: executive_team
+  outcome: claims triaged and assigned, reinsurance notices sent, executive CAT report delivered
+  requires: []
+  situation: major catastrophe event generates volume spike of claims; CAT team must stand up field adjusters, triage by severity,
+    track aggregate exposure vs reinsurance treaties, and report to executive team
+  sla:
+    warn_pct: 75
+    breach_seconds: 86400
+  success_criteria:
+  - field adjusters deployed within 24 hours
+  - claims triaged by severity within 48 hours
+  - reinsurance notice sent within treaty reporting window
+  title: Process CAT event response
+  version: 1.0.0
+- actor:
+    role: pricing_actuary
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_actuary
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  data_capture:
+  - id: state
+    kind: text
+    label: Filing state
+    required: true
+    pii: false
+  - id: line_of_business
+    kind: text
+    label: Line of business
+    required: true
+    pii: false
+  - id: overall_rate_change
+    kind: text
+    label: Overall rate change %
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: file_rate_filing
+  metrics:
+  - filing_approval_rate
+  - avg_doi_review_days
+  motivation: maintain rate adequacy while complying with regulatory approval requirements
+  notifications:
+  - trigger: filed
+    channel: email
+    audience: compliance_officer
+  outcome: rate filing submitted; approval or objection letter received and responded to
+  requires: []
+  situation: annual rate review determines that premium rates need adjustment; actuarial support documentation, experience
+    data, and rate manual must be filed with DOI in each state and approved before use
+  sla:
+    warn_pct: 75
+    breach_seconds: 7776000
+  success_criteria:
+  - filing submitted with complete actuarial support
+  - DOI acknowledgment received
+  - objection response filed within 30 days if applicable
+  title: File rate revision with state DOI
+  version: 1.0.0
+- actor:
+    role: risk_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: cfo
+    policy: 1_of_1
+  - role: board
+    policy: 1_of_1
+  data_capture:
+  - id: captive_name
+    kind: text
+    label: Captive entity name
+    required: true
+    pii: false
+  - id: domicile
+    kind: text
+    label: Captive domicile
+    required: true
+    pii: false
+  - id: annual_premium
+    kind: money
+    label: Captive annual premium
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_captive_program
+  metrics:
+  - captive_compliance_score
+  - total_cost_of_risk_ratio
+  motivation: optimize total cost of risk while maintaining captive compliance, collateral discipline, and domicile regulator
+    confidence
+  notifications:
+  - trigger: renewal_due
+    channel: email
+    audience: risk_manager
+  outcome: captive renewal record exists, fronting and reinsurance contracts are executed, audit is filed, and domicile confirmation
+    is recorded within deadline
+  requires: []
+  situation: 'corporate risk manager administers a captive insurer: fronting arrangements, reinsurance panel, collateral posting,
+    annual audit, and domicile-state filings all require coordinated workflow'
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - fronting agreement renewed at least 30 days before expiry
+  - 100% of reinsurance panel participants confirmed before renewal bind
+  - domicile annual report filed by statutory deadline with confirmation recorded
+  - annual audit package filed within 10 business days of board approval
+  title: Manage captive insurance program
+  version: 1.0.0
+- actor:
+    role: siu_investigator
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: siu_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: claim_number
+    kind: text
+    label: Claim number
+    required: true
+    pii: false
+  - id: fraud_indicators
+    kind: textarea
+    label: Fraud indicators identified
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: conduct_siu_investigation
+  metrics:
+  - fraud_detection_rate
+  - siu_investigation_cycle_days
+  motivation: detect and deter insurance fraud; protect loss ratios
+  notifications:
+  - trigger: finding_issued
+    channel: email
+    audience: adjuster
+  outcome: investigation closed with finding; regulatory referral filed if required
+  requires: []
+  situation: 'claim flagged by fraud analytics requires formal SIU investigation: evidence gathering, recorded statements,
+    social media review, ISO ClaimSearch query, potential referral to law enforcement or state fraud bureau'
+  sla:
+    warn_pct: 75
+    breach_seconds: 5184000
+  success_criteria:
+  - investigation opened within 5 days of referral
+  - ISO ClaimSearch query completed
+  - referral to state fraud bureau within 60 days if fraud confirmed
+  title: Conduct SIU investigation
+  version: 1.0.0
+- actor:
+    role: wholesale_broker
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: wholesale_broker
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  data_capture:
+  - id: insured_name
+    kind: text
+    label: Insured name
+    required: true
+    pii: true
+  - id: risk_description
+    kind: textarea
+    label: Risk description
+    required: true
+    pii: false
+  - id: coverage_limit
+    kind: money
+    label: Coverage limit requested
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_excess_surplus_placement
+  metrics:
+  - placement_success_rate
+  - sl_tax_timeliness_rate
+  motivation: secure coverage for hard-to-place risks while meeting surplus lines compliance requirements
+  notifications:
+  - trigger: bound
+    channel: email
+    audience: retail_broker
+  outcome: E&S policy bound, surplus lines tax filed, stamping office evidence delivered
+  requires: []
+  situation: risk declined by admitted market must be placed in E&S lines; wholesale broker must obtain declinations, select
+    surplus lines carriers, file surplus lines tax, and deliver stamping-office evidence
+  sla:
+    warn_pct: 75
+    breach_seconds: 1209600
+  success_criteria:
+  - declinations obtained from admitted market
+  - carrier selected and bound
+  - surplus lines tax filed within state deadline
+  title: Place E&S market coverage
+  version: 1.0.0
+- actor:
+    role: life_claims_examiner
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: life_claims_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: insured_name
+    kind: text
+    label: Insured full name
+    required: true
+    pii: true
+  - id: date_of_death
+    kind: date
+    label: Date of death
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_life_claim
+  metrics:
+  - life_claim_cycle_days
+  - contestability_referral_rate
+  motivation: pay valid claims promptly while applying contestability period scrutiny appropriately
+  notifications:
+  - trigger: payment_issued
+    channel: email
+    audience: beneficiary
+  outcome: claim paid or denied within statutory timeline; tax forms issued
+  requires: []
+  situation: beneficiary submits death claim; examiner must verify coverage, review death certificate and APS if contestable
+    period applies, calculate benefit, and issue payment or denial
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - claim acknowledged within 10 days
+  - contestability review completed if applicable
+  - payment issued within 30 days of complete proof
+  title: Process life insurance death claim
+  version: 1.0.0
+- actor:
+    role: account_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: account_manager
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: certificate_holder
+    kind: text
+    label: Certificate holder name and address
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: issue_certificate_of_insurance
+  metrics:
+  - coi_issuance_cycle_hours
+  - coi_accuracy_rate
+  motivation: provide evidence of coverage quickly so insured can meet contract requirements
+  notifications:
+  - trigger: issued
+    channel: email
+    audience: certificate_holder
+  outcome: COI issued and delivered to certificate holder within SLA
+  requires: []
+  situation: insured requests COI for a contract counterparty; account manager must verify coverage is in force, confirm additional-insured
+    status if required, generate certificate, and obtain broker signature
+  sla:
+    warn_pct: 75
+    breach_seconds: 86400
+  success_criteria:
+  - COI issued within 24 hours of request
+  - coverage in force verified
+  - additional insured endorsement confirmed if required
+  title: Issue Certificate of Insurance
+  version: 1.0.0
+- actor:
+    role: reinsurance_accountant
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: reinsurance_manager
+    policy: 1_of_1
+  - role: cfo
+    policy: 1_of_1
+  data_capture:
+  - id: treaty_name
+    kind: text
+    label: Treaty name
+    required: true
+    pii: false
+  - id: quarter
+    kind: text
+    label: Settlement quarter
+    required: true
+    pii: false
+  - id: ceded_premium
+    kind: money
+    label: Ceded premium
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_treaty_reinsurance_settlement
+  metrics:
+  - bordereau_submission_timeliness
+  - settlement_accuracy_rate
+  motivation: maintain accurate reinsurance accounting and preserve treaty relationships
+  notifications:
+  - trigger: submitted
+    channel: email
+    audience: reinsurer
+  outcome: bordereau submitted to all treaty reinsurers; cash settlement confirmed
+  requires: []
+  situation: quarterly bordereau due to treaty reinsurers; premium and loss data must be compiled from PAS, reconciled against
+    treaty terms, bordereau generated, and cash settled
+  sla:
+    warn_pct: 75
+    breach_seconds: 1296000
+  success_criteria:
+  - data compiled within 5 days of quarter end
+  - bordereau submitted on treaty due date
+  - cash settlement confirmed within 10 days
+  title: Settle treaty reinsurance bordereau
+  version: 1.0.0
+- actor:
+    role: wc_adjuster
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: wc_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: claim_number
+    kind: text
+    label: Claim number
+    required: true
+    pii: false
+  - id: injured_worker_name
+    kind: text
+    label: Injured worker name
+    required: true
+    pii: true
+  - id: injury_date
+    kind: date
+    label: Date of injury
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: handle_workers_comp_claim
+  metrics:
+  - wc_compensability_determination_days
+  - rtw_success_rate
+  motivation: return employee to work quickly while controlling medical and indemnity costs
+  notifications:
+  - trigger: claim_received
+    channel: email
+    audience: injured_worker
+  outcome: claim accepted or denied; medical management underway; RTW plan in place
+  requires: []
+  situation: employee reports workplace injury; adjuster must triage, coordinate medical management, determine compensability,
+    establish reserves, manage RTW program, and track statutory benefit payments
+  sla:
+    warn_pct: 75
+    breach_seconds: 86400
+  success_criteria:
+  - first contact within 24 hours
+  - compensability determined within 14 days
+  - RTW plan developed with restrictions
+  title: Handle workers compensation claim
+  version: 1.0.0
+- actor:
+    role: premium_auditor
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: audit_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: audit_period
+    kind: text
+    label: Audit period
+    required: true
+    pii: false
+  - id: actual_exposure
+    kind: money
+    label: Actual exposure per audit
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: conduct_premium_audit
+  metrics:
+  - premium_audit_completion_rate
+  - audit_adjustment_accuracy
+  motivation: ensure premium accurately reflects actual exposure
+  notifications:
+  - trigger: audit_bill_issued
+    channel: email
+    audience: broker
+  outcome: audit completed; final premium billed or returned; PAS updated
+  requires: []
+  situation: auditable policy requires end-of-term audit to reconcile actual vs estimated exposure; auditor collects payroll/revenue
+    records, recalculates premium, and issues audit bill or return
+  sla:
+    warn_pct: 75
+    breach_seconds: 5184000
+  success_criteria:
+  - audit scheduled within 30 days of policy expiry
+  - records received and reviewed
+  - audit premium calculated
+  - bill or return issued within 15 days of audit
+  title: Conduct annual premium audit
+  version: 1.0.0
+- actor:
+    role: cyber_claims_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: cyber_claims_director
+    policy: 1_of_1
+  data_capture:
+  - id: policy_number
+    kind: text
+    label: Policy number
+    required: true
+    pii: false
+  - id: incident_type
+    kind: text
+    label: Incident type
+    required: true
+    pii: false
+  - id: incident_date
+    kind: date
+    label: Date incident discovered
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_cyber_incident_response
+  metrics:
+  - cyber_response_time_hours
+  - sublimit_exhaustion_rate
+  motivation: minimize insured loss while coordinating covered response services efficiently
+  notifications:
+  - trigger: ir_engaged
+    channel: email
+    audience: insured
+  outcome: IR firm engaged; coverage determination made; expenses tracked against sublimits
+  requires: []
+  situation: cyber policyholder reports a breach or ransomware event; insurer must invoke breach response panel, coordinate
+    coverage under cyber policy, and manage expenses vs policy limits
+  sla:
+    warn_pct: 75
+    breach_seconds: 14400
+  success_criteria:
+  - IR firm engaged within 4 hours of notice
+  - coverage determination within 24 hours
+  - expenses tracked against each sublimit
+  title: Manage cyber insurance incident response
+  version: 1.0.0
+- actor:
+    role: malpractice_adjuster
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: claims_director
+    policy: 1_of_1
+  - role: legal_counsel
+    policy: 1_of_1
+  data_capture:
+  - id: claim_number
+    kind: text
+    label: Claim number
+    required: true
+    pii: false
+  - id: defendant_name
+    kind: text
+    label: Defendant name
+    required: true
+    pii: true
+  - id: suit_demand
+    kind: money
+    label: Plaintiff demand
+    required: false
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_medical_malpractice_claim
+  metrics:
+  - avg_defense_cost_per_case
+  - settlement_to_demand_ratio
+  motivation: resolve the claim at the lowest defensible cost while protecting the insured license and reputation
+  notifications:
+  - trigger: suit_received
+    channel: email
+    audience: defense_counsel
+  outcome: claim resolved; defense costs and indemnity within reserve
+  requires: []
+  situation: physician or hospital is sued for alleged malpractice; adjuster must engage defense counsel, evaluate damages,
+    manage discovery, and pursue settlement or trial strategy
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - defense counsel engaged within 48 hours
+  - reserve established within 30 days
+  - claim resolved within statute of limitations
+  title: Process medical malpractice claim
+  version: 1.0.0
+- actor:
+    role: loss_control_consultant
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: loss_control_manager
+    policy: 1_of_1
+  data_capture:
+  - id: account_name
+    kind: text
+    label: Account name
+    required: true
+    pii: false
+  - id: location_address
+    kind: text
+    label: Survey location address
+    required: true
+    pii: false
+  - id: risk_score
+    kind: text
+    label: Overall risk score
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_loss_control_survey
+  metrics:
+  - survey_cycle_days
+  - recommendation_implementation_rate
+  motivation: identify controllable hazards to reduce expected loss cost and support underwriting decision
+  notifications:
+  - trigger: survey_complete
+    channel: email
+    audience: underwriter
+  outcome: survey report submitted; recommendations delivered to insured; UW system updated
+  requires: []
+  situation: underwriter requires on-site inspection of a commercial risk; consultant must schedule visit, complete hazard
+    survey, score risk, prepare report, and upload recommendations to UW system
+  sla:
+    warn_pct: 75
+    breach_seconds: 604800
+  success_criteria:
+  - survey scheduled within 10 days of request
+  - visit completed before binding if required
+  - report submitted within 5 business days of visit
+  title: Conduct loss control survey
+  version: 1.0.0
+- actor:
+    role: subrogation_attorney
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: subrogation_manager
+    policy: 1_of_1
+  data_capture:
+  - id: claim_number
+    kind: text
+    label: Claim number
+    required: true
+    pii: false
+  - id: damages_paid
+    kind: money
+    label: Total damages paid
+    required: true
+    pii: false
+  - id: recovery_target
+    kind: money
+    label: Recovery target amount
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_subrogation_recovery_litigation
+  metrics:
+  - subrogation_recovery_rate
+  - avg_litigation_cycle_days
+  motivation: recover claim dollars paid from the responsible party to reduce net loss cost
+  notifications:
+  - trigger: recovery_received
+    channel: email
+    audience: claims_director
+  outcome: recovery amount received; recovery allocated to claim; attorney fees posted
+  requires: []
+  situation: after settling a claim, insurer pursues subrogation recovery through litigation against the responsible third
+    party; attorney must file suit, manage discovery, negotiate settlement, and remit recovery
+  sla:
+    warn_pct: 75
+    breach_seconds: 15552000
+  success_criteria:
+  - suit filed within statute of limitations
+  - recovery maximized relative to damages paid
+  - recovery posted to claim file within 5 days of receipt
+  title: Manage subrogation recovery litigation
+  version: 1.0.0

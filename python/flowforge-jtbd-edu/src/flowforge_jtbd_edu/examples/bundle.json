@@ -1,604 +1,2336 @@
 {
-  "project": {
-    "name": "edu-bundle",
-    "package": "flowforge_jtbd_edu",
-    "domain": "edu",
-    "tenancy": "multi",
-    "languages": ["en"],
-    "currencies": ["USD"]
-  },
-  "shared": {
-    "roles": ["admissions_officer", "registrar", "financial_aid_advisor", "faculty_member", "student", "dean", "compliance_officer", "hr_coordinator"],
-    "permissions": ["student.read", "course.read", "financial_aid.read", "faculty.read"]
-  },
   "jtbds": [
     {
+      "actor": {
+        "role": "admissions_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "admissions_officer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "dean",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "applicant_name",
+          "kind": "text",
+          "label": "Full name",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "applicant_email",
+          "kind": "email",
+          "label": "Email",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "dob",
+          "kind": "date",
+          "label": "Date of birth",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "programme",
+          "kind": "text",
+          "label": "Programme applied",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "entry_term",
+          "kind": "enum",
+          "label": "Entry term",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "gpa",
+          "kind": "number",
+          "label": "GPA (4.0 scale)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "test_scores",
+          "kind": "textarea",
+          "label": "Test scores (SAT/GRE)",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "transcripts",
+          "kind": "file",
+          "label": "Official transcripts",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "personal_statement",
+          "kind": "file",
+          "label": "Personal statement",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "letters_of_rec",
+          "kind": "file",
+          "label": "Letters of recommendation",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "required documents missing at deadline",
+          "handle": "reject",
+          "id": "incomplete_application"
+        },
+        {
+          "condition": "applicant is under 17 at entry term start",
+          "handle": "escalate",
+          "id": "under_age"
+        },
+        {
+          "condition": "applicant disclosed prior academic misconduct",
+          "handle": "escalate",
+          "id": "prior_discipline"
+        }
+      ],
       "id": "process_admissions",
-      "title": "Process a student admission application",
-      "actor": {"role": "admissions_officer"},
-      "situation": "a prospective student submits an application for an undergraduate or graduate programme and requires formal evaluation and decision",
+      "metrics": [
+        "application_to_decision_days",
+        "yield_rate",
+        "waitlist_conversion_rate"
+      ],
       "motivation": "evaluate academic merit, fit, and capacity constraints to make a timely and defensible admission decision",
+      "notifications": [
+        {
+          "audience": "applicant_name",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "applicant_name",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "applicant_name",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "admissions_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "application reviewed, decision made (admit / waitlist / deny), applicant notified, and enrollment deposit collected for admits",
+      "requires": [],
+      "situation": "a prospective student submits an application for an undergraduate or graduate programme and requires formal evaluation and decision",
+      "sla": {
+        "breach_seconds": 1209600,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "application completeness verified within 3 business days of receipt",
         "admission decision communicated within programme deadline",
         "acceptance letter issued within 24 hours of decision",
         "enrollment deposit deadline set and tracked"
       ],
-      "data_capture": [
-        {"id": "applicant_name",    "kind": "text",     "label": "Full name",              "required": true,  "pii": true},
-        {"id": "applicant_email",   "kind": "email",    "label": "Email",                  "required": true,  "pii": true},
-        {"id": "dob",               "kind": "date",     "label": "Date of birth",          "required": true,  "pii": true},
-        {"id": "programme",         "kind": "text",     "label": "Programme applied",      "required": true,  "pii": false},
-        {"id": "entry_term",        "kind": "enum",     "label": "Entry term",             "required": true,  "pii": false},
-        {"id": "gpa",               "kind": "number",   "label": "GPA (4.0 scale)",        "required": true,  "pii": false},
-        {"id": "test_scores",       "kind": "textarea", "label": "Test scores (SAT/GRE)", "required": false, "pii": false},
-        {"id": "transcripts",       "kind": "file",     "label": "Official transcripts",   "required": true,  "pii": true},
-        {"id": "personal_statement","kind": "file",     "label": "Personal statement",     "required": false, "pii": false},
-        {"id": "letters_of_rec",    "kind": "file",     "label": "Letters of recommendation","required": false,"pii": false}
-      ],
-      "edge_cases": [
-        {"id": "incomplete_application", "condition": "required documents missing at deadline", "handle": "reject"},
-        {"id": "under_age",              "condition": "applicant is under 17 at entry term start", "handle": "escalate"},
-        {"id": "prior_discipline",       "condition": "applicant disclosed prior academic misconduct", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "admissions_officer", "policy": "1_of_1"},
-        {"role": "dean",               "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "applicant_name"},
-        {"trigger": "approved",     "channel": "email",  "audience": "applicant_name"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "applicant_name"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "admissions_officer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1209600},
-      "metrics": ["application_to_decision_days", "yield_rate", "waitlist_conversion_rate"],
-      "compliance": ["FERPA", "Title_IX", "ADA_Section_504"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Process a student admission application",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "financial_aid_advisor"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "financial_aid_advisor"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "fafsa_efc",
+          "kind": "number",
+          "label": "EFC / SAI from FAFSA",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "cost_of_attendance",
+          "kind": "money",
+          "label": "Cost of attendance",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "grant_amount",
+          "kind": "money",
+          "label": "Grant award",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "loan_amount",
+          "kind": "money",
+          "label": "Loan offer",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "work_study",
+          "kind": "money",
+          "label": "Work-study offer",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "verification_docs",
+          "kind": "file",
+          "label": "Verification documents",
+          "pii": true,
+          "required": false
+        },
+        {
+          "id": "sap_status",
+          "kind": "enum",
+          "label": "SAP status",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "sap_appeal",
+          "condition": "sap_status = failing",
+          "handle": "branch",
+          "id": "sap_failure"
+        },
+        {
+          "branch_to": "verification_process",
+          "condition": "FAFSA selected for verification",
+          "handle": "branch",
+          "id": "verification_flag"
+        },
+        {
+          "condition": "total aid exceeds cost of attendance",
+          "handle": "reject",
+          "id": "over_award"
+        }
+      ],
       "id": "manage_financial_aid",
-      "title": "Manage a financial aid award",
-      "actor": {"role": "financial_aid_advisor"},
-      "situation": "a student applies for or requires review of federal, institutional, or merit-based financial aid for the upcoming academic year",
+      "metrics": [
+        "verification_cycle_time",
+        "disbursement_on_time_rate",
+        "over_award_incidents"
+      ],
       "motivation": "determine eligibility, package an appropriate award, and disburse funds in compliance with Title IV regulations",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "financial_aid_advisor",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "aid eligibility determined, award package communicated, student accepts/declines, and disbursement scheduled",
+      "requires": [],
+      "situation": "a student applies for or requires review of federal, institutional, or merit-based financial aid for the upcoming academic year",
+      "sla": {
+        "breach_seconds": 1296000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "FAFSA verification completed within 15 business days of submission",
         "award letter issued before enrollment deposit deadline",
         "all Title IV disbursements timed to meet 30-day payment windows",
         "satisfactory academic progress (SAP) check passed before disbursement"
       ],
-      "data_capture": [
-        {"id": "student_id",       "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "fafsa_efc",        "kind": "number",   "label": "EFC / SAI from FAFSA",   "required": true,  "pii": false},
-        {"id": "cost_of_attendance","kind": "money",   "label": "Cost of attendance",     "required": true,  "pii": false},
-        {"id": "grant_amount",     "kind": "money",    "label": "Grant award",            "required": false, "pii": false},
-        {"id": "loan_amount",      "kind": "money",    "label": "Loan offer",             "required": false, "pii": false},
-        {"id": "work_study",       "kind": "money",    "label": "Work-study offer",       "required": false, "pii": false},
-        {"id": "verification_docs","kind": "file",     "label": "Verification documents", "required": false, "pii": true},
-        {"id": "sap_status",       "kind": "enum",     "label": "SAP status",             "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "sap_failure",       "condition": "sap_status = failing", "handle": "branch", "branch_to": "sap_appeal"},
-        {"id": "verification_flag", "condition": "FAFSA selected for verification", "handle": "branch", "branch_to": "verification_process"},
-        {"id": "over_award",        "condition": "total aid exceeds cost of attendance", "handle": "reject"}
-      ],
-      "approvals": [
-        {"role": "financial_aid_advisor", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "student"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "financial_aid_advisor"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1296000},
-      "metrics": ["verification_cycle_time", "disbursement_on_time_rate", "over_award_incidents"],
-      "compliance": ["Title_IV_HEA", "FERPA", "34_CFR_668_SAP", "NIST-800-53"],
-      "data_sensitivity": ["pii", "regulated", "confidential"]
+      "title": "Manage a financial aid award",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "student"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "faculty_member"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "dean"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "course_id",
+          "kind": "text",
+          "label": "Course section",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "term",
+          "kind": "enum",
+          "label": "Academic term",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "current_grade",
+          "kind": "text",
+          "label": "Current grade",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "requested_grade",
+          "kind": "text",
+          "label": "Requested grade",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "grounds",
+          "kind": "enum",
+          "label": "Grounds for appeal",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "statement",
+          "kind": "textarea",
+          "label": "Student statement",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "supporting_docs",
+          "kind": "file",
+          "label": "Supporting documents",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "appeal filed after 30-day window from grade posting",
+          "handle": "reject",
+          "id": "late_appeal"
+        },
+        {
+          "condition": "appeal alleges faculty misconduct or bias",
+          "handle": "escalate",
+          "id": "misconduct_claim"
+        },
+        {
+          "branch_to": "registrar_update",
+          "condition": "committee approves grade change",
+          "handle": "branch",
+          "id": "grade_change_approved"
+        }
+      ],
       "id": "handle_grade_appeal",
-      "title": "Handle a student grade appeal",
-      "actor": {"role": "student"},
-      "situation": "a student believes a final grade was awarded in error or in violation of the academic policy and submits a formal appeal",
+      "metrics": [
+        "appeal_cycle_time_days",
+        "grade_change_rate",
+        "appeals_per_term"
+      ],
       "motivation": "ensure grade accuracy and procedural fairness while protecting faculty academic freedom",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "faculty_member",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "dean",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "appeal reviewed, grade affirmed or changed, student and faculty notified, and registrar updated if grade changes",
+      "requires": [],
+      "situation": "a student believes a final grade was awarded in error or in violation of the academic policy and submits a formal appeal",
+      "sla": {
+        "breach_seconds": 1296000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "appeal acknowledged within 3 business days of submission",
         "faculty response collected within 10 business days",
         "committee decision issued within 15 business days of appeal filing",
         "registrar notified of grade change within 2 business days of decision"
       ],
-      "data_capture": [
-        {"id": "student_id",       "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "course_id",        "kind": "text",     "label": "Course section",         "required": true,  "pii": false},
-        {"id": "term",             "kind": "enum",     "label": "Academic term",          "required": true,  "pii": false},
-        {"id": "current_grade",    "kind": "text",     "label": "Current grade",          "required": true,  "pii": false},
-        {"id": "requested_grade",  "kind": "text",     "label": "Requested grade",        "required": true,  "pii": false},
-        {"id": "grounds",          "kind": "enum",     "label": "Grounds for appeal",     "required": true,  "pii": false},
-        {"id": "statement",        "kind": "textarea", "label": "Student statement",      "required": true,  "pii": false},
-        {"id": "supporting_docs",  "kind": "file",     "label": "Supporting documents",   "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "late_appeal",      "condition": "appeal filed after 30-day window from grade posting", "handle": "reject"},
-        {"id": "misconduct_claim", "condition": "appeal alleges faculty misconduct or bias", "handle": "escalate"},
-        {"id": "grade_change_approved", "condition": "committee approves grade change", "handle": "branch", "branch_to": "registrar_update"}
-      ],
-      "approvals": [
-        {"role": "faculty_member", "policy": "1_of_1"},
-        {"role": "dean",           "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "state_enter",  "channel": "email",  "audience": "faculty_member"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "student"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "dean"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1296000},
-      "metrics": ["appeal_cycle_time_days", "grade_change_rate", "appeals_per_term"],
-      "compliance": ["FERPA", "institutional_grade_appeal_policy"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Handle a student grade appeal",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "registrar"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "term",
+          "kind": "enum",
+          "label": "Term",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "course_sections",
+          "kind": "textarea",
+          "label": "Requested course sections",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "credit_hours",
+          "kind": "number",
+          "label": "Total credit hours",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "advisor_hold",
+          "kind": "boolean",
+          "label": "Advisor hold cleared",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "student lacks prerequisite for requested course",
+          "handle": "reject",
+          "id": "prerequisite_fail"
+        },
+        {
+          "branch_to": "overload_approval",
+          "condition": "credit_hours exceeds standard maximum load",
+          "handle": "branch",
+          "id": "overload_request"
+        },
+        {
+          "condition": "advisor_hold = false",
+          "handle": "reject",
+          "id": "advisor_hold"
+        },
+        {
+          "branch_to": "waitlist",
+          "condition": "requested section at capacity",
+          "handle": "branch",
+          "id": "section_full"
+        }
+      ],
       "id": "register_course",
-      "title": "Register a student for a course",
-      "actor": {"role": "registrar"},
-      "situation": "a student selects courses during the registration period and the system must verify eligibility, enforce capacity, and confirm enrollment",
+      "metrics": [
+        "registration_success_rate",
+        "waitlist_fill_rate",
+        "holds_at_registration_pct"
+      ],
       "motivation": "ensure students enroll in courses they are eligible for while managing section capacity and compliance requirements",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "registrar",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "student enrolled in requested sections, schedule conflicts resolved, fees assessed, and enrollment confirmed",
+      "requires": [],
+      "situation": "a student selects courses during the registration period and the system must verify eligibility, enforce capacity, and confirm enrollment",
+      "sla": {
+        "breach_seconds": 3600,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "prerequisite and co-requisite checks completed at point of registration",
         "waitlist position assigned when section is at capacity",
         "enrollment confirmation sent to student within 1 hour",
         "tuition and fees assessed to student account within 24 hours"
       ],
-      "data_capture": [
-        {"id": "student_id",       "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "term",             "kind": "enum",     "label": "Term",                   "required": true,  "pii": false},
-        {"id": "course_sections",  "kind": "textarea", "label": "Requested course sections","required": true, "pii": false},
-        {"id": "credit_hours",     "kind": "number",   "label": "Total credit hours",     "required": false, "pii": false},
-        {"id": "advisor_hold",     "kind": "boolean",  "label": "Advisor hold cleared",   "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "prerequisite_fail", "condition": "student lacks prerequisite for requested course", "handle": "reject"},
-        {"id": "overload_request",  "condition": "credit_hours exceeds standard maximum load", "handle": "branch", "branch_to": "overload_approval"},
-        {"id": "advisor_hold",      "condition": "advisor_hold = false", "handle": "reject"},
-        {"id": "section_full",      "condition": "requested section at capacity", "handle": "branch", "branch_to": "waitlist"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "student"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "registrar"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 3600},
-      "metrics": ["registration_success_rate", "waitlist_fill_rate", "holds_at_registration_pct"],
-      "compliance": ["FERPA", "Title_IV_enrollment_reporting"],
-      "data_sensitivity": ["pii"]
+      "title": "Register a student for a course",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "dean"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "course_id",
+          "kind": "text",
+          "label": "Course",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "violation_type",
+          "kind": "enum",
+          "label": "Violation type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "description",
+          "kind": "textarea",
+          "label": "Description of violation",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "evidence",
+          "kind": "file",
+          "label": "Evidence files",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "prior_violations",
+          "kind": "number",
+          "label": "Prior violation count",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "finding",
+          "kind": "enum",
+          "label": "Finding",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "sanction",
+          "kind": "enum",
+          "label": "Sanction imposed",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "prior_violations >= 2",
+          "handle": "escalate",
+          "id": "repeat_offender"
+        },
+        {
+          "branch_to": "president_review",
+          "condition": "sanction = expulsion",
+          "handle": "branch",
+          "id": "dismissal_required"
+        },
+        {
+          "condition": "evidence suggests criminal fraud",
+          "handle": "escalate",
+          "id": "criminal_matter"
+        }
+      ],
       "id": "investigate_misconduct",
-      "title": "Investigate academic misconduct",
-      "actor": {"role": "compliance_officer"},
-      "situation": "a faculty member or proctoring system flags a student for potential academic dishonesty (plagiarism, cheating, fabrication)",
+      "metrics": [
+        "investigation_cycle_time_days",
+        "finding_appeal_rate",
+        "sanction_consistency_score"
+      ],
       "motivation": "conduct a fair, timely investigation, protect academic integrity, and apply consistent sanctions per policy",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "faculty_member",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "investigation completed, finding issued (responsible / not responsible), sanction applied if responsible, appeal window opened",
+      "requires": [],
+      "situation": "a faculty member or proctoring system flags a student for potential academic dishonesty (plagiarism, cheating, fabrication)",
+      "sla": {
+        "breach_seconds": 1296000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "student notified of allegation within 5 business days",
         "investigation meeting held within 15 business days",
         "finding issued within 5 business days of meeting",
         "sanction proportionate to violation severity and student history"
       ],
-      "data_capture": [
-        {"id": "student_id",        "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "course_id",         "kind": "text",     "label": "Course",                 "required": true,  "pii": false},
-        {"id": "violation_type",    "kind": "enum",     "label": "Violation type",         "required": true,  "pii": false},
-        {"id": "description",       "kind": "textarea", "label": "Description of violation","required": true,  "pii": false},
-        {"id": "evidence",          "kind": "file",     "label": "Evidence files",         "required": true,  "pii": false},
-        {"id": "prior_violations",  "kind": "number",   "label": "Prior violation count",  "required": true,  "pii": false},
-        {"id": "finding",           "kind": "enum",     "label": "Finding",                "required": false, "pii": false},
-        {"id": "sanction",          "kind": "enum",     "label": "Sanction imposed",       "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "repeat_offender",   "condition": "prior_violations >= 2", "handle": "escalate"},
-        {"id": "dismissal_required","condition": "sanction = expulsion", "handle": "branch", "branch_to": "president_review"},
-        {"id": "criminal_matter",   "condition": "evidence suggests criminal fraud", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "dean",               "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "state_enter",  "channel": "email",  "audience": "faculty_member"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1296000},
-      "metrics": ["investigation_cycle_time_days", "finding_appeal_rate", "sanction_consistency_score"],
-      "compliance": ["FERPA", "institutional_academic_integrity_policy", "Title_IX_if_applicable"],
-      "data_sensitivity": ["pii", "confidential", "restricted"]
+      "title": "Investigate academic misconduct",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "PHI",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "disability_type",
+          "kind": "enum",
+          "label": "Disability category",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "documentation",
+          "kind": "file",
+          "label": "Medical/psych documentation",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "requested_acc",
+          "kind": "textarea",
+          "label": "Requested accommodations",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "approved_acc",
+          "kind": "textarea",
+          "label": "Approved accommodations",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "renewal",
+          "kind": "boolean",
+          "label": "Annual renewal",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "PHI",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "additional_docs_request",
+          "condition": "documentation does not meet clinical standards",
+          "handle": "branch",
+          "id": "insufficient_docs"
+        },
+        {
+          "branch_to": "housing_coordination",
+          "condition": "accommodation requires residential placement",
+          "handle": "branch",
+          "id": "housing_needed"
+        },
+        {
+          "condition": "faculty contests accommodation feasibility",
+          "handle": "escalate",
+          "id": "faculty_dispute"
+        }
+      ],
       "id": "process_accommodation",
-      "title": "Process a disability accommodation request",
-      "actor": {"role": "compliance_officer"},
-      "situation": "a student with a documented disability requests academic accommodations under ADA/Section 504 for examinations, classroom access, or housing",
+      "metrics": [
+        "accommodation_cycle_time_days",
+        "renewal_on_time_rate",
+        "faculty_dispute_rate"
+      ],
       "motivation": "ensure equitable access to education by providing legally required accommodations in a timely, confidential manner",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "faculty_member",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "documentation reviewed, accommodations determined, faculty and student notified, and accommodation letters issued",
+      "requires": [],
+      "situation": "a student with a documented disability requests academic accommodations under ADA/Section 504 for examinations, classroom access, or housing",
+      "sla": {
+        "breach_seconds": 1296000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "initial meeting with student completed within 10 business days of request",
         "accommodation decision issued within 15 business days",
         "accommodation letter sent to relevant faculty before next assessment",
         "housing accommodations coordinated with residential services within 5 business days"
       ],
-      "data_capture": [
-        {"id": "student_id",        "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "disability_type",   "kind": "enum",     "label": "Disability category",    "required": true,  "pii": true},
-        {"id": "documentation",     "kind": "file",     "label": "Medical/psych documentation","required": true,"pii": true},
-        {"id": "requested_acc",     "kind": "textarea", "label": "Requested accommodations","required": true,  "pii": false},
-        {"id": "approved_acc",      "kind": "textarea", "label": "Approved accommodations", "required": false, "pii": false},
-        {"id": "renewal",           "kind": "boolean",  "label": "Annual renewal",          "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "insufficient_docs",  "condition": "documentation does not meet clinical standards", "handle": "branch", "branch_to": "additional_docs_request"},
-        {"id": "housing_needed",     "condition": "accommodation requires residential placement", "handle": "branch", "branch_to": "housing_coordination"},
-        {"id": "faculty_dispute",    "condition": "faculty contests accommodation feasibility", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "approved",     "channel": "email",  "audience": "faculty_member"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1296000},
-      "metrics": ["accommodation_cycle_time_days", "renewal_on_time_rate", "faculty_dispute_rate"],
-      "compliance": ["ADA_Title_II", "Section_504_Rehab_Act", "FERPA"],
-      "data_sensitivity": ["pii", "health", "restricted"]
+      "title": "Process a disability accommodation request",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "registrar"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "recipient_name",
+          "kind": "text",
+          "label": "Recipient name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "recipient_address",
+          "kind": "address",
+          "label": "Recipient address",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "recipient_email",
+          "kind": "email",
+          "label": "Recipient email",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "delivery_method",
+          "kind": "enum",
+          "label": "Delivery method",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "urgency",
+          "kind": "enum",
+          "label": "Urgency",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "consent_signature",
+          "kind": "signature",
+          "label": "Student consent",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "fee_paid",
+          "kind": "boolean",
+          "label": "Transcript fee paid",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "student account has financial hold blocking transcripts",
+          "handle": "reject",
+          "id": "financial_hold"
+        },
+        {
+          "condition": "request initiated by third party without proper FERPA consent",
+          "handle": "reject",
+          "id": "third_party_request"
+        },
+        {
+          "condition": "urgency = same_day and after 2pm",
+          "handle": "escalate",
+          "id": "rush_request"
+        }
+      ],
       "id": "request_transcript",
-      "title": "Process a transcript request",
-      "actor": {"role": "registrar"},
-      "situation": "a student or alumnus requests an official transcript to be sent to an employer, graduate school, or licensing body",
+      "metrics": [
+        "transcript_turnaround_hours",
+        "holds_blocking_pct",
+        "electronic_delivery_rate"
+      ],
       "motivation": "fulfill the request accurately and promptly while maintaining FERPA compliance and record integrity",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "registrar",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "transcript generated, student consent verified, transcript dispatched via requested delivery method, and delivery confirmed",
+      "requires": [],
+      "situation": "a student or alumnus requests an official transcript to be sent to an employer, graduate school, or licensing body",
+      "sla": {
+        "breach_seconds": 259200,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "consent verified before any transcript release",
         "transcript issued within 3 business days for standard requests",
         "electronic transcript delivery confirmed with receipt timestamp",
         "holds preventing transcript release communicated to student before processing"
       ],
-      "data_capture": [
-        {"id": "student_id",        "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "recipient_name",    "kind": "text",     "label": "Recipient name",         "required": true,  "pii": false},
-        {"id": "recipient_address", "kind": "address",  "label": "Recipient address",      "required": false, "pii": false},
-        {"id": "recipient_email",   "kind": "email",    "label": "Recipient email",        "required": false, "pii": false},
-        {"id": "delivery_method",   "kind": "enum",     "label": "Delivery method",        "required": true,  "pii": false},
-        {"id": "urgency",           "kind": "enum",     "label": "Urgency",                "required": true,  "pii": false},
-        {"id": "consent_signature", "kind": "signature","label": "Student consent",        "required": true,  "pii": true},
-        {"id": "fee_paid",          "kind": "boolean",  "label": "Transcript fee paid",    "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "financial_hold",    "condition": "student account has financial hold blocking transcripts", "handle": "reject"},
-        {"id": "third_party_request","condition": "request initiated by third party without proper FERPA consent", "handle": "reject"},
-        {"id": "rush_request",      "condition": "urgency = same_day and after 2pm", "handle": "escalate"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "student"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "registrar"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 259200},
-      "metrics": ["transcript_turnaround_hours", "holds_blocking_pct", "electronic_delivery_rate"],
-      "compliance": ["FERPA_section_99_30", "institutional_records_policy"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Process a transcript request",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "dean"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "dean"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "hr_coordinator"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "position_title",
+          "kind": "text",
+          "label": "Position title",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "department",
+          "kind": "text",
+          "label": "Department",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rank",
+          "kind": "enum",
+          "label": "Rank",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "tenure_track",
+          "kind": "boolean",
+          "label": "Tenure-track",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "candidate_name",
+          "kind": "text",
+          "label": "Selected candidate",
+          "pii": true,
+          "required": false
+        },
+        {
+          "id": "candidate_cv",
+          "kind": "file",
+          "label": "Candidate CV",
+          "pii": true,
+          "required": false
+        },
+        {
+          "id": "base_salary",
+          "kind": "money",
+          "label": "Offered base salary",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "start_date",
+          "kind": "date",
+          "label": "Start date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "search_report",
+          "kind": "file",
+          "label": "EEO search report",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "search_extension_or_closure",
+          "condition": "no acceptable candidate identified",
+          "handle": "branch",
+          "id": "failed_search"
+        },
+        {
+          "condition": "candidate negotiates above approved band",
+          "handle": "escalate",
+          "id": "counter_offer"
+        },
+        {
+          "condition": "search committee member files EEO objection",
+          "handle": "escalate",
+          "id": "eeo_complaint"
+        }
+      ],
       "id": "hire_faculty",
-      "title": "Hire a faculty member",
-      "actor": {"role": "dean"},
-      "situation": "a department has an approved faculty line and must conduct a national search, evaluate candidates, and extend an offer through shared governance",
+      "metrics": [
+        "search_cycle_time_days",
+        "offer_acceptance_rate",
+        "diversity_hire_pct"
+      ],
       "motivation": "recruit the strongest candidate through a rigorous, equitable search process that satisfies accreditor and affirmative action requirements",
+      "notifications": [
+        {
+          "audience": "hr_coordinator",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "dean",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "dean",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "dean",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "search conducted, candidate selected and approved by provost, offer extended and accepted, and onboarding initiated",
+      "requires": [],
+      "situation": "a department has an approved faculty line and must conduct a national search, evaluate candidates, and extend an offer through shared governance",
+      "sla": {
+        "breach_seconds": 7776000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "position advertisement meets EEO/affirmative action posting requirements",
         "search committee membership approved by dean before review begins",
         "finalist reference checks completed before offer",
         "offer letter reflects approved compensation band"
       ],
-      "data_capture": [
-        {"id": "position_title",    "kind": "text",     "label": "Position title",         "required": true,  "pii": false},
-        {"id": "department",        "kind": "text",     "label": "Department",             "required": true,  "pii": false},
-        {"id": "rank",              "kind": "enum",     "label": "Rank",                   "required": true,  "pii": false},
-        {"id": "tenure_track",      "kind": "boolean",  "label": "Tenure-track",           "required": true,  "pii": false},
-        {"id": "candidate_name",    "kind": "text",     "label": "Selected candidate",     "required": false, "pii": true},
-        {"id": "candidate_cv",      "kind": "file",     "label": "Candidate CV",           "required": false, "pii": true},
-        {"id": "base_salary",       "kind": "money",    "label": "Offered base salary",    "required": false, "pii": false},
-        {"id": "start_date",        "kind": "date",     "label": "Start date",             "required": false, "pii": false},
-        {"id": "search_report",     "kind": "file",     "label": "EEO search report",      "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "failed_search",      "condition": "no acceptable candidate identified", "handle": "branch", "branch_to": "search_extension_or_closure"},
-        {"id": "counter_offer",      "condition": "candidate negotiates above approved band", "handle": "escalate"},
-        {"id": "eeo_complaint",      "condition": "search committee member files EEO objection", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "dean",            "policy": "1_of_1"},
-        {"role": "hr_coordinator",  "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "hr_coordinator"},
-        {"trigger": "approved",     "channel": "email",  "audience": "dean"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "dean"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "dean"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 7776000},
-      "metrics": ["search_cycle_time_days", "offer_acceptance_rate", "diversity_hire_pct"],
-      "compliance": ["Title_VII_EEO", "AAUP_shared_governance", "affirmative_action_plan"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Hire a faculty member",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "pi_id",
+          "kind": "text",
+          "label": "Principal investigator ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "protocol_title",
+          "kind": "text",
+          "label": "Protocol title",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "review_type",
+          "kind": "enum",
+          "label": "Review type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "research_category",
+          "kind": "enum",
+          "label": "Research category",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "protocol_document",
+          "kind": "file",
+          "label": "Protocol document",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "consent_forms",
+          "kind": "file",
+          "label": "Consent forms",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "funding_source",
+          "kind": "text",
+          "label": "Funding source",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "determination",
+          "kind": "enum",
+          "label": "Committee determination",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "full_board_review",
+          "condition": "protocol involves greater than minimal risk to subjects",
+          "handle": "branch",
+          "id": "greater_than_minimal_risk"
+        },
+        {
+          "condition": "subjects include prisoners, children, or pregnant women",
+          "handle": "escalate",
+          "id": "vulnerable_population"
+        },
+        {
+          "condition": "researcher began subject contact before approval",
+          "handle": "escalate",
+          "id": "research_already_started"
+        }
+      ],
       "id": "review_research_compliance",
-      "title": "Review research compliance (IRB/IACUC)",
-      "actor": {"role": "compliance_officer"},
-      "situation": "a faculty or student researcher submits a protocol for human subjects or animal research requiring committee review before work begins",
+      "metrics": [
+        "protocol_review_cycle_days",
+        "exemption_determination_rate",
+        "full_board_approval_rate"
+      ],
       "motivation": "protect research participants, ensure ethical standards, and maintain federal assurance for research funding eligibility",
+      "notifications": [
+        {
+          "audience": "faculty_member",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "faculty_member",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "faculty_member",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "protocol reviewed, determination issued (exempt / expedited / full board / disapproved), and researcher notified with conditions",
+      "requires": [],
+      "situation": "a faculty or student researcher submits a protocol for human subjects or animal research requiring committee review before work begins",
+      "sla": {
+        "breach_seconds": 2592000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "protocol acknowledged within 5 business days",
         "exempt determination within 10 business days",
         "full board review scheduled within 30 days",
         "researcher receives written determination before any subject contact"
       ],
-      "data_capture": [
-        {"id": "pi_id",             "kind": "text",     "label": "Principal investigator ID","required": true, "pii": true},
-        {"id": "protocol_title",    "kind": "text",     "label": "Protocol title",          "required": true,  "pii": false},
-        {"id": "review_type",       "kind": "enum",     "label": "Review type",             "required": true,  "pii": false},
-        {"id": "research_category", "kind": "enum",     "label": "Research category",       "required": true,  "pii": false},
-        {"id": "protocol_document", "kind": "file",     "label": "Protocol document",       "required": true,  "pii": false},
-        {"id": "consent_forms",     "kind": "file",     "label": "Consent forms",           "required": false, "pii": false},
-        {"id": "funding_source",    "kind": "text",     "label": "Funding source",          "required": false, "pii": false},
-        {"id": "determination",     "kind": "enum",     "label": "Committee determination", "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "greater_than_minimal_risk","condition": "protocol involves greater than minimal risk to subjects", "handle": "branch", "branch_to": "full_board_review"},
-        {"id": "vulnerable_population",   "condition": "subjects include prisoners, children, or pregnant women", "handle": "escalate"},
-        {"id": "research_already_started","condition": "researcher began subject contact before approval", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "faculty_member"},
-        {"trigger": "approved",     "channel": "email",  "audience": "faculty_member"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "faculty_member"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 2592000},
-      "metrics": ["protocol_review_cycle_days", "exemption_determination_rate", "full_board_approval_rate"],
-      "compliance": ["45_CFR_46_Common_Rule", "FDA_21_CFR_50_56", "OHRP_federal_assurance", "NIST-800-53"],
-      "data_sensitivity": ["confidential", "regulated"]
+      "title": "Review research compliance (IRB/IACUC)",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "dean",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "review_period",
+          "kind": "text",
+          "label": "Review period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "record_scope",
+          "kind": "textarea",
+          "label": "Regulated record scope",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "roles_reviewed",
+          "kind": "textarea",
+          "label": "Roles reviewed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "exceptions_found",
+          "kind": "number",
+          "label": "Exceptions found",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "revocations_completed",
+          "kind": "number",
+          "label": "Revocations completed",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "former staff member retains regulated record access",
+          "handle": "escalate",
+          "id": "former_staff_access"
+        },
+        {
+          "condition": "access cannot be tied to a named institutional user",
+          "handle": "reject",
+          "id": "shared_account"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "critical access exception remains open after 2 business days",
+          "handle": "branch",
+          "id": "critical_exception_open"
+        }
+      ],
       "id": "access_control",
-      "title": "Review regulated student and research access controls",
-      "actor": {"role": "compliance_officer"},
-      "situation": "student aid, academic, and research compliance records require periodic access review to confirm only authorized institutional staff can view or change regulated records",
+      "metrics": [
+        "access_review_completion_rate",
+        "access_revocation_latency_hours",
+        "open_access_exceptions"
+      ],
       "motivation": "protect student privacy, federal aid eligibility evidence, and research compliance records while preventing unauthorized disclosure or changes",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "dean",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded within 2 business days",
+      "requires": [],
+      "situation": "student aid, academic, and research compliance records require periodic access review to confirm only authorized institutional staff can view or change regulated records",
+      "sla": {
+        "breach_seconds": 172800,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "all financial aid, registrar, and research compliance roles reviewed at least every 90 days",
         "terminated or transferred staff removed from regulated record access within 2 business days",
         "100% of access exceptions assigned to accountable owners before review closure",
         "review evidence retained with approver identity and timestamp"
       ],
-      "data_capture": [
-        {"id": "review_period", "kind": "text", "label": "Review period", "required": true, "pii": false},
-        {"id": "record_scope", "kind": "textarea", "label": "Regulated record scope", "required": true, "pii": false},
-        {"id": "roles_reviewed", "kind": "textarea", "label": "Roles reviewed", "required": true, "pii": false},
-        {"id": "exceptions_found", "kind": "number", "label": "Exceptions found", "required": true, "pii": false},
-        {"id": "revocations_completed", "kind": "number", "label": "Revocations completed", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "former_staff_access", "condition": "former staff member retains regulated record access", "handle": "escalate"},
-        {"id": "shared_account", "condition": "access cannot be tied to a named institutional user", "handle": "reject"},
-        {"id": "critical_exception_open", "condition": "critical access exception remains open after 2 business days", "handle": "branch", "branch_to": "incident_response"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "dean", "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "dean"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 172800},
-      "metrics": ["access_review_completion_rate", "access_revocation_latency_hours", "open_access_exceptions"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["pii", "regulated", "confidential"]
+      "title": "Review regulated student and research access controls",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "dean"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "audit_period",
+          "kind": "text",
+          "label": "Audit period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "records_reviewed",
+          "kind": "number",
+          "label": "Records reviewed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "high_severity_changes",
+          "kind": "number",
+          "label": "High severity changes",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "missing_evidence_count",
+          "kind": "number",
+          "label": "Missing evidence count",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "evidence_package",
+          "kind": "file",
+          "label": "Audit evidence package",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "Title IV award evidence is missing or incomplete",
+          "handle": "escalate",
+          "id": "aid_evidence_missing"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "research compliance determination changed without approval",
+          "handle": "branch",
+          "id": "research_determination_changed"
+        },
+        {
+          "condition": "student record change lacks required evidence",
+          "handle": "escalate",
+          "id": "student_record_gap"
+        }
+      ],
       "id": "audit_accountability",
-      "title": "Review regulated education audit accountability",
-      "actor": {"role": "compliance_officer"},
-      "situation": "financial aid awards, research determinations, and student record changes generate audit evidence that must be reviewed for missing support or unauthorized changes",
+      "metrics": [
+        "audit_review_cycle_time_days",
+        "high_severity_triage_rate",
+        "missing_evidence_count"
+      ],
       "motivation": "maintain accountability for regulated education decisions and preserve evidence for federal program reviews, audits, and accreditation inquiries",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "dean",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package is retained within 5 business days",
+      "requires": [],
+      "situation": "financial aid awards, research determinations, and student record changes generate audit evidence that must be reviewed for missing support or unauthorized changes",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "regulated education records reviewed at least every 30 days",
         "100% of high-severity record changes triaged within 1 business day",
         "missing evidence assigned to an owner before review closure",
         "audit evidence package retained with reviewer identity and timestamp"
       ],
-      "data_capture": [
-        {"id": "audit_period", "kind": "text", "label": "Audit period", "required": true, "pii": false},
-        {"id": "records_reviewed", "kind": "number", "label": "Records reviewed", "required": true, "pii": false},
-        {"id": "high_severity_changes", "kind": "number", "label": "High severity changes", "required": true, "pii": false},
-        {"id": "missing_evidence_count", "kind": "number", "label": "Missing evidence count", "required": true, "pii": false},
-        {"id": "evidence_package", "kind": "file", "label": "Audit evidence package", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "aid_evidence_missing", "condition": "Title IV award evidence is missing or incomplete", "handle": "escalate"},
-        {"id": "research_determination_changed", "condition": "research compliance determination changed without approval", "handle": "branch", "branch_to": "incident_response"},
-        {"id": "student_record_gap", "condition": "student record change lacks required evidence", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "dean", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "dean"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["audit_review_cycle_time_days", "high_severity_triage_rate", "missing_evidence_count"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["pii", "regulated", "confidential"]
+      "title": "Review regulated education audit accountability",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "dean",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "configuration_id",
+          "kind": "text",
+          "label": "Configuration identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "change_reason",
+          "kind": "textarea",
+          "label": "Change reason",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "impact_assessment",
+          "kind": "file",
+          "label": "Impact assessment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "baseline_version",
+          "kind": "text",
+          "label": "Baseline version",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "release_date",
+          "kind": "date",
+          "label": "Release date",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "financial aid rule was used before approval",
+          "handle": "escalate",
+          "id": "unapproved_aid_rule"
+        },
+        {
+          "branch_to": "review_research_compliance",
+          "condition": "research review checklist does not match approved baseline",
+          "handle": "branch",
+          "id": "research_review_mismatch"
+        },
+        {
+          "condition": "superseded regulated rule remains in use",
+          "handle": "reject",
+          "id": "superseded_rule_active"
+        }
+      ],
       "id": "configuration_management",
-      "title": "Control regulated education configuration changes",
-      "actor": {"role": "compliance_officer"},
-      "situation": "a financial aid rule, research review checklist, degree audit rule, or regulated student-record standard needs a controlled change before institutional use",
+      "metrics": [
+        "configuration_change_cycle_time_days",
+        "unapproved_rule_count",
+        "office_notification_on_time_rate"
+      ],
       "motivation": "ensure regulated education rules are reviewed, approved, versioned, and communicated before they affect student aid, academic standing, or research compliance",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "registrar",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "configuration baseline record exists, approval evidence is recorded, affected offices are notified, and superseded rules are withdrawn before release",
+      "requires": [],
+      "situation": "a financial aid rule, research review checklist, degree audit rule, or regulated student-record standard needs a controlled change before institutional use",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "impact assessment completed before approval for every regulated change",
         "compliance approval recorded for 100% of regulated rule changes",
         "released baseline version stored before institutional use",
         "affected offices notified within 1 business day of release"
       ],
-      "data_capture": [
-        {"id": "configuration_id", "kind": "text", "label": "Configuration identifier", "required": true, "pii": false},
-        {"id": "change_reason", "kind": "textarea", "label": "Change reason", "required": true, "pii": false},
-        {"id": "impact_assessment", "kind": "file", "label": "Impact assessment", "required": true, "pii": false},
-        {"id": "baseline_version", "kind": "text", "label": "Baseline version", "required": true, "pii": false},
-        {"id": "release_date", "kind": "date", "label": "Release date", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "unapproved_aid_rule", "condition": "financial aid rule was used before approval", "handle": "escalate"},
-        {"id": "research_review_mismatch", "condition": "research review checklist does not match approved baseline", "handle": "branch", "branch_to": "review_research_compliance"},
-        {"id": "superseded_rule_active", "condition": "superseded regulated rule remains in use", "handle": "reject"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "dean", "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "compliance_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "registrar"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["configuration_change_cycle_time_days", "unapproved_rule_count", "office_notification_on_time_rate"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["pii", "regulated", "confidential"]
+      "title": "Control regulated education configuration changes",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "dean"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "incident_type",
+          "kind": "enum",
+          "label": "Incident type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "severity",
+          "kind": "enum",
+          "label": "Severity",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "affected_records",
+          "kind": "textarea",
+          "label": "Affected records",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "containment_actions",
+          "kind": "textarea",
+          "label": "Containment actions",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "notification_required",
+          "kind": "boolean",
+          "label": "Notification required",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "manage_financial_aid",
+          "condition": "incident may affect financial aid eligibility or disbursement",
+          "handle": "branch",
+          "id": "aid_disbursement_impact"
+        },
+        {
+          "branch_to": "review_research_compliance",
+          "condition": "incident may affect research participant protection",
+          "handle": "branch",
+          "id": "research_subject_impact"
+        },
+        {
+          "condition": "notification_required = true",
+          "handle": "escalate",
+          "id": "notification_deadline"
+        }
+      ],
       "id": "incident_response",
-      "title": "Respond to a regulated education control incident",
-      "actor": {"role": "compliance_officer"},
-      "situation": "an access, audit, configuration, financial aid, student-record, or research compliance anomaly could affect regulated education records or reporting obligations",
+      "metrics": [
+        "incident_containment_time_hours",
+        "impact_decision_time_hours",
+        "notification_deadline_compliance"
+      ],
       "motivation": "contain the incident, preserve evidence, determine student and sponsor impact, and complete required notifications before deadlines",
+      "notifications": [
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "registrar",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "incident response record exists, containment actions are completed, impact decision is recorded, and required notifications are sent within deadline",
+      "requires": [],
+      "situation": "an access, audit, configuration, financial aid, student-record, or research compliance anomaly could affect regulated education records or reporting obligations",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "incident severity assigned within 2 hours of detection",
         "containment owner assigned before affected aid, student, or research decision proceeds",
         "student, sponsor, or regulatory impact decision recorded within 1 business day",
         "required institutional or regulatory notification sent within statutory deadline"
       ],
-      "data_capture": [
-        {"id": "incident_id", "kind": "text", "label": "Incident identifier", "required": true, "pii": false},
-        {"id": "incident_type", "kind": "enum", "label": "Incident type", "required": true, "pii": false},
-        {"id": "severity", "kind": "enum", "label": "Severity", "required": true, "pii": false},
-        {"id": "affected_records", "kind": "textarea", "label": "Affected records", "required": false, "pii": false},
-        {"id": "containment_actions", "kind": "textarea", "label": "Containment actions", "required": true, "pii": false},
-        {"id": "notification_required", "kind": "boolean", "label": "Notification required", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "aid_disbursement_impact", "condition": "incident may affect financial aid eligibility or disbursement", "handle": "branch", "branch_to": "manage_financial_aid"},
-        {"id": "research_subject_impact", "condition": "incident may affect research participant protection", "handle": "branch", "branch_to": "review_research_compliance"},
-        {"id": "notification_deadline", "condition": "notification_required = true", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer", "policy": "1_of_1"},
-        {"role": "dean", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "slack", "audience": "dean"},
-        {"trigger": "approved", "channel": "email", "audience": "registrar"},
-        {"trigger": "sla_warn", "channel": "slack", "audience": "compliance_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 86400},
-      "metrics": ["incident_containment_time_hours", "impact_decision_time_hours", "notification_deadline_compliance"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["pii", "regulated", "confidential"]
+      "title": "Respond to a regulated education control incident",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "registrar"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "registrar"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "dean"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "student_id",
+          "kind": "text",
+          "label": "Student ID",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "programme",
+          "kind": "text",
+          "label": "Programme",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "expected_grad_term",
+          "kind": "enum",
+          "label": "Expected graduation term",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "total_credits",
+          "kind": "number",
+          "label": "Total credits earned",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "gpa",
+          "kind": "number",
+          "label": "Cumulative GPA",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "deficiencies",
+          "kind": "textarea",
+          "label": "Identified deficiencies",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "financial_clearance",
+          "kind": "boolean",
+          "label": "Financial clearance",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "diploma_name",
+          "kind": "text",
+          "label": "Name for diploma",
+          "pii": true,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "gpa < programme minimum graduation GPA",
+          "handle": "escalate",
+          "id": "gpa_below_min"
+        },
+        {
+          "condition": "financial_clearance = false",
+          "handle": "reject",
+          "id": "outstanding_hold"
+        },
+        {
+          "branch_to": "deficiency_remediation",
+          "condition": "total_credits < degree requirement",
+          "handle": "branch",
+          "id": "missing_credits"
+        }
+      ],
       "id": "audit_graduation",
-      "title": "Audit a student for graduation",
-      "actor": {"role": "registrar"},
-      "situation": "a student applies to graduate and the registrar must verify all degree requirements, residency, and financial clearance are met",
+      "metrics": [
+        "audit_cycle_time_days",
+        "deficiency_rate",
+        "on_time_graduation_rate"
+      ],
       "motivation": "certify that all academic and administrative requirements are complete before the institution confers the degree",
+      "notifications": [
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "student",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "registrar",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "dean",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "graduation audit complete, deficiencies communicated, all requirements verified, degree conferred, and diploma ordered",
+      "requires": [],
+      "situation": "a student applies to graduate and the registrar must verify all degree requirements, residency, and financial clearance are met",
+      "sla": {
+        "breach_seconds": 1296000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "initial audit completed within 15 business days of application",
         "all deficiencies communicated to student with clear remedy instructions",
         "final audit cleared at least 2 weeks before commencement",
         "diploma order submitted to vendor within 5 business days of conferral"
       ],
-      "data_capture": [
-        {"id": "student_id",        "kind": "text",     "label": "Student ID",             "required": true,  "pii": true},
-        {"id": "programme",         "kind": "text",     "label": "Programme",              "required": true,  "pii": false},
-        {"id": "expected_grad_term","kind": "enum",     "label": "Expected graduation term","required": true,  "pii": false},
-        {"id": "total_credits",     "kind": "number",   "label": "Total credits earned",   "required": true,  "pii": false},
-        {"id": "gpa",               "kind": "number",   "label": "Cumulative GPA",         "required": true,  "pii": false},
-        {"id": "deficiencies",      "kind": "textarea", "label": "Identified deficiencies", "required": false, "pii": false},
-        {"id": "financial_clearance","kind": "boolean", "label": "Financial clearance",    "required": true,  "pii": false},
-        {"id": "diploma_name",      "kind": "text",     "label": "Name for diploma",       "required": true,  "pii": true}
-      ],
-      "edge_cases": [
-        {"id": "gpa_below_min",      "condition": "gpa < programme minimum graduation GPA", "handle": "escalate"},
-        {"id": "outstanding_hold",   "condition": "financial_clearance = false", "handle": "reject"},
-        {"id": "missing_credits",    "condition": "total_credits < degree requirement", "handle": "branch", "branch_to": "deficiency_remediation"}
-      ],
-      "approvals": [
-        {"role": "registrar",  "policy": "1_of_1"},
-        {"role": "dean",       "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "student"},
-        {"trigger": "approved",     "channel": "email",  "audience": "student"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "student"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "registrar"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "dean"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 1296000},
-      "metrics": ["audit_cycle_time_days", "deficiency_rate", "on_time_graduation_rate"],
-      "compliance": ["FERPA", "SACSCOC_accreditation", "institutional_degree_policy"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Audit a student for graduation",
+      "version": "1.0.0"
     }
-  ]
+  ],
+  "project": {
+    "currencies": [
+      "USD"
+    ],
+    "domain": "edu",
+    "languages": [
+      "en"
+    ],
+    "name": "edu-bundle",
+    "package": "flowforge_jtbd_edu",
+    "tenancy": "multi"
+  },
+  "shared": {
+    "permissions": [
+      "student.read",
+      "course.read",
+      "financial_aid.read",
+      "faculty.read"
+    ],
+    "roles": [
+      "admissions_officer",
+      "registrar",
+      "financial_aid_advisor",
+      "faculty_member",
+      "student",
+      "dean",
+      "compliance_officer",
+      "hr_coordinator"
+    ]
+  }
 }

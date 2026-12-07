@@ -1,403 +1,1576 @@
 {
-  "project": {
-    "name": "nonprofit",
-    "package": "flowforge_jtbd_nonprofit",
-    "domain": "nonprofit",
-    "tenancy": "multi",
-    "languages": ["en"],
-    "currencies": ["USD"]
-  },
-  "shared": {
-    "roles": ["program_officer", "development_officer", "volunteer_coordinator", "board_member", "executive_director", "compliance_officer", "communications_manager"],
-    "permissions": ["grant.read", "donor.read", "program.read", "board.read", "volunteer.read"]
-  },
   "jtbds": [
     {
+      "actor": {
+        "role": "development_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated",
+          "PII"
+        ],
+        "field_kind_detail": {
+          "budget_url": "url",
+          "narrative_url": "url"
+        },
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "development_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "executive_director"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "funder_name",
+          "kind": "text",
+          "label": "Funder name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "grant_amount_req",
+          "kind": "money",
+          "label": "Amount requested (USD)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "project_period",
+          "kind": "text",
+          "label": "Grant project period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "narrative_url",
+          "kind": "text",
+          "label": "Narrative document URL",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "budget_url",
+          "kind": "text",
+          "label": "Budget document URL",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "submission_receipt",
+          "kind": "text",
+          "label": "Funder submission reference",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated",
+        "PII"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "negotiated_rate_review",
+          "condition": "funder does not allow indirect cost recovery at org rate",
+          "handle": "branch",
+          "id": "indirect_rate_issue"
+        },
+        {
+          "condition": "grant purpose conflicts with board-approved mission scope",
+          "handle": "reject",
+          "id": "restricted_purpose"
+        },
+        {
+          "condition": "funder requires >25% match and match sources not confirmed",
+          "handle": "escalate",
+          "id": "matching_required"
+        }
+      ],
       "id": "apply_for_grant",
-      "title": "Apply for a foundation or government grant",
-      "actor": {"role": "development_officer"},
-      "situation": "a funding opportunity aligned with organisational mission opens an application window",
+      "metrics": [
+        "grant_success_rate",
+        "application_cycle_time",
+        "restricted_revenue_pct"
+      ],
       "motivation": "secure restricted programme funding to expand service delivery without diluting general operating reserves",
+      "notifications": [
+        {
+          "audience": "development_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "development_officer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "development_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "executive_director",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "grant application submitted before deadline with full compliance documentation and letter of support",
+      "requires": [],
+      "situation": "a funding opportunity aligned with organisational mission opens an application window",
+      "sla": {
+        "breach_seconds": 172800,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "letters of intent or eligibility check completed within 5 business days of opportunity identification",
         "application submitted at least 2 business days before funder deadline",
         "budget narrative reviewed and approved by executive director before submission"
       ],
-      "data_capture": [
-        {"id": "funder_name",       "kind": "text",     "label": "Funder name",               "required": true,  "pii": false},
-        {"id": "grant_amount_req",  "kind": "money",    "label": "Amount requested (USD)",    "required": true,  "pii": false},
-        {"id": "project_period",    "kind": "text",     "label": "Grant project period",      "required": true,  "pii": false},
-        {"id": "narrative_url",     "kind": "url",      "label": "Narrative document URL",    "required": true,  "pii": false},
-        {"id": "budget_url",        "kind": "url",      "label": "Budget document URL",       "required": true,  "pii": false},
-        {"id": "submission_receipt","kind": "text",     "label": "Funder submission reference","required": false,"pii": false}
-      ],
-      "edge_cases": [
-        {"id": "indirect_rate_issue","condition": "funder does not allow indirect cost recovery at org rate","handle": "branch", "branch_to": "negotiated_rate_review"},
-        {"id": "restricted_purpose","condition": "grant purpose conflicts with board-approved mission scope", "handle": "reject"},
-        {"id": "matching_required", "condition": "funder requires >25% match and match sources not confirmed", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "development_officer",  "policy": "1_of_1"},
-        {"role": "executive_director",   "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "development_officer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "development_officer"},
-        {"trigger": "sla_warn",    "channel": "slack",  "audience": "development_officer"},
-        {"trigger": "sla_breach",  "channel": "slack",  "audience": "executive_director"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 172800},
-      "metrics": ["grant_success_rate", "application_cycle_time", "restricted_revenue_pct"],
-      "compliance": ["OMB-Uniform-Guidance-2-CFR-200", "IRS-Form-990-Schedule-O"],
-      "data_sensitivity": ["confidential", "financial"]
+      "title": "Apply for a foundation or government grant",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "development_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "GDPR",
+          "CCPA",
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "field_kind_detail": {
+          "impact_report_url": "url"
+        },
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "GDPR",
+        "CCPA",
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "donor_id",
+          "kind": "text",
+          "label": "Donor CRM ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "touchpoint_type",
+          "kind": "enum",
+          "label": "Touchpoint type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "touchpoint_date",
+          "kind": "date",
+          "label": "Touchpoint date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "notes",
+          "kind": "textarea",
+          "label": "Interaction notes",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "impact_report_url",
+          "kind": "text",
+          "label": "Impact report URL",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "next_ask_amount",
+          "kind": "money",
+          "label": "Next ask amount (USD)",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "donor expresses dissatisfaction with programme outcomes",
+          "handle": "escalate",
+          "id": "donor_dissatisfied"
+        },
+        {
+          "branch_to": "planned_giving_stewardship",
+          "condition": "donor is deceased — estate/bequest follow-up required",
+          "handle": "branch",
+          "id": "deceased_donor"
+        },
+        {
+          "branch_to": "dsar_process",
+          "condition": "donor requests erasure of personal data",
+          "handle": "branch",
+          "id": "gdpr_erasure"
+        }
+      ],
       "id": "steward_donor",
-      "title": "Steward a major donor relationship",
-      "actor": {"role": "development_officer"},
-      "situation": "a major donor (cumulative gifts >$10,000) requires personalised stewardship to maintain and deepen their relationship with the organisation",
+      "metrics": [
+        "major_donor_retention_rate",
+        "touchpoint_completion_rate",
+        "average_gift_upgrade_pct"
+      ],
       "motivation": "retain major donors and increase their lifetime value through authentic relationship management",
+      "notifications": [
+        {
+          "audience": "development_officer",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "development_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "stewardship touchpoints completed on schedule, impact reporting delivered, renewal conversation initiated",
+      "requires": [],
+      "situation": "a major donor (cumulative gifts >$10,000) requires personalised stewardship to maintain and deepen their relationship with the organisation",
+      "sla": {
+        "breach_seconds": 7776000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "at least 4 personalised touchpoints per year for each major donor",
         "impact report customised to donor interests delivered within 60 days of grant anniversary",
         "renewal ask or pledge upgrade conversation documented in CRM"
       ],
-      "data_capture": [
-        {"id": "donor_id",         "kind": "text",     "label": "Donor CRM ID",              "required": true,  "pii": false},
-        {"id": "touchpoint_type",  "kind": "enum",     "label": "Touchpoint type",           "required": true,  "pii": false},
-        {"id": "touchpoint_date",  "kind": "date",     "label": "Touchpoint date",           "required": true,  "pii": false},
-        {"id": "notes",            "kind": "textarea", "label": "Interaction notes",         "required": true,  "pii": false},
-        {"id": "impact_report_url","kind": "url",      "label": "Impact report URL",         "required": false, "pii": false},
-        {"id": "next_ask_amount",  "kind": "money",    "label": "Next ask amount (USD)",     "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "donor_dissatisfied","condition": "donor expresses dissatisfaction with programme outcomes",  "handle": "escalate"},
-        {"id": "deceased_donor",   "condition": "donor is deceased — estate/bequest follow-up required",   "handle": "branch", "branch_to": "planned_giving_stewardship"},
-        {"id": "gdpr_erasure",     "condition": "donor requests erasure of personal data",                  "handle": "branch", "branch_to": "dsar_process"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "in_app", "audience": "development_officer"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "development_officer"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 7776000},
-      "metrics": ["major_donor_retention_rate", "touchpoint_completion_rate", "average_gift_upgrade_pct"],
-      "compliance": ["GDPR-Art6", "CCPA-1798.100", "AFP-Code-of-Ethical-Standards"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Steward a major donor relationship",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "volunteer_coordinator"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "GDPR"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "volunteer_coordinator"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "GDPR"
+      ],
+      "data_capture": [
+        {
+          "id": "volunteer_name",
+          "kind": "text",
+          "label": "Volunteer full name",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "volunteer_email",
+          "kind": "email",
+          "label": "Volunteer email",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "skills",
+          "kind": "textarea",
+          "label": "Skills and interests",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "availability",
+          "kind": "textarea",
+          "label": "Availability",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "bgcheck_status",
+          "kind": "enum",
+          "label": "Background check status",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "role_assigned",
+          "kind": "text",
+          "label": "Programme role assigned",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "individual_assessment_review",
+          "condition": "background check returns adverse finding",
+          "handle": "branch",
+          "id": "bgcheck_adverse"
+        },
+        {
+          "branch_to": "youth_volunteer_protocol",
+          "condition": "volunteer is under 18 years of age",
+          "handle": "branch",
+          "id": "minor_applicant"
+        },
+        {
+          "branch_to": "enhanced_check_process",
+          "condition": "role requires enhanced DBS / level-2 background check",
+          "handle": "branch",
+          "id": "restricted_role"
+        }
+      ],
       "id": "onboard_volunteer",
-      "title": "Onboard a new volunteer",
-      "actor": {"role": "volunteer_coordinator"},
-      "situation": "a prospective volunteer completes an expression of interest and must be screened, trained, and placed into an active role",
+      "metrics": [
+        "volunteer_activation_cycle_time",
+        "bgcheck_pass_rate",
+        "volunteer_retention_rate"
+      ],
       "motivation": "deploy volunteers quickly to programme delivery while meeting safeguarding and liability requirements",
+      "notifications": [
+        {
+          "audience": "volunteer_email",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "volunteer_email",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "volunteer_email",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "volunteer_coordinator",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "volunteer background-checked, orientation completed, role assigned, and hours tracking activated",
+      "requires": [],
+      "situation": "a prospective volunteer completes an expression of interest and must be screened, trained, and placed into an active role",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "background check initiated within 3 business days of application",
         "orientation completed before volunteer's first assignment",
         "volunteer record created in VMS with role and availability confirmed"
       ],
-      "data_capture": [
-        {"id": "volunteer_name",   "kind": "text",     "label": "Volunteer full name",       "required": true,  "pii": true},
-        {"id": "volunteer_email",  "kind": "email",    "label": "Volunteer email",           "required": true,  "pii": true},
-        {"id": "skills",           "kind": "textarea", "label": "Skills and interests",      "required": true,  "pii": false},
-        {"id": "availability",     "kind": "textarea", "label": "Availability",              "required": true,  "pii": false},
-        {"id": "bgcheck_status",   "kind": "enum",     "label": "Background check status",   "required": true,  "pii": false},
-        {"id": "role_assigned",    "kind": "text",     "label": "Programme role assigned",   "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "bgcheck_adverse",  "condition": "background check returns adverse finding",                "handle": "branch", "branch_to": "individual_assessment_review"},
-        {"id": "minor_applicant",  "condition": "volunteer is under 18 years of age",                     "handle": "branch", "branch_to": "youth_volunteer_protocol"},
-        {"id": "restricted_role",  "condition": "role requires enhanced DBS / level-2 background check",  "handle": "branch", "branch_to": "enhanced_check_process"}
-      ],
-      "approvals": [
-        {"role": "volunteer_coordinator", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "volunteer_email"},
-        {"trigger": "approved",    "channel": "email",  "audience": "volunteer_email"},
-        {"trigger": "rejected",    "channel": "email",  "audience": "volunteer_email"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "volunteer_coordinator"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["volunteer_activation_cycle_time", "bgcheck_pass_rate", "volunteer_retention_rate"],
-      "compliance": ["DBS-Code-of-Practice", "GDPR-Art6", "Safeguarding-Vulnerable-Groups-Act"],
-      "data_sensitivity": ["pii", "restricted"]
+      "title": "Onboard a new volunteer",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "program_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "field_kind_detail": {
+          "report_url": "url"
+        },
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "program_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "executive_director"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "program_id",
+          "kind": "text",
+          "label": "Programme ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "evaluation_period",
+          "kind": "text",
+          "label": "Evaluation period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "sample_size",
+          "kind": "number",
+          "label": "Participant sample size",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "response_rate_pct",
+          "kind": "number",
+          "label": "Response rate (%)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "primary_outcome",
+          "kind": "textarea",
+          "label": "Primary outcome summary",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "report_url",
+          "kind": "text",
+          "label": "Evaluation report URL",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "response_boost_protocol",
+          "condition": "response_rate_pct < 50%",
+          "handle": "branch",
+          "id": "low_response"
+        },
+        {
+          "condition": "primary outcome shows deterioration vs baseline",
+          "handle": "escalate",
+          "id": "negative_outcomes"
+        },
+        {
+          "branch_to": "grant_report_integration",
+          "condition": "evaluation results must accompany grant renewal request",
+          "handle": "branch",
+          "id": "funder_reporting"
+        }
+      ],
       "id": "evaluate_program",
-      "title": "Evaluate programme outcomes",
-      "actor": {"role": "program_officer"},
-      "situation": "a grant period is ending or an annual review cycle requires systematic collection and analysis of programme outcome data",
+      "metrics": [
+        "outcome_achievement_rate",
+        "data_collection_response_rate",
+        "funder_report_timeliness"
+      ],
       "motivation": "demonstrate impact to funders and board to justify continued investment and inform programme improvement",
+      "notifications": [
+        {
+          "audience": "program_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "development_officer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "program_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "outcome data collected, analysed, and synthesised into an evaluation report shared with board and funders",
+      "requires": [],
+      "situation": "a grant period is ending or an annual review cycle requires systematic collection and analysis of programme outcome data",
+      "sla": {
+        "breach_seconds": 1209600,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "data collection instruments deployed to all programme participants within 2 weeks of evaluation window open",
         "minimum 70% participant response rate achieved",
         "final evaluation report approved by programme officer and executive director before distribution"
       ],
-      "data_capture": [
-        {"id": "program_id",        "kind": "text",    "label": "Programme ID",              "required": true,  "pii": false},
-        {"id": "evaluation_period", "kind": "text",    "label": "Evaluation period",         "required": true,  "pii": false},
-        {"id": "sample_size",       "kind": "number",  "label": "Participant sample size",   "required": true,  "pii": false},
-        {"id": "response_rate_pct", "kind": "number",  "label": "Response rate (%)",         "required": true,  "pii": false},
-        {"id": "primary_outcome",   "kind": "textarea","label": "Primary outcome summary",   "required": true,  "pii": false},
-        {"id": "report_url",        "kind": "url",     "label": "Evaluation report URL",     "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "low_response",      "condition": "response_rate_pct < 50%",                               "handle": "branch", "branch_to": "response_boost_protocol"},
-        {"id": "negative_outcomes", "condition": "primary outcome shows deterioration vs baseline",        "handle": "escalate"},
-        {"id": "funder_reporting",  "condition": "evaluation results must accompany grant renewal request","handle": "branch", "branch_to": "grant_report_integration"}
-      ],
-      "approvals": [
-        {"role": "program_officer",    "policy": "1_of_1"},
-        {"role": "executive_director", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "program_officer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "development_officer"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "program_officer"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1209600},
-      "metrics": ["outcome_achievement_rate", "data_collection_response_rate", "funder_report_timeliness"],
-      "compliance": ["OMB-2-CFR-200.301", "IRS-Form-990-PartIII"],
-      "data_sensitivity": ["internal"]
+      "title": "Evaluate programme outcomes",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "executive_director"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "field_kind_detail": {
+          "agenda_url": "url",
+          "minutes_url": "url"
+        },
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "executive_director"
+        },
+        {
+          "n": 2,
+          "policy": "n_of_m",
+          "role": "board_member"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "meeting_date",
+          "kind": "datetime",
+          "label": "Meeting date/time",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "quorum_count",
+          "kind": "number",
+          "label": "Members present (quorum)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "agenda_url",
+          "kind": "text",
+          "label": "Agenda document URL",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "resolutions_passed",
+          "kind": "textarea",
+          "label": "Resolutions passed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "minutes_url",
+          "kind": "text",
+          "label": "Draft minutes URL",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "action_items",
+          "kind": "textarea",
+          "label": "Action items with owners",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "adjourned_meeting",
+          "condition": "fewer members present than quorum threshold",
+          "handle": "branch",
+          "id": "no_quorum"
+        },
+        {
+          "branch_to": "conflict_management_protocol",
+          "condition": "board member declares conflict on agenda item",
+          "handle": "branch",
+          "id": "conflict_of_interest"
+        },
+        {
+          "branch_to": "dissent_recording",
+          "condition": "resolution passes on casting vote only",
+          "handle": "branch",
+          "id": "contested_resolution"
+        }
+      ],
       "id": "manage_board_governance",
-      "title": "Manage board meeting governance cycle",
-      "actor": {"role": "executive_director"},
-      "situation": "quarterly board meeting requires agenda preparation, board materials distribution, meeting facilitation, and post-meeting minute approval",
+      "metrics": [
+        "quorum_achievement_rate",
+        "action_item_closure_rate",
+        "minutes_approval_lag_days"
+      ],
       "motivation": "maintain rigorous governance documentation to satisfy IRS, charity regulators, and creditor requirements",
+      "notifications": [
+        {
+          "audience": "board_member",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "executive_director",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "executive_director",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "board meeting conducted, resolutions passed, minutes approved, and action items tracked",
+      "requires": [],
+      "situation": "quarterly board meeting requires agenda preparation, board materials distribution, meeting facilitation, and post-meeting minute approval",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "board pack circulated at least 5 business days before meeting",
         "quorum achieved and all scheduled resolutions voted on",
         "draft minutes distributed within 5 business days of meeting; approved at next meeting"
       ],
-      "data_capture": [
-        {"id": "meeting_date",      "kind": "datetime","label": "Meeting date/time",         "required": true,  "pii": false},
-        {"id": "quorum_count",      "kind": "number",  "label": "Members present (quorum)",  "required": true,  "pii": false},
-        {"id": "agenda_url",        "kind": "url",     "label": "Agenda document URL",       "required": true,  "pii": false},
-        {"id": "resolutions_passed","kind": "textarea","label": "Resolutions passed",        "required": true,  "pii": false},
-        {"id": "minutes_url",       "kind": "url",     "label": "Draft minutes URL",         "required": false, "pii": false},
-        {"id": "action_items",      "kind": "textarea","label": "Action items with owners",  "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "no_quorum",         "condition": "fewer members present than quorum threshold",             "handle": "branch", "branch_to": "adjourned_meeting"},
-        {"id": "conflict_of_interest","condition": "board member declares conflict on agenda item",         "handle": "branch", "branch_to": "conflict_management_protocol"},
-        {"id": "contested_resolution","condition": "resolution passes on casting vote only",               "handle": "branch", "branch_to": "dissent_recording"}
-      ],
-      "approvals": [
-        {"role": "executive_director", "policy": "1_of_1"},
-        {"role": "board_member",       "policy": "majority"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "board_member"},
-        {"trigger": "approved",    "channel": "email",  "audience": "executive_director"},
-        {"trigger": "sla_warn",    "channel": "slack",  "audience": "executive_director"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["quorum_achievement_rate", "action_item_closure_rate", "minutes_approval_lag_days"],
-      "compliance": ["IRS-Form-990-PartVI", "Charities-Act-2011", "State-Nonprofit-Corporation-Act"],
-      "data_sensitivity": ["restricted"]
+      "title": "Manage board meeting governance cycle",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "development_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "GDPR",
+          "SOX",
+          "PCI-DSS"
+        ],
+        "data_sensitivity_detail": [
+          "PII"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "development_officer"
+        }
+      ],
+      "compliance": [
+        "GDPR",
+        "SOX",
+        "PCI-DSS"
+      ],
+      "data_capture": [
+        {
+          "id": "donor_id",
+          "kind": "text",
+          "label": "Donor CRM ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "transaction_ref",
+          "kind": "text",
+          "label": "Transaction reference",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "disputed_amount",
+          "kind": "money",
+          "label": "Disputed amount (USD)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "dispute_reason",
+          "kind": "enum",
+          "label": "Dispute reason",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "resolution",
+          "kind": "enum",
+          "label": "Resolution (refund/denied/goodwill)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "refund_amount",
+          "kind": "money",
+          "label": "Refund issued (0 if none)",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "chargeback_response",
+          "condition": "donor has initiated a credit card chargeback",
+          "handle": "branch",
+          "id": "chargeback_filed"
+        },
+        {
+          "branch_to": "amended_receipt_issuance",
+          "condition": "donor requires corrected tax receipt for prior year",
+          "handle": "branch",
+          "id": "tax_receipt_issue"
+        },
+        {
+          "condition": "transaction pattern suggests fraudulent activity",
+          "handle": "escalate",
+          "id": "fraud_suspicion"
+        }
+      ],
       "id": "resolve_donation_dispute",
-      "title": "Resolve a donation dispute or refund request",
-      "actor": {"role": "development_officer"},
-      "situation": "a donor contacts the organisation to dispute a charge, claim a duplicate payment, or request a refund for a recent donation",
+      "metrics": [
+        "dispute_resolution_cycle_time",
+        "refund_rate",
+        "chargeback_rate"
+      ],
       "motivation": "resolve the dispute fairly, maintain donor trust, and ensure accurate financial records",
+      "notifications": [
+        {
+          "audience": "development_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "donor_id",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "development_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "dispute investigated, refund issued if warranted, donor notified, and financial records corrected",
+      "requires": [],
+      "situation": "a donor contacts the organisation to dispute a charge, claim a duplicate payment, or request a refund for a recent donation",
+      "sla": {
+        "breach_seconds": 864000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "dispute acknowledged within 2 business days of receipt",
         "investigation completed within 10 business days",
         "refund processed within 14 days if upheld; donor receipt reissued if required"
       ],
-      "data_capture": [
-        {"id": "donor_id",          "kind": "text",    "label": "Donor CRM ID",              "required": true,  "pii": false},
-        {"id": "transaction_ref",   "kind": "text",    "label": "Transaction reference",     "required": true,  "pii": false},
-        {"id": "disputed_amount",   "kind": "money",   "label": "Disputed amount (USD)",     "required": true,  "pii": false},
-        {"id": "dispute_reason",    "kind": "enum",    "label": "Dispute reason",            "required": true,  "pii": false},
-        {"id": "resolution",        "kind": "enum",    "label": "Resolution (refund/denied/goodwill)","required": true,"pii": false},
-        {"id": "refund_amount",     "kind": "money",   "label": "Refund issued (0 if none)", "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "chargeback_filed",  "condition": "donor has initiated a credit card chargeback",            "handle": "branch", "branch_to": "chargeback_response"},
-        {"id": "tax_receipt_issue", "condition": "donor requires corrected tax receipt for prior year",    "handle": "branch", "branch_to": "amended_receipt_issuance"},
-        {"id": "fraud_suspicion",   "condition": "transaction pattern suggests fraudulent activity",        "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "development_officer",  "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "development_officer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "donor_id"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "development_officer"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 864000},
-      "metrics": ["dispute_resolution_cycle_time", "refund_rate", "chargeback_rate"],
-      "compliance": ["GDPR-Art6", "IRS-Rev-Proc-2011-54", "PCI-DSS-Req9"],
-      "data_sensitivity": ["pii", "financial"]
+      "title": "Resolve a donation dispute or refund request",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "executive_director"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated",
+          "PII"
+        ],
+        "field_kind_detail": {
+          "form_990_url": "url",
+          "public_report_url": "url"
+        },
+        "notification_detail": [
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_breach"
+          }
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "executive_director"
+        },
+        {
+          "n": 2,
+          "policy": "n_of_m",
+          "role": "board_member"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "fiscal_year",
+          "kind": "text",
+          "label": "Fiscal year",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_completion",
+          "kind": "date",
+          "label": "Audit completion date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "regulatory_deadline",
+          "kind": "date",
+          "label": "Regulatory filing deadline",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "total_revenue",
+          "kind": "money",
+          "label": "Total revenue (USD)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "programme_expense_pct",
+          "kind": "number",
+          "label": "Programme expense pct",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "form_990_url",
+          "kind": "text",
+          "label": "Filed Form 990 URL",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "public_report_url",
+          "kind": "text",
+          "label": "Public annual report URL",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated",
+        "PII"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "auditor issues qualified or adverse opinion",
+          "handle": "escalate",
+          "id": "audit_qualified"
+        },
+        {
+          "branch_to": "extension_request",
+          "condition": "projected filing date is after statutory deadline",
+          "handle": "branch",
+          "id": "late_filing_risk"
+        },
+        {
+          "branch_to": "transition_disclosure",
+          "condition": "executive director changed during reporting year",
+          "handle": "branch",
+          "id": "ceo_change"
+        }
+      ],
       "id": "prepare_annual_report",
-      "title": "Prepare and publish the annual report",
-      "actor": {"role": "executive_director"},
-      "situation": "fiscal year close triggers preparation of the annual report for board approval, charity regulator submission, and public disclosure",
+      "metrics": [
+        "filing_timeliness",
+        "programme_expense_ratio",
+        "audit_opinion_type"
+      ],
       "motivation": "demonstrate accountability to donors, regulators, and the public with a credible, on-time report",
+      "notifications": [
+        {
+          "audience": "executive_director",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "executive_director",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "annual report approved by board, IRS Form 990/charity return filed, and public version published",
+      "requires": [],
+      "situation": "fiscal year close triggers preparation of the annual report for board approval, charity regulator submission, and public disclosure",
+      "sla": {
+        "breach_seconds": 2592000,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "audited financial statements incorporated within 30 days of audit completion",
         "Form 990 / charity annual return filed with regulator before statutory deadline",
         "public-facing annual report published to website within 5 business days of board approval"
       ],
-      "data_capture": [
-        {"id": "fiscal_year",       "kind": "text",    "label": "Fiscal year",               "required": true,  "pii": false},
-        {"id": "audit_completion",  "kind": "date",    "label": "Audit completion date",     "required": true,  "pii": false},
-        {"id": "regulatory_deadline","kind": "date",   "label": "Regulatory filing deadline","required": true,  "pii": false},
-        {"id": "total_revenue",     "kind": "money",   "label": "Total revenue (USD)",       "required": true,  "pii": false},
-        {"id": "programme_expense_pct","kind": "number","label": "Programme expense pct",   "required": true,  "pii": false},
-        {"id": "form_990_url",      "kind": "url",     "label": "Filed Form 990 URL",        "required": false, "pii": false},
-        {"id": "public_report_url", "kind": "url",     "label": "Public annual report URL",  "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "audit_qualified",   "condition": "auditor issues qualified or adverse opinion",             "handle": "escalate"},
-        {"id": "late_filing_risk",  "condition": "projected filing date is after statutory deadline",       "handle": "branch", "branch_to": "extension_request"},
-        {"id": "ceo_change",        "condition": "executive director changed during reporting year",         "handle": "branch", "branch_to": "transition_disclosure"}
-      ],
-      "approvals": [
-        {"role": "executive_director", "policy": "1_of_1"},
-        {"role": "board_member",       "policy": "majority"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "executive_director"},
-        {"trigger": "approved",    "channel": "email",  "audience": "compliance_officer"},
-        {"trigger": "sla_warn",    "channel": "slack",  "audience": "compliance_officer"},
-        {"trigger": "sla_breach",  "channel": "pagerduty","audience": "executive_director"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 2592000},
-      "metrics": ["filing_timeliness", "programme_expense_ratio", "audit_opinion_type"],
-      "compliance": ["IRS-Form-990", "Charities-Act-2011-Sec.162", "FASB-ASC-958"],
-      "data_sensitivity": ["confidential", "financial"]
+      "title": "Prepare and publish the annual report",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "development_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "GDPR"
+        ],
+        "data_sensitivity_detail": [
+          "PII"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "development_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "executive_director"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "GDPR"
+      ],
+      "data_capture": [
+        {
+          "id": "campaign_name",
+          "kind": "text",
+          "label": "Campaign name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "campaign_goal",
+          "kind": "money",
+          "label": "Revenue goal (USD)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "launch_date",
+          "kind": "date",
+          "label": "Campaign launch date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "close_date",
+          "kind": "date",
+          "label": "Campaign close date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "actual_raised",
+          "kind": "money",
+          "label": "Actual raised (USD)",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "donor_count",
+          "kind": "number",
+          "label": "Unique donors",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "campaign_pivot_review",
+          "condition": "projected revenue at campaign midpoint <70% of goal",
+          "handle": "branch",
+          "id": "goal_shortfall"
+        },
+        {
+          "branch_to": "alternative_giving_channel",
+          "condition": "giving platform experiences downtime during peak",
+          "handle": "branch",
+          "id": "platform_outage"
+        },
+        {
+          "condition": "major gift received with restrictions not matching campaign purpose",
+          "handle": "escalate",
+          "id": "restricted_gift"
+        }
+      ],
       "id": "run_fundraising_campaign",
-      "title": "Run a fundraising campaign",
-      "actor": {"role": "development_officer"},
-      "situation": "development calendar triggers a major annual campaign (year-end appeal, giving day, gala) requiring cross-team coordination",
+      "metrics": [
+        "campaign_roi",
+        "donor_acquisition_count",
+        "average_gift_size",
+        "donor_retention_rate"
+      ],
       "motivation": "maximise net revenue from the campaign while deepening donor engagement and acquisition",
+      "notifications": [
+        {
+          "audience": "development_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "communications_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "development_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "campaign executed on schedule, pledges fulfilled, LYBUNT/SYBUNT segments stewarded, and results reported to board",
+      "requires": [],
+      "situation": "development calendar triggers a major annual campaign (year-end appeal, giving day, gala) requiring cross-team coordination",
+      "sla": {
+        "breach_seconds": 5184000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "campaign plan and budget approved at least 60 days before launch",
         "gift processing lag ≤2 business days from receipt to CRM entry during campaign peak",
         "final campaign report delivered to board within 30 days of close"
       ],
-      "data_capture": [
-        {"id": "campaign_name",     "kind": "text",    "label": "Campaign name",             "required": true,  "pii": false},
-        {"id": "campaign_goal",     "kind": "money",   "label": "Revenue goal (USD)",        "required": true,  "pii": false},
-        {"id": "launch_date",       "kind": "date",    "label": "Campaign launch date",      "required": true,  "pii": false},
-        {"id": "close_date",        "kind": "date",    "label": "Campaign close date",       "required": true,  "pii": false},
-        {"id": "actual_raised",     "kind": "money",   "label": "Actual raised (USD)",       "required": false, "pii": false},
-        {"id": "donor_count",       "kind": "number",  "label": "Unique donors",             "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "goal_shortfall",    "condition": "projected revenue at campaign midpoint <70% of goal",    "handle": "branch", "branch_to": "campaign_pivot_review"},
-        {"id": "platform_outage",   "condition": "giving platform experiences downtime during peak",        "handle": "branch", "branch_to": "alternative_giving_channel"},
-        {"id": "restricted_gift",   "condition": "major gift received with restrictions not matching campaign purpose","handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "development_officer",  "policy": "1_of_1"},
-        {"role": "executive_director",   "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "development_officer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "communications_manager"},
-        {"trigger": "sla_warn",    "channel": "slack",  "audience": "development_officer"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 5184000},
-      "metrics": ["campaign_roi", "donor_acquisition_count", "average_gift_size", "donor_retention_rate"],
-      "compliance": ["State-Solicitation-Reg", "GDPR-Art6", "AFP-Code-of-Ethical-Standards"],
-      "data_sensitivity": ["pii", "financial"]
+      "title": "Run a fundraising campaign",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "compliance_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "GDPR"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "field_kind_detail": {
+          "cap_url": "url",
+          "report_url": "url"
+        },
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "compliance_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "executive_director"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "GDPR"
+      ],
+      "data_capture": [
+        {
+          "id": "audit_year",
+          "kind": "text",
+          "label": "Audit year",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "scope_areas",
+          "kind": "textarea",
+          "label": "Audit scope areas",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "findings_count",
+          "kind": "number",
+          "label": "Total findings count",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "high_risk_findings",
+          "kind": "number",
+          "label": "High-risk findings",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "report_url",
+          "kind": "text",
+          "label": "Audit report URL",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "cap_url",
+          "kind": "text",
+          "label": "Corrective action plan URL",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "finding reveals potential grant misuse",
+          "handle": "escalate",
+          "id": "material_breach"
+        },
+        {
+          "branch_to": "funder_incident_notification",
+          "condition": "material breach requires mandatory funder notification",
+          "handle": "branch",
+          "id": "funder_notification"
+        },
+        {
+          "branch_to": "data_breach_response",
+          "condition": "audit uncovers personal data breach",
+          "handle": "branch",
+          "id": "data_breach"
+        }
+      ],
       "id": "conduct_compliance_audit",
-      "title": "Conduct an internal compliance audit",
-      "actor": {"role": "compliance_officer"},
-      "situation": "annual compliance calendar requires audit of grant reporting compliance, financial controls, data protection practices, and regulatory filings",
+      "metrics": [
+        "finding_closure_rate",
+        "repeat_finding_rate",
+        "high_risk_remediation_days"
+      ],
       "motivation": "identify compliance gaps before they are discovered by funders, regulators, or external auditors",
+      "notifications": [
+        {
+          "audience": "compliance_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "executive_director",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "compliance_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "audit completed, findings triaged by risk, corrective action plan approved and tracked",
+      "requires": [],
+      "situation": "annual compliance calendar requires audit of grant reporting compliance, financial controls, data protection practices, and regulatory filings",
+      "sla": {
+        "breach_seconds": 864000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "audit scope and schedule approved by executive director at least 30 days before fieldwork",
         "audit report with findings and recommendations delivered within 10 business days of fieldwork completion",
         "all high-priority findings assigned owners and target dates within 5 business days of report"
       ],
-      "data_capture": [
-        {"id": "audit_year",        "kind": "text",    "label": "Audit year",                "required": true,  "pii": false},
-        {"id": "scope_areas",       "kind": "textarea","label": "Audit scope areas",         "required": true,  "pii": false},
-        {"id": "findings_count",    "kind": "number",  "label": "Total findings count",      "required": true,  "pii": false},
-        {"id": "high_risk_findings","kind": "number",  "label": "High-risk findings",        "required": true,  "pii": false},
-        {"id": "report_url",        "kind": "url",     "label": "Audit report URL",          "required": true,  "pii": false},
-        {"id": "cap_url",           "kind": "url",     "label": "Corrective action plan URL","required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "material_breach",   "condition": "finding reveals potential grant misuse",                "handle": "escalate"},
-        {"id": "funder_notification","condition": "material breach requires mandatory funder notification","handle": "branch", "branch_to": "funder_incident_notification"},
-        {"id": "data_breach",       "condition": "audit uncovers personal data breach",                   "handle": "branch", "branch_to": "data_breach_response"}
-      ],
-      "approvals": [
-        {"role": "compliance_officer",  "policy": "1_of_1"},
-        {"role": "executive_director",  "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "compliance_officer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "executive_director"},
-        {"trigger": "sla_warn",    "channel": "slack",  "audience": "compliance_officer"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 864000},
-      "metrics": ["finding_closure_rate", "repeat_finding_rate", "high_risk_remediation_days"],
-      "compliance": ["OMB-2-CFR-200.514", "GDPR-Art5", "IRS-Form-990-PartVI", "Charities-Act-2011"],
-      "data_sensitivity": ["restricted"]
+      "title": "Conduct an internal compliance audit",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "program_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "GDPR",
+          "HIPAA",
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "program_officer"
+        }
+      ],
+      "compliance": [
+        "GDPR",
+        "HIPAA",
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "applicant_name",
+          "kind": "text",
+          "label": "Applicant full name",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "applicant_dob",
+          "kind": "date",
+          "label": "Date of birth",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "eligibility_score",
+          "kind": "number",
+          "label": "Eligibility score (0-100)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "consent_signed",
+          "kind": "boolean",
+          "label": "Informed consent signed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "service_start",
+          "kind": "date",
+          "label": "Service commencement date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "referral_source",
+          "kind": "enum",
+          "label": "Referral source",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "eligibility_score < programme threshold",
+          "handle": "reject",
+          "id": "ineligible"
+        },
+        {
+          "branch_to": "waitlist_management",
+          "condition": "programme capacity is full at time of eligibility confirmation",
+          "handle": "branch",
+          "id": "waitlist"
+        },
+        {
+          "branch_to": "safeguarding_assessment",
+          "condition": "applicant is a vulnerable adult requiring additional safeguarding",
+          "handle": "branch",
+          "id": "vulnerable_adult"
+        }
+      ],
       "id": "enroll_beneficiary",
-      "title": "Enroll a programme beneficiary",
-      "actor": {"role": "program_officer"},
-      "situation": "a prospective beneficiary applies to receive services and must be screened for eligibility, consented, and enrolled in the programme",
+      "metrics": [
+        "enrollment_cycle_time",
+        "eligibility_approval_rate",
+        "beneficiary_waitlist_count"
+      ],
       "motivation": "enroll eligible individuals quickly to maximise programme reach while maintaining funder-mandated eligibility records",
+      "notifications": [
+        {
+          "audience": "program_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "program_officer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "program_officer",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "program_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "beneficiary screened, eligibility confirmed, informed consent obtained, and services commenced",
+      "requires": [],
+      "situation": "a prospective beneficiary applies to receive services and must be screened for eligibility, consented, and enrolled in the programme",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "eligibility determination completed within 5 business days of application",
         "informed consent form signed before first service delivery",
         "beneficiary record created in case management system before commencement"
       ],
-      "data_capture": [
-        {"id": "applicant_name",    "kind": "text",     "label": "Applicant full name",       "required": true,  "pii": true},
-        {"id": "applicant_dob",     "kind": "date",     "label": "Date of birth",             "required": true,  "pii": true},
-        {"id": "eligibility_score", "kind": "number",   "label": "Eligibility score (0-100)", "required": true,  "pii": false},
-        {"id": "consent_signed",    "kind": "boolean",  "label": "Informed consent signed",   "required": true,  "pii": false},
-        {"id": "service_start",     "kind": "date",     "label": "Service commencement date", "required": false, "pii": false},
-        {"id": "referral_source",   "kind": "enum",     "label": "Referral source",           "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "ineligible",        "condition": "eligibility_score < programme threshold",               "handle": "reject"},
-        {"id": "waitlist",          "condition": "programme capacity is full at time of eligibility confirmation","handle": "branch", "branch_to": "waitlist_management"},
-        {"id": "vulnerable_adult",  "condition": "applicant is a vulnerable adult requiring additional safeguarding","handle": "branch", "branch_to": "safeguarding_assessment"}
-      ],
-      "approvals": [
-        {"role": "program_officer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "program_officer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "program_officer"},
-        {"trigger": "rejected",    "channel": "email",  "audience": "program_officer"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "program_officer"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 432000},
-      "metrics": ["enrollment_cycle_time", "eligibility_approval_rate", "beneficiary_waitlist_count"],
-      "compliance": ["GDPR-Art6", "HIPAA-if-applicable", "Safeguarding-Vulnerable-Groups-Act", "OMB-2-CFR-200"],
-      "data_sensitivity": ["pii", "restricted"]
+      "title": "Enroll a programme beneficiary",
+      "version": "1.0.0"
     }
-  ]
+  ],
+  "project": {
+    "currencies": [
+      "USD"
+    ],
+    "domain": "nonprofit",
+    "languages": [
+      "en"
+    ],
+    "name": "nonprofit",
+    "package": "flowforge_jtbd_nonprofit",
+    "tenancy": "multi"
+  },
+  "shared": {
+    "permissions": [
+      "grant.read",
+      "donor.read",
+      "program.read",
+      "board.read",
+      "volunteer.read"
+    ],
+    "roles": [
+      "program_officer",
+      "development_officer",
+      "volunteer_coordinator",
+      "board_member",
+      "executive_director",
+      "compliance_officer",
+      "communications_manager"
+    ]
+  }
 }

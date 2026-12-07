@@ -150,3 +150,31 @@ Resolving these needs a named reviewer decision; I have not changed them.
 - `python/flowforge-jtbd/src/flowforge_jtbd/{spec.py,dsl/spec.py,lint/lifecycle.py}`
 - `python/flowforge-core/src/flowforge/dsl/schema/jtbd-1.0.schema.json`
 - `docs/research/domain-graduation/`
+
+## Remediation status (2026-12-07, same session)
+
+The user confirmed these bundles are meant to be baseline workflows, so
+the P0 findings were fixed rather than documented as blockers:
+
+- Added `flowforge_jtbd.dsl.migrate` and
+  `scripts/migrate_domain_libraries.py`; migrated all 156 descriptors and
+  30 bundles to the canonical spec. Domain detail is preserved under
+  `annotations`.
+- Aligned `jtbd-1.0.schema.json` with `dsl/spec.py`: notification
+  `channel` now accepts `mail` and `push`, and `trigger` is an open
+  domain-specific string.
+- Regenerated `bundle.yaml` from the canonical `bundle.json` so
+  `load_bundle()` returns real workflows instead of an id-only manifest.
+- Taught the lint adapter to read authored stages from
+  `annotations.stages`.
+- Added `python/flowforge-jtbd/tests/test_domain_libraries.py` as a CI
+  gate over every descriptor, bundle and manifest.
+
+Verified after migration: 156/156 descriptors canonical, 30/30 bundles
+canonical and schema-valid, 30/30 bundles generate files, 30/30 bundles
+lint clean (0 errors, 0 warnings, 424 advisory info findings). See
+`docs/jtbd-domain-libraries.md`.
+
+Still needing a named human decision: the five shipping distributions'
+`package`/version metadata and the missing tier-A reviewer credentials
+for `gov`, `healthcare` and `insurance`.

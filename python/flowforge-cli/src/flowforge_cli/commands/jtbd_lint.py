@@ -70,6 +70,17 @@ def _adapt_to_lint_bundle(raw: dict[str, Any]) -> dict[str, Any]:
 			entry["jtbd_id"] = entry.get("id", "unknown")
 		if not entry.get("version"):
 			entry["version"] = "1.0.0"
+		# Canonical JtbdSpec carries no top-level ``stages``; the forward
+		# migration preserves authored lifecycle stages under annotations.
+		# Lift them into the lint-side shape so stage-completeness rules
+		# still see the author's declared lifecycle.
+		if not entry.get("stages"):
+			annotations = entry.get("annotations")
+			if isinstance(annotations, dict) and isinstance(annotations.get("stages"), list):
+				entry["stages"] = [
+					stage for stage in annotations["stages"]
+					if isinstance(stage, dict) and stage.get("name")
+				]
 		adapted_jtbds.append(entry)
 
 	shared_roles = _adapt_shared_roles(raw.get("shared") or {})

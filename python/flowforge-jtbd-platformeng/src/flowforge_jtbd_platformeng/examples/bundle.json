@@ -1,417 +1,1673 @@
 {
-  "project": {
-    "name": "platformeng-example",
-    "package": "platformeng_example",
-    "domain": "platform-eng",
-    "tenancy": "multi",
-    "languages": ["en"],
-    "currencies": ["USD"]
-  },
-  "shared": {
-    "roles": ["oncall_engineer", "incident_commander", "platform_lead", "security_engineer", "sre"],
-    "permissions": [
-      "deploy.execute", "deploy.rollback", "incident.declare", "incident.close",
-      "certificate.rotate", "oncall.handoff", "postmortem.publish", "cost.view"
-    ]
-  },
   "jtbds": [
     {
+      "actor": {
+        "role": "sre"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "SOC2"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "notification_detail": [
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_breach"
+          }
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "platform_lead"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "SOC2"
+      ],
+      "data_capture": [
+        {
+          "id": "service_name",
+          "kind": "text",
+          "label": "Service name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "artifact_sha",
+          "kind": "text",
+          "label": "Artifact SHA-256",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "deploy_env",
+          "kind": "enum",
+          "label": "Target environment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "change_ticket",
+          "kind": "text",
+          "label": "Change ticket ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rollback_plan",
+          "kind": "textarea",
+          "label": "Rollback procedure",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "error_budget_pct",
+          "kind": "number",
+          "label": "Error budget consumed (%)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "canary_duration_min",
+          "kind": "number",
+          "label": "Canary soak duration (min)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "deploy_owner",
+          "kind": "text",
+          "label": "Deploying engineer",
+          "pii": true,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "auto_rollback",
+          "condition": "error_rate > baseline * 1.5 during canary",
+          "handle": "branch",
+          "id": "canary_error_spike"
+        },
+        {
+          "condition": "error_budget_pct >= 100",
+          "handle": "reject",
+          "id": "budget_exhausted"
+        },
+        {
+          "condition": "change_ticket is empty",
+          "handle": "reject",
+          "id": "missing_change_ticket"
+        }
+      ],
       "id": "manage_deployment",
-      "title": "Manage a production deployment",
-      "actor": {"role": "sre"},
-      "situation": "a CI/CD pipeline produces a release artifact and an SRE must promote it through staging to production with gated approvals",
+      "metrics": [
+        "deployment_frequency",
+        "change_failure_rate",
+        "lead_time_for_change",
+        "mttr"
+      ],
       "motivation": "ship validated changes with a documented rollback path and no unreviewed surprises in prod",
+      "notifications": [
+        {
+          "audience": "oncall_engineer",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "sre",
+          "channel": "slack",
+          "trigger": "approved"
+        },
+        {
+          "audience": "sre",
+          "channel": "slack",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "sre",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "oncall_engineer",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "deployment completed or rolled back with full audit trail and SLO impact recorded",
+      "requires": [],
+      "situation": "a CI/CD pipeline produces a release artifact and an SRE must promote it through staging to production with gated approvals",
+      "sla": {
+        "breach_seconds": 3600,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "canary health checks pass for minimum 10 minutes before full rollout",
         "error budget impact calculated and within policy before promotion",
         "deployment record references the exact artifact SHA and approval chain"
       ],
-      "data_capture": [
-        {"id": "service_name",       "kind": "text",   "label": "Service name",               "required": true,  "pii": false},
-        {"id": "artifact_sha",       "kind": "text",   "label": "Artifact SHA-256",           "required": true,  "pii": false},
-        {"id": "deploy_env",         "kind": "enum",   "label": "Target environment",         "required": true,  "pii": false},
-        {"id": "change_ticket",      "kind": "text",   "label": "Change ticket ID",           "required": true,  "pii": false},
-        {"id": "rollback_plan",      "kind": "textarea","label": "Rollback procedure",        "required": true,  "pii": false},
-        {"id": "error_budget_pct",   "kind": "number", "label": "Error budget consumed (%)",  "required": true,  "pii": false},
-        {"id": "canary_duration_min","kind": "number", "label": "Canary soak duration (min)", "required": true,  "pii": false},
-        {"id": "deploy_owner",       "kind": "text",   "label": "Deploying engineer",         "required": true,  "pii": true}
-      ],
-      "edge_cases": [
-        {"id": "canary_error_spike",   "condition": "error_rate > baseline * 1.5 during canary", "handle": "branch", "branch_to": "auto_rollback"},
-        {"id": "budget_exhausted",     "condition": "error_budget_pct >= 100",                   "handle": "reject"},
-        {"id": "missing_change_ticket","condition": "change_ticket is empty",                    "handle": "reject"}
-      ],
-      "approvals": [
-        {"role": "platform_lead", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "slack",  "audience": "oncall_engineer"},
-        {"trigger": "approved",    "channel": "slack",  "audience": "sre"},
-        {"trigger": "rejected",    "channel": "slack",  "audience": "sre"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "sre"},
-        {"trigger": "sla_breach",  "channel": "pagerduty", "audience": "oncall_engineer"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 3600},
-      "metrics": ["deployment_frequency", "change_failure_rate", "lead_time_for_change", "mttr"],
-      "compliance": ["DORA-elite-criteria", "SOC2-CC8.1"],
-      "data_sensitivity": ["internal", "ops-sensitive"]
+      "title": "Manage a production deployment",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "incident_commander"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOC2",
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "notification_detail": [
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "state_enter"
+          },
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_warn"
+          },
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_breach"
+          }
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOC2",
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "severity",
+          "kind": "enum",
+          "label": "Severity (P1-P4)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "affected_services",
+          "kind": "textarea",
+          "label": "Affected services",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "customer_impact",
+          "kind": "textarea",
+          "label": "Customer impact statement",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "detection_time",
+          "kind": "datetime",
+          "label": "Time detected",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "mitigation_time",
+          "kind": "datetime",
+          "label": "Time mitigated",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "resolution_time",
+          "kind": "datetime",
+          "label": "Time resolved",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "timeline_log",
+          "kind": "textarea",
+          "label": "Incident timeline",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "postmortem_date",
+          "kind": "date",
+          "label": "Postmortem scheduled date",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "severity == P1 and commander not assigned within 5 min",
+          "handle": "escalate",
+          "id": "p1_no_commander"
+        },
+        {
+          "branch_to": "security_incident_response",
+          "condition": "incident involves potential data exposure",
+          "handle": "branch",
+          "id": "data_breach_suspected"
+        }
+      ],
       "id": "respond_to_incident",
-      "title": "Respond to a production incident",
-      "actor": {"role": "incident_commander"},
-      "situation": "a monitoring alert fires or a customer report arrives indicating a production service is degraded or unavailable",
+      "metrics": [
+        "mttd",
+        "mtta",
+        "mttm",
+        "mttr",
+        "incident_recurrence_rate"
+      ],
       "motivation": "restore service to SLO within the error budget window while preserving evidence for root cause analysis",
+      "notifications": [
+        {
+          "audience": "oncall_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "incident_commander",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "stakeholder",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "incident_commander",
+          "channel": "email",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "incident mitigated, timeline documented, and postmortem scheduled",
+      "requires": [],
+      "situation": "a monitoring alert fires or a customer report arrives indicating a production service is degraded or unavailable",
+      "sla": {
+        "breach_seconds": 14400,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "incident declared and commander assigned within 5 minutes of alert",
         "customer-facing status page updated within 10 minutes of declaration",
         "service restored or workaround applied within SLO threshold",
         "postmortem scheduled before incident is closed"
       ],
-      "data_capture": [
-        {"id": "incident_id",        "kind": "text",     "label": "Incident ID",              "required": true,  "pii": false},
-        {"id": "severity",           "kind": "enum",     "label": "Severity (P1-P4)",         "required": true,  "pii": false},
-        {"id": "affected_services",  "kind": "textarea", "label": "Affected services",        "required": true,  "pii": false},
-        {"id": "customer_impact",    "kind": "textarea", "label": "Customer impact statement", "required": true, "pii": false},
-        {"id": "detection_time",     "kind": "datetime", "label": "Time detected",            "required": true,  "pii": false},
-        {"id": "mitigation_time",    "kind": "datetime", "label": "Time mitigated",           "required": true,  "pii": false},
-        {"id": "resolution_time",    "kind": "datetime", "label": "Time resolved",            "required": false, "pii": false},
-        {"id": "timeline_log",       "kind": "textarea", "label": "Incident timeline",        "required": true,  "pii": false},
-        {"id": "postmortem_date",    "kind": "date",     "label": "Postmortem scheduled date","required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "p1_no_commander",  "condition": "severity == P1 and commander not assigned within 5 min", "handle": "escalate"},
-        {"id": "data_breach_suspected","condition": "incident involves potential data exposure",           "handle": "branch", "branch_to": "security_incident_response"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "pagerduty", "audience": "oncall_engineer"},
-        {"trigger": "state_enter",  "channel": "slack",     "audience": "incident_commander"},
-        {"trigger": "approved",     "channel": "email",     "audience": "stakeholder"},
-        {"trigger": "sla_warn",     "channel": "pagerduty", "audience": "incident_commander"},
-        {"trigger": "sla_breach",   "channel": "pagerduty", "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 14400},
-      "metrics": ["mttd", "mtta", "mttm", "mttr", "incident_recurrence_rate"],
-      "compliance": ["SOC2-A1.2", "ISO-27001-A16", "ITIL-4-incident-mgmt"],
-      "data_sensitivity": ["internal", "ops-sensitive"]
+      "title": "Respond to a production incident",
+      "version": "1.0.0"
     },
     {
-      "id": "run_DR_drill",
-      "title": "Run a disaster recovery drill",
-      "actor": {"role": "platform_lead"},
-      "situation": "the quarterly DR schedule requires a full failover test to validate RTO and RPO targets for critical services",
+      "actor": {
+        "role": "platform_lead"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOC2",
+          "SOX",
+          "PCI-DSS"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "original_id": "run_DR_drill",
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "platform_lead"
+        }
+      ],
+      "compliance": [
+        "SOC2",
+        "SOX",
+        "PCI-DSS"
+      ],
+      "data_capture": [
+        {
+          "id": "drill_date",
+          "kind": "date",
+          "label": "Drill date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "in_scope_services",
+          "kind": "textarea",
+          "label": "In-scope services",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rto_target_min",
+          "kind": "number",
+          "label": "RTO target (minutes)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rto_actual_min",
+          "kind": "number",
+          "label": "RTO actual (minutes)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rpo_target_min",
+          "kind": "number",
+          "label": "RPO target (minutes)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rpo_actual_min",
+          "kind": "number",
+          "label": "RPO actual (minutes)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "drill_log",
+          "kind": "file",
+          "label": "Drill execution log",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "gap_report",
+          "kind": "file",
+          "label": "Gap report",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "rto_actual_min > rto_target_min",
+          "handle": "escalate",
+          "id": "rto_breach"
+        },
+        {
+          "condition": "rpo_actual_min > rpo_target_min",
+          "handle": "escalate",
+          "id": "rpo_breach"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "drill caused unplanned prod impact",
+          "handle": "branch",
+          "id": "production_impact"
+        }
+      ],
+      "id": "run_dr_drill",
+      "metrics": [
+        "rto_compliance_rate",
+        "rpo_compliance_rate",
+        "dr_gap_closure_rate"
+      ],
       "motivation": "confirm that documented recovery procedures actually work before a real disaster forces the issue",
+      "notifications": [
+        {
+          "audience": "sre",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "DR drill completed, RTO and RPO measurements recorded, gap report published",
+      "requires": [],
+      "situation": "the quarterly DR schedule requires a full failover test to validate RTO and RPO targets for critical services",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "drill executed in isolated environment with no production impact",
         "RTO measured and compared against target for every in-scope service",
         "RPO data loss window measured and within contractual SLA",
         "gap report with prioritised remediations published within 5 business days"
       ],
-      "data_capture": [
-        {"id": "drill_date",         "kind": "date",     "label": "Drill date",               "required": true,  "pii": false},
-        {"id": "in_scope_services",  "kind": "textarea", "label": "In-scope services",        "required": true,  "pii": false},
-        {"id": "rto_target_min",     "kind": "number",   "label": "RTO target (minutes)",     "required": true,  "pii": false},
-        {"id": "rto_actual_min",     "kind": "number",   "label": "RTO actual (minutes)",     "required": true,  "pii": false},
-        {"id": "rpo_target_min",     "kind": "number",   "label": "RPO target (minutes)",     "required": true,  "pii": false},
-        {"id": "rpo_actual_min",     "kind": "number",   "label": "RPO actual (minutes)",     "required": true,  "pii": false},
-        {"id": "drill_log",          "kind": "file",     "label": "Drill execution log",      "required": true,  "pii": false},
-        {"id": "gap_report",         "kind": "file",     "label": "Gap report",               "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "rto_breach",         "condition": "rto_actual_min > rto_target_min",   "handle": "escalate"},
-        {"id": "rpo_breach",         "condition": "rpo_actual_min > rpo_target_min",   "handle": "escalate"},
-        {"id": "production_impact",  "condition": "drill caused unplanned prod impact", "handle": "branch", "branch_to": "incident_response"}
-      ],
-      "approvals": [
-        {"role": "platform_lead", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "sre"},
-        {"trigger": "approved",    "channel": "email",  "audience": "platform_lead"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 432000},
-      "metrics": ["rto_compliance_rate", "rpo_compliance_rate", "dr_gap_closure_rate"],
-      "compliance": ["SOC2-A1.3", "ISO-22301", "PCI-DSS-12.10"],
-      "data_sensitivity": ["internal", "ops-sensitive"]
+      "title": "Run a disaster recovery drill",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "platform_lead"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOC2",
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "platform_lead"
+        }
+      ],
+      "compliance": [
+        "SOC2",
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "planning_period",
+          "kind": "text",
+          "label": "Planning period (YYYY-QQ)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "growth_forecast_pct",
+          "kind": "number",
+          "label": "Traffic growth forecast (%)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "current_utilisation",
+          "kind": "number",
+          "label": "Current peak utilisation (%)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "headroom_target_pct",
+          "kind": "number",
+          "label": "Target headroom (%)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "cost_estimate",
+          "kind": "money",
+          "label": "Cost estimate (USD/month)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "capacity_plan_doc",
+          "kind": "file",
+          "label": "Capacity plan document",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "provisioning_tickets",
+          "kind": "textarea",
+          "label": "Provisioning ticket IDs",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "cost_estimate > approved_capacity_budget",
+          "handle": "escalate",
+          "id": "cost_exceeds_budget"
+        },
+        {
+          "condition": "current_utilisation > 90",
+          "handle": "escalate",
+          "id": "critical_headroom"
+        }
+      ],
       "id": "plan_capacity",
-      "title": "Plan infrastructure capacity",
-      "actor": {"role": "platform_lead"},
-      "situation": "quarterly capacity review cycle opens and forecasted traffic growth must be mapped to resource provisioning decisions",
+      "metrics": [
+        "capacity_headroom_pct",
+        "cost_per_request",
+        "overprovisioning_waste_pct"
+      ],
       "motivation": "avoid both over-provisioning waste and under-provisioning incidents during peak traffic events",
+      "notifications": [
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "sre",
+          "channel": "slack",
+          "trigger": "approved"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "capacity plan approved with provisioning tickets raised and budget allocated",
+      "requires": [],
+      "situation": "quarterly capacity review cycle opens and forecasted traffic growth must be mapped to resource provisioning decisions",
+      "sla": {
+        "breach_seconds": 864000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "P95 latency projections modelled for next 6 months based on growth forecast",
         "capacity plan approved by finance within 10 business days",
         "provisioning tickets raised for all approved resources before plan closes"
       ],
-      "data_capture": [
-        {"id": "planning_period",    "kind": "text",   "label": "Planning period (YYYY-QQ)",  "required": true,  "pii": false},
-        {"id": "growth_forecast_pct","kind": "number", "label": "Traffic growth forecast (%)", "required": true, "pii": false},
-        {"id": "current_utilisation","kind": "number", "label": "Current peak utilisation (%)", "required": true,"pii": false},
-        {"id": "headroom_target_pct","kind": "number", "label": "Target headroom (%)",         "required": true,  "pii": false},
-        {"id": "cost_estimate",      "kind": "money",  "label": "Cost estimate (USD/month)",   "required": true,  "pii": false},
-        {"id": "capacity_plan_doc",  "kind": "file",   "label": "Capacity plan document",      "required": true,  "pii": false},
-        {"id": "provisioning_tickets","kind":"textarea","label": "Provisioning ticket IDs",     "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "cost_exceeds_budget", "condition": "cost_estimate > approved_capacity_budget", "handle": "escalate"},
-        {"id": "critical_headroom",   "condition": "current_utilisation > 90",                 "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "platform_lead", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "platform_lead"},
-        {"trigger": "approved",    "channel": "slack",  "audience": "sre"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "platform_lead"},
-        {"trigger": "sla_breach",  "channel": "email",  "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 864000},
-      "metrics": ["capacity_headroom_pct", "cost_per_request", "overprovisioning_waste_pct"],
-      "compliance": ["SOC2-A1.1", "FinOps-FOCUS-1.0"],
-      "data_sensitivity": ["internal", "finance-restricted"]
+      "title": "Plan infrastructure capacity",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "security_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53",
+          "SOC2",
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "notification_detail": [
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_warn"
+          },
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_breach"
+          }
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "security_engineer"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53",
+        "SOC2",
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "cve_id",
+          "kind": "text",
+          "label": "CVE / issue ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "cvss_score",
+          "kind": "number",
+          "label": "CVSS v3 base score",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "affected_components",
+          "kind": "textarea",
+          "label": "Affected components",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "exploitability",
+          "kind": "enum",
+          "label": "Exploitability (None/POC/Active)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "blast_radius",
+          "kind": "textarea",
+          "label": "Blast radius assessment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "remediation_plan",
+          "kind": "textarea",
+          "label": "Remediation plan",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "patch_deadline",
+          "kind": "date",
+          "label": "Patch deadline",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "remediation_owner",
+          "kind": "text",
+          "label": "Remediation owner",
+          "pii": true,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "emergency_patch",
+          "condition": "exploitability == Active",
+          "handle": "branch",
+          "id": "active_exploitation"
+        },
+        {
+          "condition": "no vendor patch exists",
+          "handle": "escalate",
+          "id": "no_fix_available"
+        }
+      ],
       "id": "triage_security_vulnerability",
-      "title": "Triage a security vulnerability",
-      "actor": {"role": "security_engineer"},
-      "situation": "a CVE scan, bug bounty submission, or internal pen-test surfaces a vulnerability in a production system",
+      "metrics": [
+        "mean_time_to_triage",
+        "patch_sla_compliance_rate",
+        "open_critical_cve_count"
+      ],
       "motivation": "assess exploitability and business impact quickly enough to meet SLA-driven patch windows",
+      "notifications": [
+        {
+          "audience": "security_engineer",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "security_engineer",
+          "channel": "email",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "vulnerability risk-rated, remediation assigned, and patch deadline set with stakeholder sign-off",
+      "requires": [],
+      "situation": "a CVE scan, bug bounty submission, or internal pen-test surfaces a vulnerability in a production system",
+      "sla": {
+        "breach_seconds": 14400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "initial triage completed within 4 hours of report for Critical/High CVEs",
         "CVSS score and exploitability context documented",
         "remediation owner assigned and deadline confirmed before triage closes"
       ],
-      "data_capture": [
-        {"id": "cve_id",             "kind": "text",     "label": "CVE / issue ID",           "required": true,  "pii": false},
-        {"id": "cvss_score",         "kind": "number",   "label": "CVSS v3 base score",       "required": true,  "pii": false},
-        {"id": "affected_components","kind": "textarea", "label": "Affected components",      "required": true,  "pii": false},
-        {"id": "exploitability",     "kind": "enum",     "label": "Exploitability (None/POC/Active)","required": true,"pii": false},
-        {"id": "blast_radius",       "kind": "textarea", "label": "Blast radius assessment",  "required": true,  "pii": false},
-        {"id": "remediation_plan",   "kind": "textarea", "label": "Remediation plan",         "required": true,  "pii": false},
-        {"id": "patch_deadline",     "kind": "date",     "label": "Patch deadline",           "required": true,  "pii": false},
-        {"id": "remediation_owner",  "kind": "text",     "label": "Remediation owner",        "required": true,  "pii": true}
-      ],
-      "edge_cases": [
-        {"id": "active_exploitation", "condition": "exploitability == Active",    "handle": "branch", "branch_to": "emergency_patch"},
-        {"id": "no_fix_available",    "condition": "no vendor patch exists",      "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "security_engineer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "slack",  "audience": "security_engineer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "platform_lead"},
-        {"trigger": "sla_warn",    "channel": "pagerduty", "audience": "security_engineer"},
-        {"trigger": "sla_breach",  "channel": "pagerduty", "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 14400},
-      "metrics": ["mean_time_to_triage", "patch_sla_compliance_rate", "open_critical_cve_count"],
-      "compliance": ["NIST-SP800-53-SI-2", "SOC2-CC7.1", "ISO-27001-A12.6"],
-      "data_sensitivity": ["internal", "security-restricted"]
+      "title": "Triage a security vulnerability",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "sre"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOC2",
+          "NIST-800-53",
+          "PCI-DSS"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "notification_detail": [
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_warn"
+          },
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_breach"
+          }
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "security_engineer"
+        }
+      ],
+      "compliance": [
+        "SOC2",
+        "NIST-800-53",
+        "PCI-DSS"
+      ],
+      "data_capture": [
+        {
+          "id": "cert_fingerprint",
+          "kind": "text",
+          "label": "Current cert SHA-256 fingerprint",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "expiry_date",
+          "kind": "date",
+          "label": "Current cert expiry date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "domain_names",
+          "kind": "textarea",
+          "label": "Subject alternative names",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "new_cert_ref",
+          "kind": "text",
+          "label": "New cert reference / ARN",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "rotation_type",
+          "kind": "enum",
+          "label": "Rotation type (Scheduled/Emergency)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "consuming_services",
+          "kind": "textarea",
+          "label": "Consuming services list",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "validation_evidence",
+          "kind": "file",
+          "label": "Post-rotation health check log",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "emergency_rotation",
+          "condition": "expiry_date < today",
+          "handle": "branch",
+          "id": "cert_already_expired"
+        },
+        {
+          "branch_to": "rollback_certificate",
+          "condition": "any consuming service health check fails",
+          "handle": "branch",
+          "id": "health_check_fail"
+        }
+      ],
       "id": "rotate_certificate",
-      "title": "Rotate a TLS/mTLS certificate",
-      "actor": {"role": "sre"},
-      "situation": "a certificate approaches its expiry threshold (≤30 days) or a CA revocation event requires emergency rotation",
+      "metrics": [
+        "cert_expiry_days_remaining",
+        "rotation_lead_time",
+        "rotation_failure_rate"
+      ],
       "motivation": "prevent service disruption from expired certificates or trust chain compromise",
+      "notifications": [
+        {
+          "audience": "sre",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "sre",
+          "channel": "slack",
+          "trigger": "approved"
+        },
+        {
+          "audience": "sre",
+          "channel": "email",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "certificate rotated, deployed, and verified across all consuming services with zero downtime",
+      "requires": [],
+      "situation": "a certificate approaches its expiry threshold (≤30 days) or a CA revocation event requires emergency rotation",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "new certificate provisioned from approved CA with validity ≥365 days",
         "rotation validated in staging before production",
         "old certificate revoked after grace period",
         "all consuming service health checks green after rotation"
       ],
-      "data_capture": [
-        {"id": "cert_fingerprint",   "kind": "text",   "label": "Current cert SHA-256 fingerprint","required": true, "pii": false},
-        {"id": "expiry_date",        "kind": "date",   "label": "Current cert expiry date",  "required": true,  "pii": false},
-        {"id": "domain_names",       "kind": "textarea","label": "Subject alternative names", "required": true,  "pii": false},
-        {"id": "new_cert_ref",       "kind": "text",   "label": "New cert reference / ARN",  "required": true,  "pii": false},
-        {"id": "rotation_type",      "kind": "enum",   "label": "Rotation type (Scheduled/Emergency)","required": true,"pii": false},
-        {"id": "consuming_services", "kind": "textarea","label": "Consuming services list",  "required": true,  "pii": false},
-        {"id": "validation_evidence","kind": "file",   "label": "Post-rotation health check log","required": true,"pii": false}
-      ],
-      "edge_cases": [
-        {"id": "cert_already_expired","condition": "expiry_date < today",                      "handle": "branch", "branch_to": "emergency_rotation"},
-        {"id": "health_check_fail",   "condition": "any consuming service health check fails", "handle": "branch", "branch_to": "rollback_certificate"}
-      ],
-      "approvals": [
-        {"role": "security_engineer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "slack",     "audience": "sre"},
-        {"trigger": "approved",     "channel": "slack",     "audience": "sre"},
-        {"trigger": "sla_warn",     "channel": "pagerduty", "audience": "sre"},
-        {"trigger": "sla_breach",   "channel": "pagerduty", "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 86400},
-      "metrics": ["cert_expiry_days_remaining", "rotation_lead_time", "rotation_failure_rate"],
-      "compliance": ["SOC2-CC6.7", "NIST-SP800-57", "PCI-DSS-4.1"],
-      "data_sensitivity": ["internal", "security-restricted"]
+      "title": "Rotate a TLS/mTLS certificate",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "oncall_engineer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "SOC2"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "notification_detail": [
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "state_enter"
+          },
+          {
+            "mapped_channel": "email",
+            "original_channel": "pagerduty",
+            "trigger": "sla_warn"
+          }
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX",
+        "SOC2"
+      ],
+      "data_capture": [
+        {
+          "id": "outgoing_engineer",
+          "kind": "text",
+          "label": "Outgoing engineer",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "incoming_engineer",
+          "kind": "text",
+          "label": "Incoming engineer",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "rotation_end",
+          "kind": "datetime",
+          "label": "Rotation end time",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "open_incidents",
+          "kind": "textarea",
+          "label": "Open incident IDs + status",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "known_risks",
+          "kind": "textarea",
+          "label": "Known risks / fragile areas",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "pending_actions",
+          "kind": "textarea",
+          "label": "Pending actions / follow-ups",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "incoming_ack",
+          "kind": "signature",
+          "label": "Incoming engineer acknowledgement",
+          "pii": true,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "incoming engineer not reachable 1h before rotation end",
+          "handle": "escalate",
+          "id": "incoming_unavailable"
+        },
+        {
+          "branch_to": "extend_rotation",
+          "condition": "P1 incident open during handoff",
+          "handle": "branch",
+          "id": "active_p1_open"
+        }
+      ],
       "id": "hand_off_on_call",
-      "title": "Hand off on-call responsibility",
-      "actor": {"role": "oncall_engineer"},
-      "situation": "the on-call rotation shifts and the outgoing engineer must transfer situational awareness and open items to the incoming engineer",
+      "metrics": [
+        "handoff_completion_rate",
+        "handoff_latency_min",
+        "open_incidents_at_handoff"
+      ],
       "motivation": "ensure the incoming engineer is fully briefed with zero knowledge gaps before the outgoing engineer goes offline",
+      "notifications": [
+        {
+          "audience": "incoming_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "oncall_engineer",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "oncall_engineer",
+          "channel": "slack",
+          "trigger": "approved"
+        },
+        {
+          "audience": "oncall_engineer",
+          "channel": "email",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "handoff record signed by both engineers with all open incidents, known risks, and pending actions documented",
+      "requires": [],
+      "situation": "the on-call rotation shifts and the outgoing engineer must transfer situational awareness and open items to the incoming engineer",
+      "sla": {
+        "breach_seconds": 1800,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "handoff initiated at least 30 minutes before rotation end",
         "all open P1/P2 incidents explicitly referenced in handoff notes",
         "incoming engineer confirms understanding before outgoing goes offline"
       ],
-      "data_capture": [
-        {"id": "outgoing_engineer",  "kind": "text",     "label": "Outgoing engineer",        "required": true,  "pii": true},
-        {"id": "incoming_engineer",  "kind": "text",     "label": "Incoming engineer",        "required": true,  "pii": true},
-        {"id": "rotation_end",       "kind": "datetime", "label": "Rotation end time",        "required": true,  "pii": false},
-        {"id": "open_incidents",     "kind": "textarea", "label": "Open incident IDs + status","required": true, "pii": false},
-        {"id": "known_risks",        "kind": "textarea", "label": "Known risks / fragile areas","required": true,"pii": false},
-        {"id": "pending_actions",    "kind": "textarea", "label": "Pending actions / follow-ups","required": true,"pii": false},
-        {"id": "incoming_ack",       "kind": "signature","label": "Incoming engineer acknowledgement","required": true,"pii": true}
-      ],
-      "edge_cases": [
-        {"id": "incoming_unavailable","condition": "incoming engineer not reachable 1h before rotation end","handle": "escalate"},
-        {"id": "active_p1_open",      "condition": "P1 incident open during handoff",                      "handle": "branch", "branch_to": "extend_rotation"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "pagerduty", "audience": "incoming_engineer"},
-        {"trigger": "state_enter", "channel": "slack",     "audience": "oncall_engineer"},
-        {"trigger": "approved",    "channel": "slack",     "audience": "oncall_engineer"},
-        {"trigger": "sla_warn",    "channel": "pagerduty", "audience": "oncall_engineer"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1800},
-      "metrics": ["handoff_completion_rate", "handoff_latency_min", "open_incidents_at_handoff"],
-      "compliance": ["ITIL-4-service-desk", "SOC2-CC7.4"],
-      "data_sensitivity": ["internal"]
+      "title": "Hand off on-call responsibility",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "incident_commander"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "SOC2"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "platform_lead"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "SOC2"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_ref",
+          "kind": "text",
+          "label": "Incident reference ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "session_date",
+          "kind": "date",
+          "label": "Postmortem session date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "attendees",
+          "kind": "textarea",
+          "label": "Attendees",
+          "pii": true,
+          "required": true
+        },
+        {
+          "id": "timeline",
+          "kind": "textarea",
+          "label": "Detailed incident timeline",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "root_cause",
+          "kind": "textarea",
+          "label": "Root cause (5-Whys)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "contributing_factors",
+          "kind": "textarea",
+          "label": "Contributing factors",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "action_items",
+          "kind": "textarea",
+          "label": "Action items with owners",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "postmortem_doc",
+          "kind": "file",
+          "label": "Published postmortem doc",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "postmortem draft contains blame language",
+          "handle": "reject",
+          "id": "blame_language_detected"
+        },
+        {
+          "condition": "action_items is empty",
+          "handle": "escalate",
+          "id": "no_action_items"
+        }
+      ],
       "id": "conduct_postmortem",
-      "title": "Conduct an incident postmortem",
-      "actor": {"role": "incident_commander"},
-      "situation": "a P1 or P2 incident has been resolved and the team must run a blameless postmortem to prevent recurrence",
+      "metrics": [
+        "postmortem_completion_rate",
+        "action_item_closure_rate_30d",
+        "mean_time_to_postmortem"
+      ],
       "motivation": "surface systemic weaknesses and convert incident learnings into durable reliability improvements",
+      "notifications": [
+        {
+          "audience": "sre",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "incident_commander",
+          "channel": "slack",
+          "trigger": "approved"
+        },
+        {
+          "audience": "incident_commander",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "blameless postmortem report published with root cause, contributing factors, and time-boxed action items",
+      "requires": [],
+      "situation": "a P1 or P2 incident has been resolved and the team must run a blameless postmortem to prevent recurrence",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "postmortem completed within 5 business days of incident resolution",
         "root cause identified and documented with supporting evidence",
         "all action items have owners and due dates",
         "report published to internal knowledge base and linked from incident record"
       ],
-      "data_capture": [
-        {"id": "incident_ref",       "kind": "text",     "label": "Incident reference ID",   "required": true,  "pii": false},
-        {"id": "session_date",       "kind": "date",     "label": "Postmortem session date", "required": true,  "pii": false},
-        {"id": "attendees",          "kind": "textarea", "label": "Attendees",               "required": true,  "pii": true},
-        {"id": "timeline",           "kind": "textarea", "label": "Detailed incident timeline","required": true, "pii": false},
-        {"id": "root_cause",         "kind": "textarea", "label": "Root cause (5-Whys)",     "required": true,  "pii": false},
-        {"id": "contributing_factors","kind":"textarea", "label": "Contributing factors",    "required": true,  "pii": false},
-        {"id": "action_items",       "kind": "textarea", "label": "Action items with owners","required": true,  "pii": false},
-        {"id": "postmortem_doc",     "kind": "file",     "label": "Published postmortem doc","required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "blame_language_detected","condition": "postmortem draft contains blame language", "handle": "reject"},
-        {"id": "no_action_items",         "condition": "action_items is empty",                  "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "platform_lead", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "sre"},
-        {"trigger": "approved",    "channel": "slack",  "audience": "incident_commander"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "incident_commander"},
-        {"trigger": "sla_breach",  "channel": "email",  "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["postmortem_completion_rate", "action_item_closure_rate_30d", "mean_time_to_postmortem"],
-      "compliance": ["ITIL-4-problem-mgmt", "SOC2-CC7.5", "ISO-27001-A16.1"],
-      "data_sensitivity": ["internal"]
+      "title": "Conduct an incident postmortem",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "platform_lead"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "SOC2"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "platform_lead"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "SOC2"
+      ],
+      "data_capture": [
+        {
+          "id": "review_period",
+          "kind": "text",
+          "label": "Review period (YYYY-MM)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "current_monthly_spend",
+          "kind": "money",
+          "label": "Current monthly spend (USD)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "budget_target",
+          "kind": "money",
+          "label": "Budget target (USD/month)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "waste_identified",
+          "kind": "money",
+          "label": "Waste identified (USD/month)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "recommendations",
+          "kind": "textarea",
+          "label": "Optimisation recommendations",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "risk_assessment",
+          "kind": "textarea",
+          "label": "Reliability risk assessment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "savings_forecast",
+          "kind": "money",
+          "label": "Projected monthly savings",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "risk_assessment flags SLO impact",
+          "handle": "escalate",
+          "id": "slo_risk_identified"
+        },
+        {
+          "condition": "untagged resources > 10% of total spend",
+          "handle": "escalate",
+          "id": "untagged_spend_over_10pct"
+        }
+      ],
       "id": "optimize_cloud_cost",
-      "title": "Optimise cloud infrastructure cost",
-      "actor": {"role": "platform_lead"},
-      "situation": "monthly FinOps review reveals cloud spend has drifted above budget threshold or unit economics have degraded",
+      "metrics": [
+        "cloud_cost_per_unit",
+        "waste_pct",
+        "savings_realised_usd",
+        "coverage_tagged_pct"
+      ],
       "motivation": "reduce waste from idle resources, overprovisioned instances, and untagged spend without impacting reliability",
+      "notifications": [
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "sre",
+          "channel": "slack",
+          "trigger": "approved"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        }
+      ],
       "outcome": "optimisation recommendations implemented, savings realised and measured against baseline",
+      "requires": [],
+      "situation": "monthly FinOps review reveals cloud spend has drifted above budget threshold or unit economics have degraded",
+      "sla": {
+        "breach_seconds": 1296000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "idle and underutilised resources identified via utilisation analysis",
         "rightsizing recommendations reviewed and approved before any change",
         "savings realised tracked against forecast within 30 days of changes",
         "no SLO degradation observed post-optimisation"
       ],
-      "data_capture": [
-        {"id": "review_period",      "kind": "text",   "label": "Review period (YYYY-MM)",    "required": true,  "pii": false},
-        {"id": "current_monthly_spend","kind":"money", "label": "Current monthly spend (USD)", "required": true, "pii": false},
-        {"id": "budget_target",      "kind": "money",  "label": "Budget target (USD/month)",  "required": true,  "pii": false},
-        {"id": "waste_identified",   "kind": "money",  "label": "Waste identified (USD/month)","required": true, "pii": false},
-        {"id": "recommendations",    "kind": "textarea","label": "Optimisation recommendations","required": true,"pii": false},
-        {"id": "risk_assessment",    "kind": "textarea","label": "Reliability risk assessment","required": true, "pii": false},
-        {"id": "savings_forecast",   "kind": "money",  "label": "Projected monthly savings",  "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "slo_risk_identified", "condition": "risk_assessment flags SLO impact",         "handle": "escalate"},
-        {"id": "untagged_spend_over_10pct","condition": "untagged resources > 10% of total spend","handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "platform_lead", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "platform_lead"},
-        {"trigger": "approved",    "channel": "slack",  "audience": "sre"},
-        {"trigger": "sla_warn",    "channel": "in_app", "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 1296000},
-      "metrics": ["cloud_cost_per_unit", "waste_pct", "savings_realised_usd", "coverage_tagged_pct"],
-      "compliance": ["FinOps-FOCUS-1.0", "SOC2-CC9.1"],
-      "data_sensitivity": ["internal", "finance-restricted"]
+      "title": "Optimise cloud infrastructure cost",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "platform_lead"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOC2",
+          "SOX",
+          "PCI-DSS"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "security_engineer"
+        }
+      ],
+      "compliance": [
+        "SOC2",
+        "SOX",
+        "PCI-DSS"
+      ],
+      "data_capture": [
+        {
+          "id": "audit_framework",
+          "kind": "enum",
+          "label": "Audit framework (SOC2/ISO27001/PCI)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_period_start",
+          "kind": "date",
+          "label": "Audit period start",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_period_end",
+          "kind": "date",
+          "label": "Audit period end",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "control_count",
+          "kind": "number",
+          "label": "Total controls in scope",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "evidence_package",
+          "kind": "file",
+          "label": "Evidence package archive",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "control_coverage",
+          "kind": "number",
+          "label": "Controls with evidence (%)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "auditor_deadline",
+          "kind": "date",
+          "label": "Auditor submission deadline",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "control_coverage < 100",
+          "handle": "escalate",
+          "id": "control_gap"
+        },
+        {
+          "condition": "evidence timestamp outside audit period",
+          "handle": "reject",
+          "id": "evidence_out_of_period"
+        }
+      ],
       "id": "collect_compliance_evidence",
-      "title": "Collect compliance evidence for audit",
-      "actor": {"role": "platform_lead"},
-      "situation": "an external audit window opens (SOC 2, ISO 27001, PCI DSS) and control evidence must be gathered from multiple platform systems",
+      "metrics": [
+        "evidence_coverage_pct",
+        "time_to_collect",
+        "audit_findings_count"
+      ],
       "motivation": "produce a complete, traceable evidence package on time to avoid audit findings and certification delays",
+      "notifications": [
+        {
+          "audience": "security_engineer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "platform_lead",
+          "channel": "email",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "evidence package assembled, reviewed by security, and submitted to auditor within the evidence collection window",
+      "requires": [],
+      "situation": "an external audit window opens (SOC 2, ISO 27001, PCI DSS) and control evidence must be gathered from multiple platform systems",
+      "sla": {
+        "breach_seconds": 604800,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "all required controls have at least one evidence artefact attached",
         "evidence timestamps fall within the audit period",
         "security engineer signs off on evidence completeness before submission",
         "evidence package submitted before auditor deadline"
       ],
-      "data_capture": [
-        {"id": "audit_framework",    "kind": "enum",   "label": "Audit framework (SOC2/ISO27001/PCI)","required": true,"pii": false},
-        {"id": "audit_period_start", "kind": "date",   "label": "Audit period start",        "required": true,  "pii": false},
-        {"id": "audit_period_end",   "kind": "date",   "label": "Audit period end",          "required": true,  "pii": false},
-        {"id": "control_count",      "kind": "number", "label": "Total controls in scope",   "required": true,  "pii": false},
-        {"id": "evidence_package",   "kind": "file",   "label": "Evidence package archive",  "required": true,  "pii": false},
-        {"id": "control_coverage",   "kind": "number", "label": "Controls with evidence (%)", "required": true, "pii": false},
-        {"id": "auditor_deadline",   "kind": "date",   "label": "Auditor submission deadline","required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "control_gap",        "condition": "control_coverage < 100",          "handle": "escalate"},
-        {"id": "evidence_out_of_period","condition": "evidence timestamp outside audit period","handle": "reject"}
-      ],
-      "approvals": [
-        {"role": "security_engineer", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email",  "audience": "security_engineer"},
-        {"trigger": "approved",    "channel": "email",  "audience": "platform_lead"},
-        {"trigger": "sla_warn",    "channel": "email",  "audience": "platform_lead"},
-        {"trigger": "sla_breach",  "channel": "email",  "audience": "platform_lead"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 604800},
-      "metrics": ["evidence_coverage_pct", "time_to_collect", "audit_findings_count"],
-      "compliance": ["SOC2-CC1.1", "ISO-27001-A18.2", "PCI-DSS-12.3"],
-      "data_sensitivity": ["internal", "security-restricted", "audit-restricted"]
+      "title": "Collect compliance evidence for audit",
+      "version": "1.0.0"
     }
-  ]
+  ],
+  "project": {
+    "currencies": [
+      "USD"
+    ],
+    "domain": "platformeng",
+    "languages": [
+      "en"
+    ],
+    "name": "platformeng-example",
+    "package": "platformeng_example",
+    "tenancy": "multi"
+  },
+  "shared": {
+    "permissions": [
+      "deploy.execute",
+      "deploy.rollback",
+      "incident.declare",
+      "incident.close",
+      "certificate.rotate",
+      "oncall.handoff",
+      "postmortem.publish",
+      "cost.view"
+    ],
+    "roles": [
+      "oncall_engineer",
+      "incident_commander",
+      "platform_lead",
+      "security_engineer",
+      "sre"
+    ]
+  }
 }

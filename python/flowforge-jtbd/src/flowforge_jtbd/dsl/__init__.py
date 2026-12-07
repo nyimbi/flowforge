@@ -31,6 +31,13 @@ from .lockfile import (
 	JtbdLockfilePin,
 	LockfileSource,
 )
+from .migrate import (
+	CANONICAL_STAGES,
+	map_compliance,
+	migrate_bundle,
+	migrate_jtbd,
+	normalize_id,
+)
 from .spec import (
 	JtbdActor,
 	JtbdApproval,
@@ -63,6 +70,11 @@ __all__ = [
 	"JtbdSpec",
 	"JtbdSpecStatus",
 	"LockfileSource",
+	"CANONICAL_STAGES",
 	"canonical_json",
+	"map_compliance",
+	"migrate_bundle",
+	"migrate_jtbd",
+	"normalize_id",
 	"spec_hash",
 ]

@@ -1,28 +1,1520 @@
 project:
-  name: "legal-example"
-  package: "legal_example"
-  domain: "legal"
-  version: "1.0.0"
+  currencies:
+  - USD
+  - EUR
+  - GBP
+  domain: legal
+  languages:
+  - en
+  name: legal
+  package: flowforge_jtbd_legal
+  tenancy: multi
 shared:
+  permissions:
+  - matter.read
+  - contract.read
+  - litigation.read
+  - ip.read
   roles:
   - legal_counsel
   - paralegal
-  - contracts_manager
   - compliance_officer
-  permissions:
-  - legal.contract.draft
-  - legal.contract.review
-  - legal.ip.register
-  - legal.matter.open
-  - legal.ndа.sign
+  - outside_counsel
+  - data_protection_officer
+  - general_counsel
 jtbds:
-  - id: contract_draft
-    version: "1.0.0"
-  - id: contract_review
-    version: "1.0.0"
-  - id: ip_register
-    version: "1.0.0"
-  - id: matter_open
-    version: "1.0.0"
-  - id: nda_execute
-    version: "1.0.0"
+- actor:
+    role: legal_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: matter_ref
+    kind: text
+    label: Matter reference
+    required: true
+    pii: false
+  - id: contract_type
+    kind: enum
+    label: Contract type
+    required: true
+    pii: false
+  - id: counterparty
+    kind: text
+    label: Counterparty name
+    required: true
+    pii: false
+  - id: contract_value
+    kind: money
+    label: Contract value
+    required: false
+    pii: false
+  - id: governing_law
+    kind: enum
+    label: Governing law jurisdiction
+    required: true
+    pii: false
+  - id: start_date
+    kind: date
+    label: Contract start date
+    required: true
+    pii: false
+  - id: end_date
+    kind: date
+    label: Contract end date
+    required: false
+    pii: false
+  - id: liability_cap
+    kind: money
+    label: Liability cap
+    required: false
+    pii: false
+  - id: signed_contract
+    kind: file
+    label: Executed contract PDF
+    required: false
+    pii: false
+  - id: key_obligations
+    kind: textarea
+    label: Key obligations summary
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: high_risk_jurisdiction
+    condition: governing_law in high_risk_jurisdiction_list
+    handle: escalate
+  - id: unusual_liability
+    condition: liability_cap > company_revenue * 0.5
+    handle: escalate
+  - id: counterparty_sdn
+    condition: counterparty on sanctions list
+    handle: reject
+  id: draft_contract
+  metrics:
+  - contract_cycle_time
+  - redline_round_count
+  - first_draft_sla_adherence
+  motivation: protect company interests while closing the transaction on schedule
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: legal_counsel
+  - trigger: approved
+    channel: email
+    audience: legal_counsel
+  - trigger: sla_warn
+    channel: in_app
+    audience: legal_counsel
+  - trigger: sla_breach
+    channel: slack
+    audience: general_counsel
+  outcome: signed contract filed in contract management system with key dates extracted
+  requires: []
+  situation: business unit requests a new commercial agreement and legal must draft, negotiate, and execute it within the
+    deal timeline
+  sla:
+    warn_pct: 75
+    breach_seconds: 604800
+  success_criteria:
+  - first draft delivered within agreed SLA from request receipt
+  - all redlines reviewed and responded to within 3 business days
+  - executed contract filed with metadata within 24 hours of final signature
+  title: Draft and execute a commercial contract
+  version: 1.0.0
+- actor:
+    role: legal_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    - secrets
+    original_id: register_IP
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: ip_type
+    kind: enum
+    label: IP type (patent/TM/copyright)
+    required: true
+    pii: false
+  - id: title
+    kind: text
+    label: Invention/work title
+    required: true
+    pii: false
+  - id: inventors
+    kind: textarea
+    label: Inventors / authors
+    required: true
+    pii: true
+  - id: disclosure_date
+    kind: date
+    label: Disclosure date
+    required: true
+    pii: false
+  - id: prior_art_search
+    kind: file
+    label: Prior art search report
+    required: false
+    pii: false
+  - id: filing_jurisdiction
+    kind: textarea
+    label: Filing jurisdictions
+    required: true
+    pii: false
+  - id: application_number
+    kind: text
+    label: Application number
+    required: false
+    pii: false
+  - id: filing_date
+    kind: date
+    label: Filing date
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  - secrets
+  documents_required: []
+  edge_cases:
+  - id: prior_art_blocking
+    condition: prior art search returns blocking prior art
+    handle: branch
+    branch_to: freedom_to_operate_analysis
+  - id: public_disclosure
+    condition: invention already publicly disclosed
+    handle: escalate
+  - id: joint_inventors
+    condition: inventors include external party
+    handle: branch
+    branch_to: assignment_agreement
+  id: register_ip
+  metrics:
+  - filing_on_time_rate
+  - ip_portfolio_growth
+  - prosecution_success_rate
+  motivation: secure enforceable IP rights before public disclosure or competitor filing
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: inventors
+  - trigger: approved
+    channel: email
+    audience: inventors
+  - trigger: sla_warn
+    channel: in_app
+    audience: legal_counsel
+  - trigger: sla_breach
+    channel: slack
+    audience: general_counsel
+  outcome: patent, trademark, or copyright application filed with the relevant IP office, docketed for prosecution
+  requires: []
+  situation: engineering or product team discloses an invention, trademark, or creative work requiring formal IP protection
+  sla:
+    warn_pct: 70
+    breach_seconds: 864000
+  success_criteria:
+  - invention disclosure reviewed within 10 business days
+  - provisional patent or trademark application filed before any public disclosure
+  - docket entry created with all deadlines tracked
+  title: Register intellectual property
+  version: 1.0.0
+- actor:
+    role: legal_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: matter_ref
+    kind: text
+    label: Matter reference
+    required: true
+    pii: false
+  - id: claimant
+    kind: text
+    label: Claimant / plaintiff
+    required: true
+    pii: false
+  - id: claim_type
+    kind: enum
+    label: Claim type
+    required: true
+    pii: false
+  - id: claim_amount
+    kind: money
+    label: Claimed amount
+    required: false
+    pii: false
+  - id: reserve_amount
+    kind: money
+    label: Financial reserve
+    required: true
+    pii: false
+  - id: venue
+    kind: text
+    label: Court / arbitration venue
+    required: true
+    pii: false
+  - id: answer_deadline
+    kind: date
+    label: Answer/response deadline
+    required: true
+    pii: false
+  - id: outside_counsel
+    kind: text
+    label: Outside counsel firm
+    required: false
+    pii: false
+  - id: litigation_hold
+    kind: boolean
+    label: Litigation hold issued
+    required: true
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: class_action
+    condition: claim_type == class_action
+    handle: escalate
+  - id: large_exposure
+    condition: claim_amount > 1000000
+    handle: escalate
+  - id: deadline_imminent
+    condition: answer_deadline < today + 5 days
+    handle: escalate
+  - id: regulatory_agency
+    condition: claimant is a government or regulatory agency
+    handle: escalate
+  id: manage_litigation
+  metrics:
+  - litigation_cost
+  - settlement_vs_reserve_ratio
+  - matter_cycle_time
+  motivation: minimise legal exposure and cost while achieving best-available outcome
+  notifications:
+  - trigger: state_enter
+    channel: slack
+    audience: general_counsel
+  - trigger: state_enter
+    channel: email
+    audience: legal_counsel
+  - trigger: sla_warn
+    channel: in_app
+    audience: legal_counsel
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: matter resolved through settlement, dismissal, or judgment with total cost and reserve tracked throughout
+  requires: []
+  situation: company receives a complaint, demand letter, or is served with legal process requiring coordinated litigation
+    response
+  sla:
+    warn_pct: 50
+    breach_seconds: 86400
+  success_criteria:
+  - litigation hold issued within 24 hours of notice
+  - outside counsel engaged and initial strategy memo delivered within 5 business days
+  - reserve updated in financial system at each material development
+  title: Manage litigation matter
+  version: 1.0.0
+- actor:
+    role: legal_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: hold_ref
+    kind: text
+    label: Legal hold reference
+    required: true
+    pii: false
+  - id: matter_ref
+    kind: text
+    label: Linked matter
+    required: true
+    pii: false
+  - id: custodians
+    kind: textarea
+    label: Custodian list
+    required: true
+    pii: true
+  - id: data_sources
+    kind: textarea
+    label: Data sources to preserve
+    required: true
+    pii: false
+  - id: issue_date
+    kind: date
+    label: Hold issue date
+    required: true
+    pii: false
+  - id: scope_description
+    kind: textarea
+    label: Hold scope description
+    required: true
+    pii: false
+  - id: ack_rate
+    kind: number
+    label: Acknowledgement rate (%)
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: custodian_unresponsive
+    condition: custodian has not acknowledged within 3 days
+    handle: escalate
+  - id: departing_employee
+    condition: custodian has submitted resignation
+    handle: branch
+    branch_to: departure_preservation
+  - id: cross_border_data
+    condition: data sources include EU personal data
+    handle: branch
+    branch_to: gdpr_transfer_assessment
+  id: execute_legal_hold
+  metrics:
+  - hold_acknowledgement_rate
+  - time_to_full_ack
+  - custodian_count
+  motivation: avoid spoliation sanctions by issuing, tracking, and confirming custodian acknowledgement of the hold
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: custodians
+  - trigger: state_enter
+    channel: slack
+    audience: legal_counsel
+  - trigger: sla_warn
+    channel: in_app
+    audience: legal_counsel
+  - trigger: sla_breach
+    channel: slack
+    audience: general_counsel
+  outcome: hold issued to all custodians, acknowledgements collected, data sources preserved
+  requires: []
+  situation: litigation or regulatory investigation requires preservation of all potentially relevant documents and communications
+  sla:
+    warn_pct: 60
+    breach_seconds: 86400
+  success_criteria:
+  - hold notice issued within 24 hours of triggering event
+  - 100% custodian acknowledgement within 5 business days
+  - data preservation confirmed in IT systems before any scheduled deletion
+  title: Execute a legal hold
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: filing_type
+    kind: enum
+    label: Filing type
+    required: true
+    pii: false
+  - id: regulator
+    kind: text
+    label: Regulator name
+    required: true
+    pii: false
+  - id: statutory_deadline
+    kind: date
+    label: Statutory deadline
+    required: true
+    pii: false
+  - id: period_covered
+    kind: text
+    label: Reporting period
+    required: true
+    pii: false
+  - id: filing_document
+    kind: file
+    label: Filing document
+    required: true
+    pii: false
+  - id: confirmation_ref
+    kind: text
+    label: Filing confirmation ref
+    required: false
+    pii: false
+  - id: filing_date
+    kind: date
+    label: Actual filing date
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: deadline_breach_risk
+    condition: today > statutory_deadline - 3 days and not filed
+    handle: escalate
+  - id: material_change
+    condition: significant event affects filing content post-draft
+    handle: branch
+    branch_to: amendment_review
+  - id: regulator_query
+    condition: regulator issues query on submission
+    handle: branch
+    branch_to: regulator_response
+  id: file_regulatory_submission
+  metrics:
+  - on_time_filing_rate
+  - filing_amendment_count
+  - regulator_query_count
+  motivation: meet the regulatory deadline without penalty and maintain the company's good standing
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: compliance_officer
+  - trigger: sla_warn
+    channel: slack
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: submission filed on time with filing confirmation reference stored
+  requires: []
+  situation: a statutory deadline for a regulatory filing (annual return, disclosure, report) is approaching and the submission
+    must be prepared and filed
+  sla:
+    warn_pct: 60
+    breach_seconds: 432000
+  success_criteria:
+  - draft submission reviewed by legal counsel before filing
+  - filed at least 5 business days before statutory deadline
+  - filing confirmation and acknowledgement archived within 24 hours
+  title: File a regulatory submission
+  version: 1.0.0
+- actor:
+    role: general_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: firm_name
+    kind: text
+    label: Law firm name
+    required: true
+    pii: false
+  - id: matter_ref
+    kind: text
+    label: Matter reference
+    required: true
+    pii: false
+  - id: budget_amount
+    kind: money
+    label: Matter budget
+    required: true
+    pii: false
+  - id: lead_partner
+    kind: text
+    label: Lead partner
+    required: true
+    pii: true
+  - id: rate_card
+    kind: file
+    label: Agreed rate card
+    required: true
+    pii: false
+  - id: engagement_letter
+    kind: file
+    label: Signed engagement letter
+    required: true
+    pii: false
+  - id: invoice_to_date
+    kind: money
+    label: Cumulative invoices
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: budget_overrun
+    condition: invoice_to_date > budget_amount * 0.8
+    handle: escalate
+  - id: conflict_check_fail
+    condition: firm fails conflict check
+    handle: reject
+  - id: no_engagement_letter
+    condition: invoice received without signed engagement letter
+    handle: reject
+  id: manage_outside_counsel
+  metrics:
+  - outside_counsel_spend
+  - budget_adherence_pct
+  - matter_budget_overrun_rate
+  motivation: get best-in-class legal advice within budget while maintaining oversight and cost predictability
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: general_counsel
+  - trigger: approved
+    channel: email
+    audience: lead_partner
+  - trigger: sla_warn
+    channel: in_app
+    audience: general_counsel
+  - trigger: sla_breach
+    channel: slack
+    audience: general_counsel
+  outcome: outside counsel engaged under billing guidelines, matter budget approved, monthly invoice reviewed and approved
+  requires: []
+  situation: matter requires specialist legal advice beyond in-house capacity; outside counsel must be engaged, budgeted,
+    and monitored
+  sla:
+    warn_pct: 75
+    breach_seconds: 1296000
+  success_criteria:
+  - engagement letter executed before any billable work commences
+  - matter budget set and approved before engagement
+  - monthly invoices reviewed and approved within 15 business days of receipt
+  title: Manage outside counsel engagement
+  version: 1.0.0
+- actor:
+    role: legal_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    original_id: review_NDA
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: counterparty
+    kind: text
+    label: Counterparty name
+    required: true
+    pii: false
+  - id: nda_type
+    kind: enum
+    label: NDA type (mutual/one-way)
+    required: true
+    pii: false
+  - id: purpose
+    kind: textarea
+    label: Purpose of disclosure
+    required: true
+    pii: false
+  - id: term_months
+    kind: number
+    label: NDA term (months)
+    required: true
+    pii: false
+  - id: governing_law
+    kind: enum
+    label: Governing law
+    required: true
+    pii: false
+  - id: signed_nda
+    kind: file
+    label: Executed NDA
+    required: false
+    pii: false
+  - id: expiry_date
+    kind: date
+    label: NDA expiry date
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: competitor_nda
+    condition: counterparty is a known competitor
+    handle: escalate
+  - id: unlimited_term
+    condition: term_months == 0 (perpetual)
+    handle: branch
+    branch_to: term_limit_negotiation
+  - id: jurisdiction_risk
+    condition: governing_law is not a pre-approved jurisdiction
+    handle: escalate
+  id: review_nda
+  metrics:
+  - nda_cycle_time
+  - nda_redline_rounds
+  - nda_expiry_renewal_rate
+  motivation: protect proprietary information while enabling the business relationship to proceed promptly
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: legal_counsel
+  - trigger: approved
+    channel: email
+    audience: counterparty
+  - trigger: sla_warn
+    channel: in_app
+    audience: legal_counsel
+  - trigger: sla_breach
+    channel: slack
+    audience: general_counsel
+  outcome: NDA executed, key terms recorded, expiry date tracked for renewal
+  requires: []
+  situation: business team needs to share confidential information with a third party and requires a signed NDA before any
+    disclosure
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - NDA first review completed within 2 business days of request
+  - no disclosure occurs before fully executed NDA is on file
+  - executed NDA stored with expiry date tracked
+  title: Review and execute a non-disclosure agreement
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: audit_ref
+    kind: text
+    label: Audit reference
+    required: true
+    pii: false
+  - id: audit_type
+    kind: enum
+    label: Audit type
+    required: true
+    pii: false
+  - id: scope
+    kind: textarea
+    label: Audit scope
+    required: true
+    pii: false
+  - id: start_date
+    kind: date
+    label: Audit start date
+    required: true
+    pii: false
+  - id: finding_count
+    kind: number
+    label: Number of findings
+    required: false
+    pii: false
+  - id: critical_findings
+    kind: number
+    label: Critical (P1) findings
+    required: false
+    pii: false
+  - id: audit_report
+    kind: file
+    label: Audit report
+    required: false
+    pii: false
+  - id: remediation_plan
+    kind: file
+    label: Remediation plan
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: critical_finding
+    condition: critical_findings > 0
+    handle: escalate
+  - id: scope_gap
+    condition: audit scope excludes a high-risk area
+    handle: escalate
+  - id: auditee_obstructs
+    condition: auditee refuses to provide requested evidence
+    handle: escalate
+  id: conduct_compliance_audit
+  metrics:
+  - audit_finding_closure_rate
+  - critical_finding_resolution_time
+  - repeat_finding_rate
+  motivation: identify gaps before regulators do and demonstrate a culture of compliance to auditors and board
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: compliance_officer
+  - trigger: approved
+    channel: email
+    audience: compliance_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: general_counsel
+  outcome: audit report issued, findings prioritised, remediation plan approved and tracked
+  requires: []
+  situation: annual or triggered compliance audit is required to assess adherence to regulations, policies, or contractual
+    obligations
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - audit scope and methodology approved before fieldwork
+  - draft report issued within 10 business days of fieldwork completion
+  - all P1 findings remediated within 30 days of report sign-off
+  title: Conduct an internal compliance audit
+  version: 1.0.0
+- actor:
+    role: data_protection_officer
+  annotations:
+    compliance_detail:
+    - GDPR
+    - CCPA
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    original_id: handle_GDPR_request
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: data_protection_officer
+    policy: 1_of_1
+  compliance:
+  - GDPR
+  - CCPA
+  - SOX
+  data_capture:
+  - id: request_ref
+    kind: text
+    label: DSR reference
+    required: true
+    pii: false
+  - id: request_type
+    kind: enum
+    label: Request type
+    required: true
+    pii: false
+  - id: subject_name
+    kind: text
+    label: Data subject name
+    required: true
+    pii: true
+  - id: subject_email
+    kind: email
+    label: Data subject email
+    required: true
+    pii: true
+  - id: id_verified
+    kind: boolean
+    label: Identity verified
+    required: true
+    pii: false
+  - id: data_systems
+    kind: textarea
+    label: Systems searched
+    required: false
+    pii: false
+  - id: response_doc
+    kind: file
+    label: Response document
+    required: false
+    pii: true
+  - id: completion_date
+    kind: date
+    label: Completion date
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: identity_unverifiable
+    condition: cannot verify data subject identity
+    handle: branch
+    branch_to: alternative_verification
+  - id: manifestly_unfounded
+    condition: request deemed manifestly unfounded or excessive
+    handle: branch
+    branch_to: refusal_with_reason
+  - id: third_party_data
+    condition: response would expose third-party personal data
+    handle: escalate
+  - id: deadline_breach_risk
+    condition: today > receipt_date + 25 days and not completed
+    handle: escalate
+  id: handle_gdpr_request
+  metrics:
+  - dsr_response_rate
+  - on_time_dsr_completion
+  - erasure_completion_rate
+  motivation: fulfil the legal obligation within the statutory deadline to avoid regulatory sanction
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: subject_email
+  - trigger: approved
+    channel: email
+    audience: subject_email
+  - trigger: sla_warn
+    channel: in_app
+    audience: data_protection_officer
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: request fulfilled within 30-day statutory deadline with response sent and action logged
+  requires: []
+  situation: a data subject submits a right of access, erasure, rectification, or portability request under GDPR or equivalent
+    privacy regulation
+  sla:
+    warn_pct: 80
+    breach_seconds: 2592000
+  success_criteria:
+  - request acknowledged within 3 business days of receipt
+  - identity verification completed before any data disclosure
+  - response delivered within 30 calendar days of verified receipt
+  title: Handle a data subject request under GDPR
+  version: 1.0.0
+- actor:
+    role: data_protection_officer
+  annotations:
+    compliance_detail:
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: data_protection_officer
+    policy: 1_of_1
+  - role: general_counsel
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - CCPA
+  data_capture:
+  - id: request_ref
+    kind: text
+    label: Request reference
+    required: true
+    pii: false
+  - id: consumer_name
+    kind: text
+    label: Consumer name
+    required: true
+    pii: true
+  - id: agent_authorized
+    kind: boolean
+    label: Authorized agent verified
+    required: true
+    pii: false
+  - id: categories_disclosed
+    kind: textarea
+    label: Categories disclosed
+    required: true
+    pii: false
+  - id: withheld_basis
+    kind: textarea
+    label: Withheld material basis
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: privileged_material
+    condition: response would disclose privileged legal advice or work product
+    handle: escalate
+  - id: agent_authority_missing
+    condition: authorized agent cannot prove authority
+    handle: reject
+  - id: third_party_confidentiality
+    condition: response contains third-party confidential information
+    handle: escalate
+  id: consumer_data_disclosure
+  metrics:
+  - consumer_disclosure_completion_days
+  - identity_verification_pass_rate
+  - withheld_material_rate
+  motivation: satisfy right-to-know obligations while protecting privileged legal work product and third-party confidential
+    information
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: subject_email
+  - trigger: approved
+    channel: email
+    audience: subject_email
+  - trigger: sla_warn
+    channel: in_app
+    audience: data_protection_officer
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: disclosure response record exists, identity is verified, approved categories are delivered, and withheld material
+    is documented within statutory deadline
+  requires: []
+  situation: a California consumer requests disclosure of personal information categories, sources, business purposes, and
+    third parties receiving the data
+  sla:
+    warn_pct: 75
+    breach_seconds: 3888000
+  success_criteria:
+  - request acknowledged within 10 business days
+  - identity and authorized-agent authority verified before disclosure
+  - consumer disclosure delivered within 45 calendar days unless lawful extension is recorded
+  - withheld privileged or third-party material logged with legal basis before closure
+  title: Disclose consumer personal data categories
+  version: 1.0.0
+- actor:
+    role: data_protection_officer
+  annotations:
+    compliance_detail:
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: data_protection_officer
+    policy: 1_of_1
+  - role: general_counsel
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - CCPA
+  data_capture:
+  - id: request_ref
+    kind: text
+    label: Request reference
+    required: true
+    pii: false
+  - id: consumer_name
+    kind: text
+    label: Consumer name
+    required: true
+    pii: true
+  - id: records_requested
+    kind: textarea
+    label: Records requested for deletion
+    required: true
+    pii: false
+  - id: retention_hold
+    kind: boolean
+    label: Retention hold applies
+    required: true
+    pii: false
+  - id: legal_basis
+    kind: textarea
+    label: Legal basis for retention
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: legal_hold_active
+    condition: records are subject to active legal hold
+    handle: escalate
+  - id: contract_needed
+    condition: records are required to complete active contract performance
+    handle: escalate
+  - id: shared_record
+    condition: record contains multiple consumers or third-party rights
+    handle: branch
+    branch_to: retention_review
+  id: data_deletion
+  metrics:
+  - deletion_completion_days
+  - retention_exception_rate
+  - records_deleted_count
+  motivation: honor deletion rights where permitted while preserving records that law, privilege, or active matters require
+    the company to retain
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: subject_email
+  - trigger: approved
+    channel: email
+    audience: subject_email
+  - trigger: rejected
+    channel: email
+    audience: subject_email
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: deletion decision record exists, eligible data is deleted, retained data is justified, and consumer notice is sent
+    within statutory deadline
+  requires: []
+  situation: a California consumer requests deletion of personal information that may overlap with legal holds, litigation
+    records, statutory retention, or contract performance obligations
+  sla:
+    warn_pct: 75
+    breach_seconds: 3888000
+  success_criteria:
+  - request acknowledged within 10 business days
+  - legal hold and statutory retention conflicts reviewed before deletion
+  - eligible data deleted or deidentified within 45 calendar days unless extension is recorded
+  - retained records documented with legal basis and next review date
+  title: Evaluate consumer data deletion request
+  version: 1.0.0
+- actor:
+    role: data_protection_officer
+  annotations:
+    compliance_detail:
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: data_protection_officer
+    policy: 1_of_1
+  compliance:
+  - CCPA
+  data_capture:
+  - id: request_ref
+    kind: text
+    label: Request reference
+    required: true
+    pii: false
+  - id: consumer_name
+    kind: text
+    label: Consumer name
+    required: true
+    pii: true
+  - id: export_scope
+    kind: textarea
+    label: Export scope
+    required: true
+    pii: false
+  - id: identity_verified
+    kind: boolean
+    label: Identity verified
+    required: true
+    pii: false
+  - id: excluded_fields
+    kind: textarea
+    label: Excluded fields
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: privileged_export_material
+    condition: export includes attorney-client privileged material
+    handle: escalate
+  - id: format_unavailable
+    condition: requested export format cannot preserve security controls
+    handle: branch
+    branch_to: secure_format_review
+  - id: identity_unverified
+    condition: identity_verified = false
+    handle: reject
+  id: data_portability
+  metrics:
+  - portable_export_completion_days
+  - excluded_field_rate
+  - secure_delivery_success_rate
+  motivation: provide usable personal data in a secure format while excluding privileged, confidential, or legally restricted
+    material
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: subject_email
+  - trigger: approved
+    channel: email
+    audience: subject_email
+  - trigger: sla_warn
+    channel: in_app
+    audience: data_protection_officer
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: portable export record exists, identity is verified, approved data is delivered securely, and excluded records
+    are documented within statutory deadline
+  requires: []
+  situation: a California consumer requests a portable copy of personal information collected by the company for contract,
+    litigation, regulatory, or customer-service matters
+  sla:
+    warn_pct: 75
+    breach_seconds: 3888000
+  success_criteria:
+  - request acknowledged within 10 business days
+  - identity and scope verified before export preparation
+  - portable export delivered within 45 calendar days unless lawful extension is recorded
+  - excluded privileged or restricted fields logged with legal basis before closure
+  title: Provide portable consumer data
+  version: 1.0.0
+- actor:
+    role: data_protection_officer
+  annotations:
+    compliance_detail:
+    - CCPA
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: data_protection_officer
+    policy: 1_of_1
+  compliance:
+  - CCPA
+  data_capture:
+  - id: request_ref
+    kind: text
+    label: Request reference
+    required: true
+    pii: false
+  - id: consumer_name
+    kind: text
+    label: Consumer name
+    required: true
+    pii: true
+  - id: opt_out_scope
+    kind: textarea
+    label: Opt-out scope
+    required: true
+    pii: false
+  - id: downstream_notice_required
+    kind: boolean
+    label: Downstream notice required
+    required: true
+    pii: false
+  - id: legal_processing_basis
+    kind: textarea
+    label: Legal processing basis
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: active_legal_matter
+    condition: processing is required for active legal matter
+    handle: escalate
+  - id: service_provider_scope
+    condition: downstream service provider receives restricted data
+    handle: branch
+    branch_to: provider_notice
+  - id: conflicting_consent
+    condition: existing consent record conflicts with opt-out scope
+    handle: branch
+    branch_to: consent_reconciliation
+  id: opt_out_processing
+  metrics:
+  - opt_out_completion_days
+  - downstream_notice_on_time_rate
+  - legal_processing_exception_rate
+  motivation: apply opt-out preferences promptly while preserving processing that remains necessary for legal obligations
+    or active matters
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: subject_email
+  - trigger: approved
+    channel: email
+    audience: subject_email
+  - trigger: sla_warn
+    channel: in_app
+    audience: data_protection_officer
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: opt-out record exists, optional processing is stopped, required legal processing is documented, and consumer confirmation
+    is sent within 15 business days
+  requires: []
+  situation: a California consumer opts out of sale, sharing, or optional processing of personal information related to legal,
+    marketing, or customer-service records
+  sla:
+    warn_pct: 75
+    breach_seconds: 1296000
+  success_criteria:
+  - opt-out request acknowledged within 5 business days
+  - sale or sharing preference applied within 15 business days
+  - service providers notified within 15 business days when downstream restriction applies
+  - required legal processing documented with legal basis before closure
+  title: Process consumer opt-out request
+  version: 1.0.0
+- actor:
+    role: general_counsel
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - regulated
+    notification_detail:
+    - mapped_channel: email
+      original_channel: pagerduty
+      trigger: sla_breach
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: general_counsel
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: resolution_ref
+    kind: text
+    label: Resolution reference
+    required: true
+    pii: false
+  - id: resolution_type
+    kind: enum
+    label: Resolution type
+    required: true
+    pii: false
+  - id: meeting_date
+    kind: date
+    label: Board meeting date
+    required: true
+    pii: false
+  - id: quorum_count
+    kind: number
+    label: Directors in attendance
+    required: true
+    pii: false
+  - id: vote_for
+    kind: number
+    label: Votes for
+    required: true
+    pii: false
+  - id: vote_against
+    kind: number
+    label: Votes against
+    required: true
+    pii: false
+  - id: minutes_doc
+    kind: file
+    label: Signed board minutes
+    required: false
+    pii: false
+  - id: filing_required
+    kind: boolean
+    label: Statutory filing required
+    required: true
+    pii: false
+  - id: filing_deadline
+    kind: date
+    label: Filing deadline
+    required: false
+    pii: false
+  data_sensitivity:
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: no_quorum
+    condition: quorum_count < minimum_quorum
+    handle: reject
+  - id: interested_director
+    condition: a voting director has a declared conflict of interest
+    handle: branch
+    branch_to: conflict_abstention
+  - id: filing_missed
+    condition: filing_required and today > filing_deadline
+    handle: escalate
+  id: manage_corporate_governance
+  metrics:
+  - resolution_filing_on_time_rate
+  - board_minutes_cycle_time
+  - quorum_achievement_rate
+  motivation: ensure the company acts within its constitutional authority and maintains a valid corporate record
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: general_counsel
+  - trigger: approved
+    channel: email
+    audience: general_counsel
+  - trigger: sla_warn
+    channel: in_app
+    audience: general_counsel
+  - trigger: sla_breach
+    channel: email
+    audience: general_counsel
+  outcome: board resolution passed, minutes recorded, statutory filings made if required
+  requires: []
+  situation: board or committee decision requires formal documentation, quorum verification, and filing with company registrar
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - quorum confirmed before vote is taken
+  - board minutes drafted and circulated within 5 business days of meeting
+  - statutory filings made within the legal deadline
+  title: Manage a board resolution or corporate governance action
+  version: 1.0.0

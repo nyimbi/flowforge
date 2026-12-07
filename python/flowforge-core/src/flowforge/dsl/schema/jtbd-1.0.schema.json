@@ -357,19 +357,13 @@
             "sms",
             "slack",
             "webhook",
-            "in_app"
+            "in_app",
+            "mail",
+            "push"
           ]
         },
         "trigger": {
-          "enum": [
-            "state_enter",
-            "state_exit",
-            "sla_warn",
-            "sla_breach",
-            "approved",
-            "rejected",
-            "escalated"
-          ]
+          "description": "Domain-specific event name; any non-empty string is accepted."
         }
       },
       "required": [

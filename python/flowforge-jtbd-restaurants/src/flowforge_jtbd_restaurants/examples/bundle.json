@@ -1,583 +1,2237 @@
 {
-  "project": {
-    "name": "restaurants-bundle",
-    "package": "flowforge_jtbd_restaurants",
-    "domain": "restaurants",
-    "tenancy": "multi",
-    "languages": ["en"],
-    "currencies": ["USD"]
-  },
-  "shared": {
-    "roles": ["operations_manager", "head_chef", "food_safety_officer", "general_manager", "staff_scheduler", "franchise_auditor", "procurement_officer"],
-    "permissions": ["order.read", "supplier.read", "staff.read", "menu.read", "incident.read"]
-  },
   "jtbds": [
     {
+      "actor": {
+        "role": "procurement_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "supplier_id",
+          "kind": "text",
+          "label": "Supplier ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "po_number",
+          "kind": "text",
+          "label": "PO number",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "items",
+          "kind": "textarea",
+          "label": "Item list and quantities",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "delivery_date",
+          "kind": "date",
+          "label": "Required delivery date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "total_cost",
+          "kind": "money",
+          "label": "Estimated total cost",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "received_qty",
+          "kind": "textarea",
+          "label": "Received quantities",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "temperature_log",
+          "kind": "file",
+          "label": "Delivery temp log",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "delivery temperature log shows cold chain breach",
+          "handle": "reject",
+          "id": "temp_out_of_range"
+        },
+        {
+          "condition": "supplier sends substitution not on approved list",
+          "handle": "escalate",
+          "id": "substitute_item"
+        },
+        {
+          "branch_to": "accounts_payable_dispute",
+          "condition": "invoice total differs from PO by > 5%",
+          "handle": "branch",
+          "id": "invoice_mismatch"
+        }
+      ],
       "id": "order_from_supplier",
-      "title": "Order from a food supplier",
-      "actor": {"role": "procurement_officer"},
-      "situation": "daily or weekly par-level review identifies items below reorder point requiring a purchase order to an approved supplier",
+      "metrics": [
+        "order_fill_rate",
+        "delivery_on_time_rate",
+        "food_cost_variance_pct"
+      ],
       "motivation": "maintain continuous product availability while controlling food cost and minimising over-ordering waste",
+      "notifications": [
+        {
+          "audience": "procurement_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "procurement_officer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "purchase order created, sent to supplier, delivery date confirmed, and GRN matched on receipt",
+      "requires": [],
+      "situation": "daily or weekly par-level review identifies items below reorder point requiring a purchase order to an approved supplier",
+      "sla": {
+        "breach_seconds": 172800,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "order placed with minimum 48-hour lead time for standard items",
         "order quantity within approved par-level tolerance",
         "delivery confirmation received within 4 hours of order",
         "received goods match order within 2% weight/count variance"
       ],
-      "data_capture": [
-        {"id": "supplier_id",      "kind": "text",     "label": "Supplier ID",            "required": true,  "pii": false},
-        {"id": "po_number",        "kind": "text",     "label": "PO number",              "required": true,  "pii": false},
-        {"id": "items",            "kind": "textarea", "label": "Item list and quantities","required": true,  "pii": false},
-        {"id": "delivery_date",    "kind": "date",     "label": "Required delivery date", "required": true,  "pii": false},
-        {"id": "total_cost",       "kind": "money",    "label": "Estimated total cost",   "required": true,  "pii": false},
-        {"id": "received_qty",     "kind": "textarea", "label": "Received quantities",    "required": false, "pii": false},
-        {"id": "temperature_log",  "kind": "file",     "label": "Delivery temp log",      "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "temp_out_of_range", "condition": "delivery temperature log shows cold chain breach", "handle": "reject"},
-        {"id": "substitute_item",   "condition": "supplier sends substitution not on approved list", "handle": "escalate"},
-        {"id": "invoice_mismatch",  "condition": "invoice total differs from PO by > 5%", "handle": "branch", "branch_to": "accounts_payable_dispute"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "procurement_officer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "procurement_officer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "operations_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 172800},
-      "metrics": ["order_fill_rate", "delivery_on_time_rate", "food_cost_variance_pct"],
-      "compliance": ["FDA_Food_Safety_Modernization_Act", "HACCP_supplier_approval"],
-      "data_sensitivity": ["internal"]
+      "title": "Order from a food supplier",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "food_safety_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "food_safety_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "general_manager"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "incident_type",
+          "kind": "enum",
+          "label": "Incident type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "description",
+          "kind": "textarea",
+          "label": "Incident description",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "products_affected",
+          "kind": "textarea",
+          "label": "Affected products/lots",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "complainants",
+          "kind": "number",
+          "label": "Number of complainants",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "illness_symptoms",
+          "kind": "textarea",
+          "label": "Reported symptoms",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "authority_ref",
+          "kind": "text",
+          "label": "Health authority reference",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "photos",
+          "kind": "file",
+          "label": "Evidence photos",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "one or more guests hospitalised",
+          "handle": "escalate",
+          "id": "hospitalisation"
+        },
+        {
+          "condition": "complaints span multiple restaurant locations",
+          "handle": "escalate",
+          "id": "multi_location"
+        },
+        {
+          "condition": "media outlet has contacted restaurant about incident",
+          "handle": "escalate",
+          "id": "media_inquiry"
+        }
+      ],
       "id": "manage_food_safety_incident",
-      "title": "Manage a food safety incident",
-      "actor": {"role": "food_safety_officer"},
-      "situation": "a potential foodborne illness complaint, contamination discovery, or temperature violation requires immediate escalation and containment",
+      "metrics": [
+        "containment_time_minutes",
+        "regulatory_notification_on_time",
+        "recurrence_rate"
+      ],
       "motivation": "protect guests and staff, meet regulatory reporting obligations, prevent further harm, and preserve brand integrity",
+      "notifications": [
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "food_safety_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "incident contained, implicated product quarantined, regulatory authority notified if required, root cause identified, and corrective action implemented",
+      "requires": [],
+      "situation": "a potential foodborne illness complaint, contamination discovery, or temperature violation requires immediate escalation and containment",
+      "sla": {
+        "breach_seconds": 3600,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "implicated product quarantined within 1 hour of incident identification",
         "health authority notified within statutory deadline if illness cluster confirmed",
         "root cause investigation completed within 5 business days",
         "corrective actions implemented and verified within 10 business days"
       ],
-      "data_capture": [
-        {"id": "incident_id",      "kind": "text",     "label": "Incident ID",            "required": true,  "pii": false},
-        {"id": "incident_type",    "kind": "enum",     "label": "Incident type",          "required": true,  "pii": false},
-        {"id": "description",      "kind": "textarea", "label": "Incident description",   "required": true,  "pii": false},
-        {"id": "products_affected","kind": "textarea", "label": "Affected products/lots", "required": true,  "pii": false},
-        {"id": "complainants",     "kind": "number",   "label": "Number of complainants", "required": false, "pii": false},
-        {"id": "illness_symptoms", "kind": "textarea", "label": "Reported symptoms",      "required": false, "pii": false},
-        {"id": "authority_ref",    "kind": "text",     "label": "Health authority reference","required": false,"pii": false},
-        {"id": "photos",           "kind": "file",     "label": "Evidence photos",        "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "hospitalisation",   "condition": "one or more guests hospitalised", "handle": "escalate"},
-        {"id": "multi_location",    "condition": "complaints span multiple restaurant locations", "handle": "escalate"},
-        {"id": "media_inquiry",     "condition": "media outlet has contacted restaurant about incident", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "food_safety_officer", "policy": "1_of_1"},
-        {"role": "general_manager",     "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "slack",  "audience": "general_manager"},
-        {"trigger": "state_enter",  "channel": "email",  "audience": "food_safety_officer"},
-        {"trigger": "sla_warn",     "channel": "slack",  "audience": "general_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "general_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 3600},
-      "metrics": ["containment_time_minutes", "regulatory_notification_on_time", "recurrence_rate"],
-      "compliance": ["FDA_FSMA_Sec_103", "CDC_foodborne_illness_reporting", "local_health_dept_notification", "NIST-800-53"],
-      "data_sensitivity": ["confidential", "regulated"]
+      "title": "Manage a food safety incident",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "staff_scheduler"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "week_start",
+          "kind": "date",
+          "label": "Schedule week start",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "location_id",
+          "kind": "text",
+          "label": "Location ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "forecast_covers",
+          "kind": "number",
+          "label": "Forecast covers",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "labour_budget",
+          "kind": "money",
+          "label": "Labour budget",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "schedule_file",
+          "kind": "file",
+          "label": "Schedule document",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "actual_labour_cost",
+          "kind": "money",
+          "label": "Actual labour cost",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "coverage gaps remain 48h before shift",
+          "handle": "escalate",
+          "id": "understaffed_shift"
+        },
+        {
+          "condition": "any employee would exceed weekly overtime threshold",
+          "handle": "reject",
+          "id": "overtime_breach"
+        },
+        {
+          "condition": "schedule violates minor work permit hours",
+          "handle": "reject",
+          "id": "labour_law_conflict"
+        }
+      ],
       "id": "schedule_staff",
-      "title": "Schedule restaurant staff",
-      "actor": {"role": "staff_scheduler"},
-      "situation": "the upcoming week's demand forecast requires building a staff schedule that meets labour laws, covers required roles, and stays within labour cost budget",
+      "metrics": [
+        "schedule_publish_lead_time_hours",
+        "labour_cost_variance_pct",
+        "shift_coverage_rate"
+      ],
       "motivation": "minimise labour cost while ensuring service standards are met and all compliance obligations are honoured",
+      "notifications": [
+        {
+          "audience": "staff_scheduler",
+          "channel": "sms",
+          "trigger": "approved"
+        },
+        {
+          "audience": "staff_scheduler",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "schedule published, staff notified, labour budget variance within target, and coverage gaps resolved before shift start",
+      "requires": [],
+      "situation": "the upcoming week's demand forecast requires building a staff schedule that meets labour laws, covers required roles, and stays within labour cost budget",
+      "sla": {
+        "breach_seconds": 259200,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "schedule published at least 72 hours before first shift",
         "all required roles covered for each time slot",
         "labour cost within ±5% of budgeted target",
         "no employee scheduled below required rest period between shifts"
       ],
-      "data_capture": [
-        {"id": "week_start",       "kind": "date",     "label": "Schedule week start",    "required": true,  "pii": false},
-        {"id": "location_id",      "kind": "text",     "label": "Location ID",            "required": true,  "pii": false},
-        {"id": "forecast_covers",  "kind": "number",   "label": "Forecast covers",        "required": true,  "pii": false},
-        {"id": "labour_budget",    "kind": "money",    "label": "Labour budget",          "required": true,  "pii": false},
-        {"id": "schedule_file",    "kind": "file",     "label": "Schedule document",      "required": false, "pii": false},
-        {"id": "actual_labour_cost","kind": "money",   "label": "Actual labour cost",     "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "understaffed_shift","condition": "coverage gaps remain 48h before shift", "handle": "escalate"},
-        {"id": "overtime_breach",   "condition": "any employee would exceed weekly overtime threshold", "handle": "reject"},
-        {"id": "labour_law_conflict","condition": "schedule violates minor work permit hours", "handle": "reject"}
-      ],
-      "notifications": [
-        {"trigger": "approved",     "channel": "sms",    "audience": "staff_scheduler"},
-        {"trigger": "approved",     "channel": "email",  "audience": "staff_scheduler"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "operations_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 259200},
-      "metrics": ["schedule_publish_lead_time_hours", "labour_cost_variance_pct", "shift_coverage_rate"],
-      "compliance": ["FLSA_overtime", "state_predictive_scheduling_laws", "minor_work_permit_regulations"],
-      "data_sensitivity": ["internal"]
+      "title": "Schedule restaurant staff",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "operations_manager"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "operations_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "invoice_number",
+          "kind": "text",
+          "label": "Invoice number",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "supplier_id",
+          "kind": "text",
+          "label": "Supplier ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "invoice_amount",
+          "kind": "money",
+          "label": "Invoice amount",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "due_date",
+          "kind": "date",
+          "label": "Payment due date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "po_reference",
+          "kind": "text",
+          "label": "PO reference",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "grn_reference",
+          "kind": "text",
+          "label": "GRN reference",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "cost_centre",
+          "kind": "text",
+          "label": "Cost centre",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "invoice_file",
+          "kind": "file",
+          "label": "Invoice document",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "dispute_resolution",
+          "condition": "invoice amount does not match GRN or PO within tolerance",
+          "handle": "branch",
+          "id": "three_way_mismatch"
+        },
+        {
+          "condition": "invoice_number already exists in AP system",
+          "handle": "reject",
+          "id": "duplicate_invoice"
+        },
+        {
+          "branch_to": "dual_approval",
+          "condition": "invoice_amount > single-approval limit",
+          "handle": "branch",
+          "id": "amount_above_threshold"
+        }
+      ],
       "id": "pay_vendor_invoice",
-      "title": "Pay a vendor invoice",
-      "actor": {"role": "operations_manager"},
-      "situation": "a supplier invoice has been received and matched against a purchase order, requiring approval and payment within terms",
+      "metrics": [
+        "payment_on_time_rate",
+        "early_payment_discount_capture_rate",
+        "three_way_mismatch_rate"
+      ],
       "motivation": "maintain supplier relationships, capture early payment discounts, and ensure accurate AP record for food cost accounting",
+      "notifications": [
+        {
+          "audience": "procurement_officer",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "procurement_officer",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "invoice verified, approved, payment authorised, and reconciled against PO and GRN",
+      "requires": [],
+      "situation": "a supplier invoice has been received and matched against a purchase order, requiring approval and payment within terms",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "three-way match (PO / GRN / invoice) completed before approval",
         "payment initiated before invoice due date",
         "early payment discount captured if within discount window",
         "invoice posted to correct cost centre"
       ],
-      "data_capture": [
-        {"id": "invoice_number",   "kind": "text",     "label": "Invoice number",         "required": true,  "pii": false},
-        {"id": "supplier_id",      "kind": "text",     "label": "Supplier ID",            "required": true,  "pii": false},
-        {"id": "invoice_amount",   "kind": "money",    "label": "Invoice amount",         "required": true,  "pii": false},
-        {"id": "due_date",         "kind": "date",     "label": "Payment due date",       "required": true,  "pii": false},
-        {"id": "po_reference",     "kind": "text",     "label": "PO reference",           "required": true,  "pii": false},
-        {"id": "grn_reference",    "kind": "text",     "label": "GRN reference",          "required": true,  "pii": false},
-        {"id": "cost_centre",      "kind": "text",     "label": "Cost centre",            "required": true,  "pii": false},
-        {"id": "invoice_file",     "kind": "file",     "label": "Invoice document",       "required": true,  "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "three_way_mismatch","condition": "invoice amount does not match GRN or PO within tolerance", "handle": "branch", "branch_to": "dispute_resolution"},
-        {"id": "duplicate_invoice", "condition": "invoice_number already exists in AP system", "handle": "reject"},
-        {"id": "amount_above_threshold","condition": "invoice_amount > single-approval limit", "handle": "branch", "branch_to": "dual_approval"}
-      ],
-      "approvals": [
-        {"role": "operations_manager", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "approved",     "channel": "email",  "audience": "procurement_officer"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "procurement_officer"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "operations_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "general_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 432000},
-      "metrics": ["payment_on_time_rate", "early_payment_discount_capture_rate", "three_way_mismatch_rate"],
-      "compliance": ["SOX_AP_controls_if_public", "IRS_1099_vendor_reporting"],
-      "data_sensitivity": ["financial", "confidential"]
+      "title": "Pay a vendor invoice",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "general_manager"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "GDPR"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX",
+        "GDPR"
+      ],
+      "data_capture": [
+        {
+          "id": "guest_name",
+          "kind": "text",
+          "label": "Guest name",
+          "pii": true,
+          "required": false
+        },
+        {
+          "id": "guest_email",
+          "kind": "email",
+          "label": "Guest email",
+          "pii": true,
+          "required": false
+        },
+        {
+          "id": "complaint_channel",
+          "kind": "enum",
+          "label": "Complaint channel",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "complaint_category",
+          "kind": "enum",
+          "label": "Complaint category",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "description",
+          "kind": "textarea",
+          "label": "Complaint description",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "visit_date",
+          "kind": "date",
+          "label": "Visit date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "resolution_type",
+          "kind": "enum",
+          "label": "Resolution type",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "compensation",
+          "kind": "money",
+          "label": "Compensation value",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "complaint involves food poisoning or allergy reaction",
+          "handle": "escalate",
+          "id": "illness_complaint"
+        },
+        {
+          "condition": "complaint includes viral social media post",
+          "handle": "escalate",
+          "id": "social_media_post"
+        },
+        {
+          "condition": "complaint includes threat of legal action",
+          "handle": "escalate",
+          "id": "legal_threat"
+        }
+      ],
       "id": "handle_customer_complaint",
-      "title": "Handle a customer service complaint",
-      "actor": {"role": "general_manager"},
-      "situation": "a guest complains about food quality, service, or a billing issue and expects a timely, empathetic resolution",
+      "metrics": [
+        "complaint_resolution_time_hours",
+        "guest_satisfaction_recovery_rate",
+        "repeat_complaint_rate"
+      ],
       "motivation": "retain the customer, protect brand reputation, and identify service failures that require operational correction",
+      "notifications": [
+        {
+          "audience": "general_manager",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "complaint logged, root cause identified, guest compensated or acknowledged, and operational follow-up triggered if systemic",
+      "requires": [],
+      "situation": "a guest complains about food quality, service, or a billing issue and expects a timely, empathetic resolution",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "complaint acknowledged within 1 hour for in-person or online submissions",
         "resolution offered within 24 hours",
         "compensation within policy guidelines and logged to CRM",
         "systemic issues escalated to operations within 2 business days"
       ],
-      "data_capture": [
-        {"id": "guest_name",       "kind": "text",     "label": "Guest name",             "required": false, "pii": true},
-        {"id": "guest_email",      "kind": "email",    "label": "Guest email",            "required": false, "pii": true},
-        {"id": "complaint_channel","kind": "enum",     "label": "Complaint channel",      "required": true,  "pii": false},
-        {"id": "complaint_category","kind": "enum",    "label": "Complaint category",     "required": true,  "pii": false},
-        {"id": "description",      "kind": "textarea", "label": "Complaint description",  "required": true,  "pii": false},
-        {"id": "visit_date",       "kind": "date",     "label": "Visit date",             "required": false, "pii": false},
-        {"id": "resolution_type",  "kind": "enum",     "label": "Resolution type",        "required": false, "pii": false},
-        {"id": "compensation",     "kind": "money",    "label": "Compensation value",     "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "illness_complaint", "condition": "complaint involves food poisoning or allergy reaction", "handle": "escalate"},
-        {"id": "social_media_post", "condition": "complaint includes viral social media post", "handle": "escalate"},
-        {"id": "legal_threat",      "condition": "complaint includes threat of legal action", "handle": "escalate"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "general_manager"},
-        {"trigger": "approved",     "channel": "email",  "audience": "general_manager"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "general_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 86400},
-      "metrics": ["complaint_resolution_time_hours", "guest_satisfaction_recovery_rate", "repeat_complaint_rate"],
-      "compliance": ["consumer_protection_act", "GDPR_complaint_logging"],
-      "data_sensitivity": ["pii", "confidential"]
+      "title": "Handle a customer service complaint",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "franchise_auditor"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "franchise_auditor"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "operations_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "location_id",
+          "kind": "text",
+          "label": "Franchise location ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "franchisee_name",
+          "kind": "text",
+          "label": "Franchisee name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "audit_date",
+          "kind": "date",
+          "label": "Audit date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "auditor_id",
+          "kind": "text",
+          "label": "Auditor ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "overall_score",
+          "kind": "number",
+          "label": "Overall score (0-100)",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "critical_findings",
+          "kind": "textarea",
+          "label": "Critical findings",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "improvement_plan",
+          "kind": "file",
+          "label": "Improvement plan",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "audit_report",
+          "kind": "file",
+          "label": "Full audit report",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "overall_score < 70 (brand minimum)",
+          "handle": "escalate",
+          "id": "below_passing"
+        },
+        {
+          "condition": "critical food safety violation identified",
+          "handle": "escalate",
+          "id": "food_safety_critical"
+        },
+        {
+          "branch_to": "franchise_termination_review",
+          "condition": "second consecutive audit below passing",
+          "handle": "branch",
+          "id": "repeat_failure"
+        }
+      ],
       "id": "audit_franchise",
-      "title": "Conduct a franchise operations audit",
-      "actor": {"role": "franchise_auditor"},
-      "situation": "the franchisee's annual or triggered operations audit assesses compliance with brand standards, food safety, and financial reporting obligations",
+      "metrics": [
+        "average_audit_score",
+        "critical_finding_rate",
+        "improvement_plan_completion_rate"
+      ],
       "motivation": "protect brand equity, ensure food safety consistency, and identify franchisees at risk of non-renewal",
+      "notifications": [
+        {
+          "audience": "franchise_auditor",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "franchise_auditor",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "audit completed, score issued, critical findings actioned, improvement plan agreed, and audit report filed in franchisor system",
+      "requires": [],
+      "situation": "the franchisee's annual or triggered operations audit assesses compliance with brand standards, food safety, and financial reporting obligations",
+      "sla": {
+        "breach_seconds": 864000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "audit schedule communicated 2 weeks in advance",
         "audit completed in one visit without rescheduling",
         "critical findings escalated within 24 hours",
         "improvement plan agreed and signed within 10 business days"
       ],
-      "data_capture": [
-        {"id": "location_id",      "kind": "text",     "label": "Franchise location ID",  "required": true,  "pii": false},
-        {"id": "franchisee_name",  "kind": "text",     "label": "Franchisee name",        "required": true,  "pii": false},
-        {"id": "audit_date",       "kind": "date",     "label": "Audit date",             "required": true,  "pii": false},
-        {"id": "auditor_id",       "kind": "text",     "label": "Auditor ID",             "required": true,  "pii": false},
-        {"id": "overall_score",    "kind": "number",   "label": "Overall score (0-100)",  "required": false, "pii": false},
-        {"id": "critical_findings","kind": "textarea", "label": "Critical findings",      "required": false, "pii": false},
-        {"id": "improvement_plan", "kind": "file",     "label": "Improvement plan",       "required": false, "pii": false},
-        {"id": "audit_report",     "kind": "file",     "label": "Full audit report",      "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "below_passing",     "condition": "overall_score < 70 (brand minimum)", "handle": "escalate"},
-        {"id": "food_safety_critical","condition": "critical food safety violation identified", "handle": "escalate"},
-        {"id": "repeat_failure",    "condition": "second consecutive audit below passing", "handle": "branch", "branch_to": "franchise_termination_review"}
-      ],
-      "approvals": [
-        {"role": "franchise_auditor", "policy": "1_of_1"},
-        {"role": "operations_manager","policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "franchise_auditor"},
-        {"trigger": "approved",     "channel": "email",  "audience": "operations_manager"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "franchise_auditor"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 864000},
-      "metrics": ["average_audit_score", "critical_finding_rate", "improvement_plan_completion_rate"],
-      "compliance": ["franchise_agreement_standards", "FDA_food_safety_audit_requirements"],
-      "data_sensitivity": ["confidential", "internal"]
+      "title": "Conduct a franchise operations audit",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "food_safety_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX",
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "location_id",
+          "kind": "text",
+          "label": "Location ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "inspection_date",
+          "kind": "date",
+          "label": "Inspection date",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "self_audit_score",
+          "kind": "number",
+          "label": "Self-audit score",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "deficiencies",
+          "kind": "textarea",
+          "label": "Identified deficiencies",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "temp_logs",
+          "kind": "file",
+          "label": "Temperature logs (30d)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "pest_control_cert",
+          "kind": "file",
+          "label": "Pest control certificate",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "training_records",
+          "kind": "file",
+          "label": "Food handler training records",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "inspection_score",
+          "kind": "number",
+          "label": "Official inspection score",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "self-audit finds critical violation (imminent health hazard)",
+          "handle": "escalate",
+          "id": "critical_violation"
+        },
+        {
+          "condition": "inspection_score < passing threshold",
+          "handle": "escalate",
+          "id": "failed_inspection"
+        },
+        {
+          "condition": "inspector issues immediate closure order",
+          "handle": "escalate",
+          "id": "closure_order"
+        }
+      ],
       "id": "prepare_health_inspection",
-      "title": "Prepare for a health inspection",
-      "actor": {"role": "food_safety_officer"},
-      "situation": "a routine or unannounced health department inspection is scheduled or imminent and the team must ensure full compliance with food safety codes",
+      "metrics": [
+        "self_audit_to_inspection_gap_days",
+        "critical_violation_rate",
+        "inspection_pass_rate"
+      ],
       "motivation": "achieve a passing score, avoid critical violations that trigger closure, and document remediation of any prior findings",
+      "notifications": [
+        {
+          "audience": "food_safety_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "pre-inspection self-audit completed, deficiencies corrected, team briefed, and inspection passed with no critical violations",
+      "requires": [],
+      "situation": "a routine or unannounced health department inspection is scheduled or imminent and the team must ensure full compliance with food safety codes",
+      "sla": {
+        "breach_seconds": 259200,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "self-audit checklist completed at least 3 days before scheduled inspection",
         "all identified deficiencies corrected before inspection",
         "temperature logs, pest control records, and training certificates available for inspector",
         "no critical violations on inspection report"
       ],
-      "data_capture": [
-        {"id": "location_id",      "kind": "text",     "label": "Location ID",            "required": true,  "pii": false},
-        {"id": "inspection_date",  "kind": "date",     "label": "Inspection date",        "required": false, "pii": false},
-        {"id": "self_audit_score", "kind": "number",   "label": "Self-audit score",       "required": true,  "pii": false},
-        {"id": "deficiencies",     "kind": "textarea", "label": "Identified deficiencies","required": false, "pii": false},
-        {"id": "temp_logs",        "kind": "file",     "label": "Temperature logs (30d)", "required": true,  "pii": false},
-        {"id": "pest_control_cert","kind": "file",     "label": "Pest control certificate","required": true,  "pii": false},
-        {"id": "training_records", "kind": "file",     "label": "Food handler training records","required": true,"pii": false},
-        {"id": "inspection_score", "kind": "number",   "label": "Official inspection score","required": false,"pii": false}
-      ],
-      "edge_cases": [
-        {"id": "critical_violation", "condition": "self-audit finds critical violation (imminent health hazard)", "handle": "escalate"},
-        {"id": "failed_inspection",  "condition": "inspection_score < passing threshold", "handle": "escalate"},
-        {"id": "closure_order",      "condition": "inspector issues immediate closure order", "handle": "escalate"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "food_safety_officer"},
-        {"trigger": "approved",     "channel": "email",  "audience": "general_manager"},
-        {"trigger": "sla_warn",     "channel": "slack",  "audience": "general_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 259200},
-      "metrics": ["self_audit_to_inspection_gap_days", "critical_violation_rate", "inspection_pass_rate"],
-      "compliance": ["FDA_Food_Code", "local_health_dept_regulations", "ServSafe_certification", "NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Prepare for a health inspection",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "food_safety_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX",
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "PII",
+          "PHI",
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "food_safety_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "general_manager"
+        }
+      ],
+      "compliance": [
+        "SOX",
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "guest_name",
+          "kind": "text",
+          "label": "Guest name",
+          "pii": true,
+          "required": false
+        },
+        {
+          "id": "allergen_type",
+          "kind": "enum",
+          "label": "Allergen involved",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "dish_name",
+          "kind": "text",
+          "label": "Dish served",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "reaction_severity",
+          "kind": "enum",
+          "label": "Reaction severity",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "emergency_called",
+          "kind": "boolean",
+          "label": "Emergency services called",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "root_cause",
+          "kind": "enum",
+          "label": "Root cause",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "corrective_action",
+          "kind": "textarea",
+          "label": "Corrective action taken",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "PII",
+        "PHI",
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "reaction_severity = anaphylaxis",
+          "handle": "escalate",
+          "id": "anaphylaxis"
+        },
+        {
+          "condition": "guest transported to hospital",
+          "handle": "escalate",
+          "id": "hospitalisation"
+        },
+        {
+          "condition": "root_cause = incorrect menu allergen declaration",
+          "handle": "escalate",
+          "id": "menu_labelling_error"
+        }
+      ],
       "id": "handle_allergen_incident",
-      "title": "Handle an allergen incident",
-      "actor": {"role": "food_safety_officer"},
-      "situation": "a guest reports an allergic reaction or a staff error is discovered that may have exposed a guest to an undisclosed allergen",
+      "metrics": [
+        "incident_documentation_time_minutes",
+        "regulatory_notification_on_time",
+        "recurrence_rate"
+      ],
       "motivation": "ensure immediate medical safety, document the incident for regulatory purposes, prevent recurrence, and manage liability",
+      "notifications": [
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "food_safety_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "incident documented, guest assisted, kitchen allergen controls reviewed, regulatory report filed if required, and training gap addressed",
+      "requires": [],
+      "situation": "a guest reports an allergic reaction or a staff error is discovered that may have exposed a guest to an undisclosed allergen",
+      "sla": {
+        "breach_seconds": 3600,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "emergency services called immediately if guest shows anaphylaxis symptoms",
         "incident documented within 1 hour including implicated dish and lot numbers",
         "regulatory authority notified within statutory deadline if hospitalisation occurs",
         "root cause (mislabelling, cross-contact, order error) identified within 24 hours"
       ],
-      "data_capture": [
-        {"id": "incident_id",      "kind": "text",     "label": "Incident ID",            "required": true,  "pii": false},
-        {"id": "guest_name",       "kind": "text",     "label": "Guest name",             "required": false, "pii": true},
-        {"id": "allergen_type",    "kind": "enum",     "label": "Allergen involved",      "required": true,  "pii": false},
-        {"id": "dish_name",        "kind": "text",     "label": "Dish served",            "required": true,  "pii": false},
-        {"id": "reaction_severity","kind": "enum",     "label": "Reaction severity",      "required": true,  "pii": false},
-        {"id": "emergency_called", "kind": "boolean",  "label": "Emergency services called","required": true,"pii": false},
-        {"id": "root_cause",       "kind": "enum",     "label": "Root cause",             "required": false, "pii": false},
-        {"id": "corrective_action","kind": "textarea", "label": "Corrective action taken","required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "anaphylaxis",       "condition": "reaction_severity = anaphylaxis", "handle": "escalate"},
-        {"id": "hospitalisation",   "condition": "guest transported to hospital", "handle": "escalate"},
-        {"id": "menu_labelling_error","condition": "root_cause = incorrect menu allergen declaration", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "food_safety_officer", "policy": "1_of_1"},
-        {"role": "general_manager",     "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "slack",  "audience": "general_manager"},
-        {"trigger": "state_enter",  "channel": "email",  "audience": "food_safety_officer"},
-        {"trigger": "sla_warn",     "channel": "slack",  "audience": "operations_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 3600},
-      "metrics": ["incident_documentation_time_minutes", "regulatory_notification_on_time", "recurrence_rate"],
-      "compliance": ["EU_FIC_1169_2011_allergen_labelling", "FDA_FASTER_Act", "local_health_notification", "NIST-800-53"],
-      "data_sensitivity": ["pii", "health", "confidential", "regulated"]
+      "title": "Handle an allergen incident",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "operations_manager"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "operations_manager"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "general_manager",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "review_period",
+          "kind": "text",
+          "label": "Review period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "record_scope",
+          "kind": "textarea",
+          "label": "Controlled record scope",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "roles_reviewed",
+          "kind": "textarea",
+          "label": "Roles reviewed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "exceptions_found",
+          "kind": "number",
+          "label": "Exceptions found",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "revocations_completed",
+          "kind": "number",
+          "label": "Revocations completed",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "former employee still has controlled record access",
+          "handle": "escalate",
+          "id": "former_employee_access"
+        },
+        {
+          "condition": "access cannot be tied to a named employee",
+          "handle": "reject",
+          "id": "shared_account"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "critical access exception remains open after 2 business days",
+          "handle": "branch",
+          "id": "critical_exception_open"
+        }
+      ],
       "id": "access_control",
-      "title": "Review food safety access controls",
-      "actor": {"role": "operations_manager"},
-      "situation": "regulated food safety, allergen, inspection, and incident records require periodic access review to confirm only authorized restaurant personnel can view or change controlled records",
+      "metrics": [
+        "access_review_completion_rate",
+        "access_revocation_latency_hours",
+        "open_access_exceptions"
+      ],
       "motivation": "protect sensitive guest and food safety records while preventing unauthorized changes that could compromise inspection readiness or incident traceability",
+      "notifications": [
+        {
+          "audience": "operations_manager",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "access review record exists, unauthorized access is revoked, exceptions are assigned, and closure evidence is recorded within 2 business days",
+      "requires": [],
+      "situation": "regulated food safety, allergen, inspection, and incident records require periodic access review to confirm only authorized restaurant personnel can view or change controlled records",
+      "sla": {
+        "breach_seconds": 172800,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "all food safety and allergen record roles reviewed at least every 90 days",
         "terminated or transferred users removed from controlled record access within 2 business days",
         "100% of access exceptions assigned to an owner before review closure",
         "review evidence retained with approver identity and timestamp"
       ],
-      "data_capture": [
-        {"id": "review_period", "kind": "text", "label": "Review period", "required": true, "pii": false},
-        {"id": "record_scope", "kind": "textarea", "label": "Controlled record scope", "required": true, "pii": false},
-        {"id": "roles_reviewed", "kind": "textarea", "label": "Roles reviewed", "required": true, "pii": false},
-        {"id": "exceptions_found", "kind": "number", "label": "Exceptions found", "required": true, "pii": false},
-        {"id": "revocations_completed", "kind": "number", "label": "Revocations completed", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "former_employee_access", "condition": "former employee still has controlled record access", "handle": "escalate"},
-        {"id": "shared_account", "condition": "access cannot be tied to a named employee", "handle": "reject"},
-        {"id": "critical_exception_open", "condition": "critical access exception remains open after 2 business days", "handle": "branch", "branch_to": "incident_response"}
-      ],
-      "approvals": [
-        {"role": "operations_manager", "policy": "1_of_1"},
-        {"role": "general_manager", "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "operations_manager"},
-        {"trigger": "approved", "channel": "email", "audience": "general_manager"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "operations_manager"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "general_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 172800},
-      "metrics": ["access_review_completion_rate", "access_revocation_latency_hours", "open_access_exceptions"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Review food safety access controls",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "food_safety_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "food_safety_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "general_manager"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "audit_period",
+          "kind": "text",
+          "label": "Audit period",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "records_reviewed",
+          "kind": "number",
+          "label": "Records reviewed",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "high_severity_changes",
+          "kind": "number",
+          "label": "High severity changes",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "missing_evidence_count",
+          "kind": "number",
+          "label": "Missing evidence count",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "evidence_package",
+          "kind": "file",
+          "label": "Audit evidence package",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "health inspection evidence is missing or incomplete",
+          "handle": "escalate",
+          "id": "inspection_evidence_missing"
+        },
+        {
+          "branch_to": "incident_response",
+          "condition": "controlled food safety record changed without approval",
+          "handle": "branch",
+          "id": "unauthorized_record_change"
+        },
+        {
+          "condition": "guest health incident record lacks required evidence",
+          "handle": "escalate",
+          "id": "guest_health_record_gap"
+        }
+      ],
       "id": "audit_accountability",
-      "title": "Review food safety audit accountability",
-      "actor": {"role": "food_safety_officer"},
-      "situation": "food safety incidents, allergen investigations, and health inspection preparations generate controlled records that must be reviewed for missing evidence or unauthorized changes",
+      "metrics": [
+        "audit_review_cycle_time_days",
+        "high_severity_triage_rate",
+        "missing_evidence_count"
+      ],
       "motivation": "maintain accountability for regulated restaurant decisions and preserve evidence for health departments, franchise auditors, and corrective actions",
+      "notifications": [
+        {
+          "audience": "food_safety_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "food_safety_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "audit review record exists, suspicious changes are triaged, missing evidence is assigned, and accountability package is retained within 5 business days",
+      "requires": [],
+      "situation": "food safety incidents, allergen investigations, and health inspection preparations generate controlled records that must be reviewed for missing evidence or unauthorized changes",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "controlled food safety records reviewed at least every 30 days",
         "100% of high-severity record changes triaged within 1 business day",
         "missing evidence assigned to an owner before review closure",
         "audit evidence package retained with reviewer identity and timestamp"
       ],
-      "data_capture": [
-        {"id": "audit_period", "kind": "text", "label": "Audit period", "required": true, "pii": false},
-        {"id": "records_reviewed", "kind": "number", "label": "Records reviewed", "required": true, "pii": false},
-        {"id": "high_severity_changes", "kind": "number", "label": "High severity changes", "required": true, "pii": false},
-        {"id": "missing_evidence_count", "kind": "number", "label": "Missing evidence count", "required": true, "pii": false},
-        {"id": "evidence_package", "kind": "file", "label": "Audit evidence package", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "inspection_evidence_missing", "condition": "health inspection evidence is missing or incomplete", "handle": "escalate"},
-        {"id": "unauthorized_record_change", "condition": "controlled food safety record changed without approval", "handle": "branch", "branch_to": "incident_response"},
-        {"id": "guest_health_record_gap", "condition": "guest health incident record lacks required evidence", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "food_safety_officer", "policy": "1_of_1"},
-        {"role": "general_manager", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "food_safety_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "general_manager"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "food_safety_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["audit_review_cycle_time_days", "high_severity_triage_rate", "missing_evidence_count"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Review food safety audit accountability",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "food_safety_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "food_safety_officer"
+        },
+        {
+          "policy": "authority_tier",
+          "role": "general_manager",
+          "tier": 2
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "configuration_id",
+          "kind": "text",
+          "label": "Configuration identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "change_reason",
+          "kind": "textarea",
+          "label": "Change reason",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "impact_assessment",
+          "kind": "file",
+          "label": "Impact assessment",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "baseline_version",
+          "kind": "text",
+          "label": "Baseline version",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "release_date",
+          "kind": "date",
+          "label": "Release date",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "allergen or recipe change was used before approval",
+          "handle": "escalate",
+          "id": "unapproved_allergen_change"
+        },
+        {
+          "condition": "superseded checklist or recipe remains in use",
+          "handle": "reject",
+          "id": "obsolete_instruction_active"
+        },
+        {
+          "condition": "change affects inspection readiness or critical control points",
+          "handle": "escalate",
+          "id": "inspection_standard_change"
+        }
+      ],
       "id": "configuration_management",
-      "title": "Control regulated restaurant configuration changes",
-      "actor": {"role": "food_safety_officer"},
-      "situation": "a regulated recipe, allergen matrix, sanitation checklist, supplier specification, or inspection preparation standard needs a controlled change before restaurant use",
+      "metrics": [
+        "configuration_change_cycle_time_days",
+        "unapproved_change_count",
+        "team_notification_on_time_rate"
+      ],
       "motivation": "ensure safety-critical restaurant operating standards are reviewed, approved, versioned, and communicated before they affect guests or inspection outcomes",
+      "notifications": [
+        {
+          "audience": "food_safety_officer",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "head_chef",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "food_safety_officer",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "configuration baseline record exists, approval evidence is recorded, affected teams are notified, and superseded instructions are withdrawn before release",
+      "requires": [],
+      "situation": "a regulated recipe, allergen matrix, sanitation checklist, supplier specification, or inspection preparation standard needs a controlled change before restaurant use",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "impact assessment completed before approval for every regulated change",
         "food safety approval recorded for 100% of safety-critical changes",
         "released baseline version stored before restaurant use",
         "affected teams notified within 1 business day of release"
       ],
-      "data_capture": [
-        {"id": "configuration_id", "kind": "text", "label": "Configuration identifier", "required": true, "pii": false},
-        {"id": "change_reason", "kind": "textarea", "label": "Change reason", "required": true, "pii": false},
-        {"id": "impact_assessment", "kind": "file", "label": "Impact assessment", "required": true, "pii": false},
-        {"id": "baseline_version", "kind": "text", "label": "Baseline version", "required": true, "pii": false},
-        {"id": "release_date", "kind": "date", "label": "Release date", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "unapproved_allergen_change", "condition": "allergen or recipe change was used before approval", "handle": "escalate"},
-        {"id": "obsolete_instruction_active", "condition": "superseded checklist or recipe remains in use", "handle": "reject"},
-        {"id": "inspection_standard_change", "condition": "change affects inspection readiness or critical control points", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "food_safety_officer", "policy": "1_of_1"},
-        {"role": "general_manager", "policy": "authority_tier", "tier": 2}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "email", "audience": "food_safety_officer"},
-        {"trigger": "approved", "channel": "email", "audience": "head_chef"},
-        {"trigger": "sla_warn", "channel": "in_app", "audience": "food_safety_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "operations_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 432000},
-      "metrics": ["configuration_change_cycle_time_days", "unapproved_change_count", "team_notification_on_time_rate"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Control regulated restaurant configuration changes",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "food_safety_officer"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "NIST-800-53"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "food_safety_officer"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "general_manager"
+        }
+      ],
+      "compliance": [
+        "NIST-800-53"
+      ],
+      "data_capture": [
+        {
+          "id": "incident_id",
+          "kind": "text",
+          "label": "Incident identifier",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "incident_type",
+          "kind": "enum",
+          "label": "Incident type",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "severity",
+          "kind": "enum",
+          "label": "Severity",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "affected_locations",
+          "kind": "textarea",
+          "label": "Affected locations or records",
+          "pii": false,
+          "required": false
+        },
+        {
+          "id": "containment_actions",
+          "kind": "textarea",
+          "label": "Containment actions",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "notification_required",
+          "kind": "boolean",
+          "label": "Notification required",
+          "pii": false,
+          "required": true
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "branch_to": "manage_food_safety_incident",
+          "condition": "incident may have affected guest health",
+          "handle": "branch",
+          "id": "guest_health_impact"
+        },
+        {
+          "branch_to": "handle_allergen_incident",
+          "condition": "incident involves allergen exposure or labelling error",
+          "handle": "branch",
+          "id": "allergen_exposure"
+        },
+        {
+          "condition": "notification_required = true",
+          "handle": "escalate",
+          "id": "health_department_notice"
+        }
+      ],
       "id": "incident_response",
-      "title": "Respond to a restaurant control incident",
-      "actor": {"role": "food_safety_officer"},
-      "situation": "an access, audit, configuration, allergen, inspection, or food safety anomaly could affect regulated restaurant records, guest safety, or health department reporting",
+      "metrics": [
+        "incident_containment_time_hours",
+        "impact_decision_time_hours",
+        "notification_deadline_compliance"
+      ],
       "motivation": "contain the incident, preserve evidence, determine guest and regulatory impact, and complete required notifications before deadlines",
+      "notifications": [
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "food_safety_officer",
+          "channel": "slack",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "incident response record exists, containment actions are completed, impact decision is recorded, and required notifications are sent within deadline",
+      "requires": [],
+      "situation": "an access, audit, configuration, allergen, inspection, or food safety anomaly could affect regulated restaurant records, guest safety, or health department reporting",
+      "sla": {
+        "breach_seconds": 86400,
+        "warn_pct": 70
+      },
       "success_criteria": [
         "incident severity assigned within 2 hours of detection",
         "containment owner assigned before affected food, menu, or record is reused",
         "guest or regulatory impact decision recorded within 1 business day",
         "required health department or guest notification sent within statutory deadline"
       ],
-      "data_capture": [
-        {"id": "incident_id", "kind": "text", "label": "Incident identifier", "required": true, "pii": false},
-        {"id": "incident_type", "kind": "enum", "label": "Incident type", "required": true, "pii": false},
-        {"id": "severity", "kind": "enum", "label": "Severity", "required": true, "pii": false},
-        {"id": "affected_locations", "kind": "textarea", "label": "Affected locations or records", "required": false, "pii": false},
-        {"id": "containment_actions", "kind": "textarea", "label": "Containment actions", "required": true, "pii": false},
-        {"id": "notification_required", "kind": "boolean", "label": "Notification required", "required": true, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "guest_health_impact", "condition": "incident may have affected guest health", "handle": "branch", "branch_to": "manage_food_safety_incident"},
-        {"id": "allergen_exposure", "condition": "incident involves allergen exposure or labelling error", "handle": "branch", "branch_to": "handle_allergen_incident"},
-        {"id": "health_department_notice", "condition": "notification_required = true", "handle": "escalate"}
-      ],
-      "approvals": [
-        {"role": "food_safety_officer", "policy": "1_of_1"},
-        {"role": "general_manager", "policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter", "channel": "slack", "audience": "general_manager"},
-        {"trigger": "approved", "channel": "email", "audience": "operations_manager"},
-        {"trigger": "sla_warn", "channel": "slack", "audience": "food_safety_officer"},
-        {"trigger": "sla_breach", "channel": "slack", "audience": "general_manager"}
-      ],
-      "sla": {"warn_pct": 70, "breach_seconds": 86400},
-      "metrics": ["incident_containment_time_hours", "impact_decision_time_hours", "notification_deadline_compliance"],
-      "compliance": ["NIST-800-53"],
-      "data_sensitivity": ["internal", "regulated"]
+      "title": "Respond to a restaurant control incident",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "head_chef"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "week_start",
+          "kind": "date",
+          "label": "Review week",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "location_id",
+          "kind": "text",
+          "label": "Location ID",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "total_waste_kg",
+          "kind": "number",
+          "label": "Total waste (kg)",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "waste_cost",
+          "kind": "money",
+          "label": "Waste cost",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "top_categories",
+          "kind": "textarea",
+          "label": "Top waste categories",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "root_cause",
+          "kind": "enum",
+          "label": "Primary root cause",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "action_plan",
+          "kind": "textarea",
+          "label": "Action plan",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "total_waste_kg > 2x weekly average",
+          "handle": "escalate",
+          "id": "waste_spike"
+        },
+        {
+          "branch_to": "equipment_maintenance",
+          "condition": "root_cause = refrigeration failure",
+          "handle": "branch",
+          "id": "equipment_failure"
+        },
+        {
+          "branch_to": "supplier_complaint",
+          "condition": "root_cause = supplier quality / short-dated delivery",
+          "handle": "branch",
+          "id": "supplier_issue"
+        }
+      ],
       "id": "reduce_food_waste",
-      "title": "Execute a food waste reduction review",
-      "actor": {"role": "head_chef"},
-      "situation": "end-of-week waste tracking shows a category exceeding the waste budget threshold, requiring root cause analysis and menu or ordering adjustments",
+      "metrics": [
+        "waste_pct_of_food_cost",
+        "waste_reduction_week_on_week",
+        "top_category_reoccurrence"
+      ],
       "motivation": "reduce food cost, achieve sustainability targets, and identify operational inefficiencies in prep or ordering",
+      "notifications": [
+        {
+          "audience": "head_chef",
+          "channel": "in_app",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "waste data reviewed, top categories identified, ordering or prep changes implemented, and waste savings measured in the following week",
+      "requires": [],
+      "situation": "end-of-week waste tracking shows a category exceeding the waste budget threshold, requiring root cause analysis and menu or ordering adjustments",
+      "sla": {
+        "breach_seconds": 259200,
+        "warn_pct": 75
+      },
       "success_criteria": [
         "weekly waste log reviewed within 1 business day of week close",
         "top 3 waste categories actioned within 3 business days",
         "ordering or portioning adjustments visible in next week's procurement",
         "waste percentage improvement tracked against baseline"
       ],
-      "data_capture": [
-        {"id": "week_start",       "kind": "date",     "label": "Review week",            "required": true,  "pii": false},
-        {"id": "location_id",      "kind": "text",     "label": "Location ID",            "required": true,  "pii": false},
-        {"id": "total_waste_kg",   "kind": "number",   "label": "Total waste (kg)",       "required": true,  "pii": false},
-        {"id": "waste_cost",       "kind": "money",    "label": "Waste cost",             "required": true,  "pii": false},
-        {"id": "top_categories",   "kind": "textarea", "label": "Top waste categories",   "required": true,  "pii": false},
-        {"id": "root_cause",       "kind": "enum",     "label": "Primary root cause",     "required": true,  "pii": false},
-        {"id": "action_plan",      "kind": "textarea", "label": "Action plan",            "required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "waste_spike",       "condition": "total_waste_kg > 2x weekly average", "handle": "escalate"},
-        {"id": "equipment_failure", "condition": "root_cause = refrigeration failure", "handle": "branch", "branch_to": "equipment_maintenance"},
-        {"id": "supplier_issue",    "condition": "root_cause = supplier quality / short-dated delivery", "handle": "branch", "branch_to": "supplier_complaint"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "in_app", "audience": "head_chef"},
-        {"trigger": "approved",     "channel": "email",  "audience": "operations_manager"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "operations_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "general_manager"}
-      ],
-      "sla": {"warn_pct": 75, "breach_seconds": 259200},
-      "metrics": ["waste_pct_of_food_cost", "waste_reduction_week_on_week", "top_category_reoccurrence"],
-      "compliance": ["EPA_food_waste_reduction_goals", "sustainability_reporting_targets"],
-      "data_sensitivity": ["internal"]
+      "title": "Execute a food waste reduction review",
+      "version": "1.0.0"
     },
     {
+      "actor": {
+        "role": "head_chef"
+      },
+      "annotations": {
+        "compliance_detail": [
+          "SOX"
+        ],
+        "data_sensitivity_detail": [
+          "regulated"
+        ],
+        "stages": [
+          {
+            "name": "discover"
+          },
+          {
+            "name": "execute"
+          },
+          {
+            "name": "error_handle"
+          },
+          {
+            "name": "report"
+          },
+          {
+            "name": "audit"
+          }
+        ]
+      },
+      "approvals": [
+        {
+          "policy": "1_of_1",
+          "role": "head_chef"
+        },
+        {
+          "policy": "1_of_1",
+          "role": "operations_manager"
+        }
+      ],
+      "compliance": [
+        "SOX"
+      ],
+      "data_capture": [
+        {
+          "id": "item_name",
+          "kind": "text",
+          "label": "Menu item name",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "category",
+          "kind": "enum",
+          "label": "Menu category",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "recipe_card",
+          "kind": "file",
+          "label": "Recipe card",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "allergen_matrix",
+          "kind": "file",
+          "label": "Allergen matrix update",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "food_cost_pct",
+          "kind": "number",
+          "label": "Food cost %",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "sell_price",
+          "kind": "money",
+          "label": "Proposed sell price",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "launch_date",
+          "kind": "date",
+          "label": "Launch date",
+          "pii": false,
+          "required": true
+        },
+        {
+          "id": "nutritional_info",
+          "kind": "file",
+          "label": "Nutritional information",
+          "pii": false,
+          "required": false
+        }
+      ],
+      "data_sensitivity": [
+        "regulated"
+      ],
+      "documents_required": [],
+      "edge_cases": [
+        {
+          "condition": "food_cost_pct > brand maximum",
+          "handle": "reject",
+          "id": "margin_below_target"
+        },
+        {
+          "condition": "dish introduces allergen not currently on menu",
+          "handle": "escalate",
+          "id": "new_allergen"
+        },
+        {
+          "condition": "key ingredient has no confirmed approved supplier",
+          "handle": "reject",
+          "id": "supplier_unavailable"
+        }
+      ],
       "id": "approve_menu_change",
-      "title": "Approve a menu change",
-      "actor": {"role": "head_chef"},
-      "situation": "a new dish, seasonal special, or price update requires formal approval covering nutritional accuracy, allergen labelling, supplier sourcing, and margin review",
+      "metrics": [
+        "menu_approval_cycle_time_days",
+        "first_pass_approval_rate",
+        "launch_delay_rate"
+      ],
       "motivation": "ensure new items are profitable, safe, compliant with allergen laws, and operationally executable before being published",
+      "notifications": [
+        {
+          "audience": "head_chef",
+          "channel": "email",
+          "trigger": "state_enter"
+        },
+        {
+          "audience": "head_chef",
+          "channel": "email",
+          "trigger": "approved"
+        },
+        {
+          "audience": "head_chef",
+          "channel": "email",
+          "trigger": "rejected"
+        },
+        {
+          "audience": "operations_manager",
+          "channel": "in_app",
+          "trigger": "sla_warn"
+        },
+        {
+          "audience": "general_manager",
+          "channel": "slack",
+          "trigger": "sla_breach"
+        }
+      ],
       "outcome": "menu item approved, recipe card finalised, allergen matrix updated, POS programmed, and staff trained before launch",
+      "requires": [],
+      "situation": "a new dish, seasonal special, or price update requires formal approval covering nutritional accuracy, allergen labelling, supplier sourcing, and margin review",
+      "sla": {
+        "breach_seconds": 432000,
+        "warn_pct": 80
+      },
       "success_criteria": [
         "nutritional and allergen information verified before menu publication",
         "food cost for new item within target margin",
         "POS and online ordering system updated before service on launch date",
         "staff trained on new item at least 24 hours before launch"
       ],
-      "data_capture": [
-        {"id": "item_name",        "kind": "text",     "label": "Menu item name",         "required": true,  "pii": false},
-        {"id": "category",         "kind": "enum",     "label": "Menu category",          "required": true,  "pii": false},
-        {"id": "recipe_card",      "kind": "file",     "label": "Recipe card",            "required": true,  "pii": false},
-        {"id": "allergen_matrix",  "kind": "file",     "label": "Allergen matrix update", "required": true,  "pii": false},
-        {"id": "food_cost_pct",    "kind": "number",   "label": "Food cost %",            "required": true,  "pii": false},
-        {"id": "sell_price",       "kind": "money",    "label": "Proposed sell price",    "required": true,  "pii": false},
-        {"id": "launch_date",      "kind": "date",     "label": "Launch date",            "required": true,  "pii": false},
-        {"id": "nutritional_info", "kind": "file",     "label": "Nutritional information","required": false, "pii": false}
-      ],
-      "edge_cases": [
-        {"id": "margin_below_target","condition": "food_cost_pct > brand maximum", "handle": "reject"},
-        {"id": "new_allergen",      "condition": "dish introduces allergen not currently on menu", "handle": "escalate"},
-        {"id": "supplier_unavailable","condition": "key ingredient has no confirmed approved supplier", "handle": "reject"}
-      ],
-      "approvals": [
-        {"role": "head_chef",         "policy": "1_of_1"},
-        {"role": "operations_manager","policy": "1_of_1"}
-      ],
-      "notifications": [
-        {"trigger": "state_enter",  "channel": "email",  "audience": "head_chef"},
-        {"trigger": "approved",     "channel": "email",  "audience": "head_chef"},
-        {"trigger": "rejected",     "channel": "email",  "audience": "head_chef"},
-        {"trigger": "sla_warn",     "channel": "in_app", "audience": "operations_manager"},
-        {"trigger": "sla_breach",   "channel": "slack",  "audience": "general_manager"}
-      ],
-      "sla": {"warn_pct": 80, "breach_seconds": 432000},
-      "metrics": ["menu_approval_cycle_time_days", "first_pass_approval_rate", "launch_delay_rate"],
-      "compliance": ["EU_FIC_1169_2011_allergen_labelling", "FDA_menu_labelling_rule_2018", "calorie_disclosure_requirements"],
-      "data_sensitivity": ["internal"]
+      "title": "Approve a menu change",
+      "version": "1.0.0"
     }
-  ]
+  ],
+  "project": {
+    "currencies": [
+      "USD"
+    ],
+    "domain": "restaurants",
+    "languages": [
+      "en"
+    ],
+    "name": "restaurants-bundle",
+    "package": "flowforge_jtbd_restaurants",
+    "tenancy": "multi"
+  },
+  "shared": {
+    "permissions": [
+      "order.read",
+      "supplier.read",
+      "staff.read",
+      "menu.read",
+      "incident.read"
+    ],
+    "roles": [
+      "operations_manager",
+      "head_chef",
+      "food_safety_officer",
+      "general_manager",
+      "staff_scheduler",
+      "franchise_auditor",
+      "procurement_officer"
+    ]
+  }
 }

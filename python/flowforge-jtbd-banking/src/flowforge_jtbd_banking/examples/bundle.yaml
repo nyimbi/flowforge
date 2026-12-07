@@ -1,28 +1,2751 @@
 project:
-  name: "banking-example"
-  package: "banking_example"
-  domain: "banking"
-  version: "1.0.0"
+  currencies:
+  - USD
+  domain: banking
+  languages:
+  - en
+  name: banking-example
+  package: banking_example
+  tenancy: multi
 shared:
-  roles:
-  - relationship_manager
-  - credit_analyst
-  - operations_officer
-  - card_services_agent
   permissions:
-  - bank.loan.apply
-  - bank.account.open
-  - bank.card.issue
-  - bank.transfer.process
-  - bank.kyc.complete
+  - bank.loan.originate
+  - bank.wire.authorize
+  - bank.customer.onboard
+  - bank.dispute.handle
+  - bank.overdraft.manage
+  - bank.account.close
+  - bank.aml.investigate
+  - bank.trade.originate
+  - bank.treasury.settle
+  - bank.sar.file
+  roles:
+  - applicant
+  - loan_officer
+  - credit_analyst
+  - underwriter
+  - operations_specialist
+  - compliance_officer
+  - aml_analyst
+  - fraud_analyst
+  - branch_manager
+  - treasury_analyst
+  - trade_finance_specialist
+  - dispute_analyst
+  - kyc_analyst
+  - bsa_officer
+  - cfo
+  - dispute_supervisor
+  - mortgage_loan_officer
+  - closing_officer
+  - credit_officer
+  - credit_committee
+  - fraud_operations_specialist
+  - fraud_supervisor
+  - personal_banker
+  - loan_operations_specialist
+  - loan_operations_manager
+  - ach_operations_specialist
+  - ach_supervisor
+  - bsa_analyst
+  - international_payments_specialist
+  - payments_supervisor
+  - compliance_director
+  - chief_compliance_officer
+  - board
+  - trade_finance_manager
+  - treasurer
+  - chief_risk_officer
+  - alco_chair
+  - estate_services_specialist
+  - estate_services_manager
+  - fair_lending_analyst
+  - board_audit_committee
+  - sba_loan_officer
+  - sba_credit_officer
+  - sba_closing_officer
+  - unclaimed_property_coordinator
+  - operations_manager
+  - loss_mitigation_specialist
+  - loss_mitigation_manager
+  - investor_servicer
+  - operational_risk_manager
+  - cro
+  - capital_planning_analyst
+  - card_operations_specialist
+  - card_operations_manager
+  - legal_counsel
 jtbds:
-  - id: account_open
-    version: "1.0.0"
-  - id: card_issue
-    version: "1.0.0"
-  - id: credit_assess
-    version: "1.0.0"
-  - id: loan_apply
-    version: "1.0.0"
-  - id: payment_process
-    version: "1.0.0"
+- actor:
+    role: loan_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: credit_analyst
+    policy: 1_of_1
+  - role: branch_manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: applicant_name
+    kind: text
+    label: Applicant legal name
+    required: true
+    pii: true
+  - id: applicant_ssn_ref
+    kind: text
+    label: SSN reference
+    required: true
+    pii: true
+  - id: loan_amount
+    kind: money
+    label: Loan amount requested
+    required: true
+    pii: false
+  - id: loan_purpose
+    kind: enum
+    label: Loan purpose
+    required: true
+    pii: false
+  - id: credit_score
+    kind: number
+    label: Credit score
+    required: true
+    pii: false
+  - id: dti_ratio
+    kind: number
+    label: Debt-to-income ratio
+    required: true
+    pii: false
+  - id: collateral_value
+    kind: money
+    label: Collateral appraised value
+    required: false
+    pii: false
+  - id: interest_rate
+    kind: number
+    label: Interest rate (APR)
+    required: true
+    pii: false
+  - id: loan_term_months
+    kind: number
+    label: Term (months)
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: thin_file
+    condition: credit_score < 580
+    handle: branch
+    branch_to: manual_underwrite
+  - id: high_dti
+    condition: dti_ratio > 0.43
+    handle: escalate
+  - id: ofac_hit
+    condition: ofac_screening = match
+    handle: reject
+  - id: large_loan
+    condition: loan_amount > lending_authority
+    handle: escalate
+  id: originate_loan
+  metrics:
+  - time_to_decision
+  - approval_rate
+  - adverse_action_timeliness
+  - loan_quality_score
+  motivation: book quality loans within target yield while meeting fair lending obligations and closing before competitor
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: rejected
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: loan_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: branch_manager
+  outcome: loan approved, documented, and funded; adverse action notice sent if declined
+  requires: []
+  situation: applicant requests credit; loan officer must collect application, order credit reports, underwrite risk, obtain
+    approvals, and fund disbursement
+  sla:
+    warn_pct: 70
+    breach_seconds: 259200
+  success_criteria:
+  - credit decision rendered within 3 business days of complete application
+  - adverse action notice sent within 30 days of denial
+  - TILA disclosures delivered before consummation
+  - HMDA data captured for reportable loans
+  title: Originate a commercial or consumer loan
+  version: 1.0.0
+- actor:
+    role: operations_specialist
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: operations_specialist
+    policy: 1_of_1
+  - role: branch_manager
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: originator_account
+    kind: text
+    label: Originator account
+    required: true
+    pii: false
+  - id: beneficiary_name
+    kind: text
+    label: Beneficiary name
+    required: true
+    pii: true
+  - id: beneficiary_account
+    kind: text
+    label: Beneficiary account
+    required: true
+    pii: false
+  - id: beneficiary_bank
+    kind: text
+    label: Beneficiary bank (BIC/ABA)
+    required: true
+    pii: false
+  - id: amount
+    kind: money
+    label: Transfer amount
+    required: true
+    pii: false
+  - id: currency
+    kind: enum
+    label: Currency
+    required: true
+    pii: false
+  - id: value_date
+    kind: date
+    label: Value date
+    required: true
+    pii: false
+  - id: ofac_screening_ref
+    kind: text
+    label: OFAC screening reference
+    required: true
+    pii: false
+  - id: swift_ref
+    kind: text
+    label: SWIFT/Fedwire reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: ofac_hit
+    condition: ofac_result = potential_match
+    handle: reject
+  - id: cutoff_risk
+    condition: submission_time > 16:00_ET
+    handle: escalate
+  - id: fx_exposure
+    condition: currency != USD
+    handle: branch
+    branch_to: fx_conversion
+  - id: fraud_pattern
+    condition: wire_fraud_score > 75
+    handle: escalate
+  id: process_wire_transfer
+  metrics:
+  - wire_accuracy_rate
+  - ofac_screen_time
+  - same_day_settlement_pct
+  - fraud_prevention_rate
+  motivation: process transfers accurately within Fedwire/SWIFT deadlines while preventing fraud and sanctions violations
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: rejected
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: operations_specialist
+  - trigger: sla_breach
+    channel: slack
+    audience: branch_manager
+  outcome: wire executed and confirmed, SWIFT/Fedwire confirmation archived, correspondent credited
+  requires: []
+  situation: customer or internal desk initiates a wire transfer; specialist must verify authentication, screen against sanctions,
+    obtain dual approval, and execute settlement
+  sla:
+    warn_pct: 80
+    breach_seconds: 28800
+  success_criteria:
+  - OFAC/SDN screening completed before execution
+  - dual approval obtained for wires above threshold
+  - Fedwire submitted before 5:00 PM ET cutoff
+  - SWIFT MT103 confirmation archived within 2 hours
+  title: Process and authorize wire transfer
+  version: 1.0.0
+- actor:
+    role: kyc_analyst
+  annotations:
+    compliance_detail:
+    - SOX
+    - GDPR
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: kyc_analyst
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  - GDPR
+  data_capture:
+  - id: business_name
+    kind: text
+    label: Legal business name
+    required: true
+    pii: false
+  - id: ein
+    kind: text
+    label: EIN
+    required: true
+    pii: true
+  - id: business_type
+    kind: enum
+    label: Entity type
+    required: true
+    pii: false
+  - id: naics_code
+    kind: text
+    label: NAICS code
+    required: true
+    pii: false
+  - id: beneficial_owners
+    kind: file
+    label: Beneficial ownership certification
+    required: true
+    pii: true
+  - id: articles_of_incorp
+    kind: file
+    label: Articles of incorporation
+    required: true
+    pii: false
+  - id: ofac_result
+    kind: text
+    label: OFAC screening result
+    required: true
+    pii: false
+  - id: cdd_risk_rating
+    kind: enum
+    label: CDD risk rating
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: high_risk_rating
+    condition: cdd_risk_rating = high
+    handle: branch
+    branch_to: edd_review
+  - id: ofac_hit
+    condition: ofac_result = match
+    handle: reject
+  - id: complex_ownership
+    condition: ownership_layers > 2
+    handle: escalate
+  - id: pep_identified
+    condition: beneficial_owner_is_pep = true
+    handle: escalate
+  id: onboard_business_customer
+  metrics:
+  - onboarding_cycle_time
+  - cdd_completion_rate
+  - edd_escalation_rate
+  - false_positive_rate
+  motivation: establish profitable banking relationship while meeting BSA/AML CDD/EDD requirements and preventing financial
+    crime
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: rejected
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: kyc_analyst
+  - trigger: sla_breach
+    channel: slack
+    audience: bsa_officer
+  outcome: customer onboarded with CDD file complete, risk rating assigned, accounts opened
+  requires: []
+  situation: business applies for banking relationship; analyst must verify business identity, collect beneficial ownership,
+    assess risk, and open accounts
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - beneficial ownership at >= 25% threshold collected and verified
+  - OFAC and adverse media screening cleared
+  - CDD risk rating assigned within 5 business days
+  - FinCEN CDD Rule certification on file
+  - EDD initiated for high-risk customers
+  title: Onboard a business banking customer (KYB/KYC)
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - GDPR
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - GDPR
+  data_capture:
+  - id: request_id
+    kind: text
+    label: Request ID
+    required: true
+    pii: false
+  - id: customer_id
+    kind: text
+    label: Customer ID
+    required: true
+    pii: true
+  - id: requestor_role
+    kind: enum
+    label: Requestor role
+    required: true
+    pii: false
+  - id: identity_verified
+    kind: boolean
+    label: Identity verified
+    required: true
+    pii: false
+  - id: withheld_fields
+    kind: textarea
+    label: Withheld fields and legal basis
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: aml_hold
+    condition: data includes active AML investigation material
+    handle: escalate
+  - id: authority_unclear
+    condition: requestor authority for beneficial owner data is unclear
+    handle: reject
+  - id: third_party_data
+    condition: export would disclose third-party personal data
+    handle: escalate
+  id: data_export
+  metrics:
+  - data_export_completion_days
+  - identity_verification_pass_rate
+  - withheld_field_rate
+  motivation: satisfy data portability rights while protecting banking secrecy, AML investigation integrity, and other customers'
+    confidential information
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: bsa_officer
+  outcome: data export record exists, identity is verified, approved data is delivered securely, and excluded records are
+    documented within 30 days
+  requires: []
+  situation: a business customer beneficial owner or authorized representative requests a portable copy of personal data held
+    for onboarding, KYC, and account servicing
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - request acknowledged within 5 business days
+  - requestor identity and authority verified before data extraction
+  - approved export delivered within 30 calendar days unless lawful extension is recorded
+  - all withheld fields logged with legal basis before closure
+  title: Export business customer personal data
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - GDPR
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: bsa_officer
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - GDPR
+  data_capture:
+  - id: request_id
+    kind: text
+    label: Request ID
+    required: true
+    pii: false
+  - id: customer_id
+    kind: text
+    label: Customer ID
+    required: true
+    pii: true
+  - id: records_requested
+    kind: textarea
+    label: Records requested for erasure
+    required: true
+    pii: false
+  - id: retention_hold
+    kind: boolean
+    label: Retention hold applies
+    required: true
+    pii: false
+  - id: legal_basis
+    kind: textarea
+    label: Legal basis for retention
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: aml_retention_required
+    condition: BSA/AML retention period remains active
+    handle: escalate
+  - id: open_dispute
+    condition: customer has open dispute, investigation, or litigation hold
+    handle: escalate
+  - id: shared_beneficial_owner
+    condition: beneficial owner data belongs to multiple active customers
+    handle: branch
+    branch_to: retention_review
+  id: data_erasure
+  metrics:
+  - erasure_completion_days
+  - retention_exception_rate
+  - records_deleted_count
+  motivation: honor erasure rights where permitted while preserving records that banking law requires the institution to retain
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: rejected
+    channel: email
+    audience: applicant
+  - trigger: sla_breach
+    channel: slack
+    audience: bsa_officer
+  outcome: erasure decision record exists, eligible data is deleted, retained data is justified, and requester notice is sent
+    within 30 days
+  requires: []
+  situation: a business customer beneficial owner or representative requests deletion of personal data that may overlap with
+    statutory banking retention, AML, tax, or litigation obligations
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - request acknowledged within 5 business days
+  - retention conflicts reviewed against AML, tax, and litigation holds before deletion
+  - eligible records deleted or anonymized within 30 calendar days
+  - retained records documented with legal basis and next review date
+  title: Evaluate business customer data erasure request
+  version: 1.0.0
+- actor:
+    role: kyc_analyst
+  annotations:
+    compliance_detail:
+    - GDPR
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: kyc_analyst
+    policy: 1_of_1
+  compliance:
+  - GDPR
+  data_capture:
+  - id: customer_id
+    kind: text
+    label: Customer ID
+    required: true
+    pii: true
+  - id: notice_version
+    kind: text
+    label: Privacy notice version
+    required: true
+    pii: false
+  - id: mandatory_acknowledged
+    kind: boolean
+    label: Mandatory acknowledgement captured
+    required: true
+    pii: false
+  - id: marketing_consent
+    kind: boolean
+    label: Marketing consent
+    required: true
+    pii: false
+  - id: withdrawal_date
+    kind: date
+    label: Withdrawal date
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: notice_version_outdated
+    condition: privacy notice version is superseded before account activation
+    handle: branch
+    branch_to: notice_refresh
+  - id: mandatory_ack_missing
+    condition: mandatory_acknowledged = false
+    handle: reject
+  - id: withdrawal_received
+    condition: customer withdraws optional consent
+    handle: branch
+    branch_to: preference_update
+  id: consent_capture
+  metrics:
+  - consent_completion_rate
+  - notice_refresh_rate
+  - optional_consent_withdrawal_time_hours
+  motivation: establish lawful processing evidence while giving customers clear choices about optional communications and
+    data uses
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: kyc_analyst
+  outcome: consent record exists, required notices are delivered, optional choices are recorded, and account activation is
+    blocked until mandatory acknowledgements are complete
+  requires: []
+  situation: business customer onboarding or relationship update requires privacy notices, processing purposes, marketing
+    choices, and beneficial-owner data-use acknowledgements to be captured before account activation
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - privacy notice delivered before personal data processing beyond initial intake
+  - mandatory processing acknowledgement captured for 100% of beneficial owners before account activation
+  - optional marketing consent recorded separately from required banking processing
+  - consent withdrawal applied within 2 business days for optional processing
+  title: Capture business customer privacy consent
+  version: 1.0.0
+- actor:
+    role: compliance_officer
+  annotations:
+    compliance_detail:
+    - GDPR
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: compliance_officer
+    policy: 1_of_1
+  - role: bsa_officer
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - GDPR
+  data_capture:
+  - id: incident_id
+    kind: text
+    label: Incident ID
+    required: true
+    pii: false
+  - id: affected_customers
+    kind: number
+    label: Affected customers
+    required: true
+    pii: false
+  - id: data_categories
+    kind: textarea
+    label: Data categories affected
+    required: true
+    pii: false
+  - id: reportable
+    kind: boolean
+    label: Reportable breach
+    required: true
+    pii: false
+  - id: authority_notice_ref
+    kind: text
+    label: Authority notice reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: cross_border_breach
+    condition: affected customers span multiple EU supervisory authorities
+    handle: escalate
+  - id: aml_investigation_overlap
+    condition: breach evidence overlaps active AML investigation
+    handle: escalate
+  - id: deadline_under_12h
+    condition: hours_to_authority_deadline < 12
+    handle: escalate
+  id: breach_notification
+  metrics:
+  - breach_assessment_time_hours
+  - authority_notification_on_time_rate
+  - customer_notice_completion_rate
+  motivation: contain harm, meet supervisory authority deadlines, notify impacted customers where required, and preserve a
+    defensible breach record
+  notifications:
+  - trigger: state_enter
+    channel: slack
+    audience: bsa_officer
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: slack
+    audience: compliance_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: bsa_officer
+  outcome: breach notification record exists, severity decision is recorded, authority notice is submitted within 72 hours
+    when required, and customer notices are sent within deadline
+  requires: []
+  situation: a confirmed or suspected breach affects business customer personal data, beneficial ownership records, account
+    documents, or onboarding evidence
+  sla:
+    warn_pct: 70
+    breach_seconds: 259200
+  success_criteria:
+  - breach severity assessed within 24 hours of confirmation
+  - supervisory authority notice submitted within 72 hours when reportable
+  - affected customer notices sent within statutory deadline
+  - containment and remediation evidence retained before closure
+  title: Notify business customer data breach
+  version: 1.0.0
+- actor:
+    role: dispute_analyst
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: dispute_supervisor
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: customer_account
+    kind: text
+    label: Customer account
+    required: true
+    pii: false
+  - id: disputed_amount
+    kind: money
+    label: Disputed amount
+    required: true
+    pii: false
+  - id: transaction_date
+    kind: date
+    label: Transaction date
+    required: true
+    pii: false
+  - id: merchant_name
+    kind: text
+    label: Merchant name
+    required: false
+    pii: false
+  - id: dispute_reason
+    kind: enum
+    label: Dispute reason code
+    required: true
+    pii: false
+  - id: customer_statement
+    kind: textarea
+    label: Customer statement
+    required: true
+    pii: false
+  - id: provisional_credit
+    kind: money
+    label: Provisional credit amount
+    required: false
+    pii: false
+  - id: resolution
+    kind: enum
+    label: Dispute resolution
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: reg_e_deadline
+    condition: days_since_transaction > 40
+    handle: escalate
+  - id: fraud_confirmed
+    condition: transaction_type = unauthorized_fraud
+    handle: branch
+    branch_to: fraud_case
+  - id: chargeback_expired
+    condition: network_chargeback_window_expired = true
+    handle: branch
+    branch_to: bank_loss_write_off
+  id: handle_dispute
+  metrics:
+  - dispute_resolution_time
+  - provisional_credit_timeliness
+  - chargeback_recovery_rate
+  - reg_e_compliance_pct
+  motivation: resolve disputes fairly within statutory deadlines to avoid regulatory penalties and preserve customer trust
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: rejected
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: dispute_analyst
+  - trigger: sla_breach
+    channel: slack
+    audience: branch_manager
+  outcome: dispute resolved, final credit or debit posted, chargeback filed with network if warranted, Reg E/Z notice sent
+  requires: []
+  situation: customer disputes a transaction (card, ACH, wire); analyst must investigate, determine validity, apply provisional
+    credit, and resolve within Reg E/Z timeframes
+  sla:
+    warn_pct: 75
+    breach_seconds: 3456000
+  success_criteria:
+  - provisional credit applied within 5 business days for Reg E (10 for new accounts)
+  - investigation completed within 45 business days
+  - final determination letter sent within 3 business days of resolution
+  - chargeback filed within network time limits
+  title: Handle customer payment dispute
+  version: 1.0.0
+- actor:
+    role: operations_specialist
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals: []
+  compliance:
+  - SOX
+  data_capture:
+  - id: account_number
+    kind: text
+    label: Account number
+    required: true
+    pii: false
+  - id: transaction_amount
+    kind: money
+    label: Transaction amount
+    required: true
+    pii: false
+  - id: available_balance
+    kind: money
+    label: Available balance
+    required: true
+    pii: false
+  - id: overdraft_opt_in
+    kind: boolean
+    label: Overdraft opt-in status
+    required: true
+    pii: false
+  - id: linked_account
+    kind: text
+    label: Linked account for sweep
+    required: false
+    pii: false
+  - id: fee_amount
+    kind: money
+    label: Overdraft fee
+    required: false
+    pii: false
+  - id: decision
+    kind: enum
+    label: Approve/decline
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: not_opted_in
+    condition: overdraft_opt_in = false AND transaction_type = atm_or_debit
+    handle: reject
+  - id: daily_cap_reached
+    condition: daily_od_fee_total >= daily_fee_cap
+    handle: branch
+    branch_to: waive_fee
+  - id: extended_overdraft
+    condition: days_overdrawn > 5
+    handle: branch
+    branch_to: extended_od_fee
+  id: manage_overdraft
+  metrics:
+  - overdraft_fee_revenue
+  - opt_in_rate
+  - overdraft_decline_rate
+  - regulatory_finding_rate
+  motivation: maximize fee revenue within opt-in rules while preventing regulatory action for unauthorized overdraft fees
+  notifications:
+  - trigger: state_enter
+    channel: sms
+    audience: applicant
+  - trigger: approved
+    channel: sms
+    audience: applicant
+  - trigger: rejected
+    channel: sms
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: operations_specialist
+  outcome: transaction approved or declined per policy, fee assessed if applicable, customer notified, opt-in status confirmed
+  requires: []
+  situation: customer account balance would go negative; system must apply overdraft policy, optionally transfer from linked
+    account, assess fee, and notify customer
+  sla:
+    warn_pct: 90
+    breach_seconds: 300
+  success_criteria:
+  - opt-in status verified before assessing ATM/one-time debit overdraft fee
+  - continuous overdraft fee disclosed in advance per Reg E
+  - daily fee cap applied per account agreement
+  - linked account sweep attempted before overdraft
+  title: Manage overdraft authorization and fee assessment
+  version: 1.0.0
+- actor:
+    role: operations_specialist
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: branch_manager
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: account_number
+    kind: text
+    label: Account number
+    required: true
+    pii: false
+  - id: closure_reason
+    kind: enum
+    label: Closure reason
+    required: true
+    pii: false
+  - id: remaining_balance
+    kind: money
+    label: Remaining balance
+    required: true
+    pii: false
+  - id: disbursement_method
+    kind: enum
+    label: Disbursement method
+    required: true
+    pii: false
+  - id: open_items
+    kind: textarea
+    label: Open items checklist
+    required: true
+    pii: false
+  - id: for_cause
+    kind: boolean
+    label: Bank-initiated for cause
+    required: true
+    pii: false
+  data_sensitivity:
+  - PII
+  documents_required: []
+  edge_cases:
+  - id: negative_balance
+    condition: remaining_balance < 0
+    handle: branch
+    branch_to: collections
+  - id: for_cause_closure
+    condition: for_cause = true
+    handle: branch
+    branch_to: for_cause_review
+  - id: dormant_account
+    condition: last_customer_activity > dormancy_threshold
+    handle: branch
+    branch_to: escheatment
+  id: close_account
+  metrics:
+  - closure_cycle_time
+  - balance_disbursement_timeliness
+  - escheatment_compliance_rate
+  motivation: close account cleanly without residual liability, meet dormancy/escheatment rules, and preserve the customer
+    relationship if possible
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: operations_specialist
+  outcome: account closed, balance disbursed, 1099-INT issued if applicable, dormancy review completed
+  requires: []
+  situation: customer requests account closure or bank initiates for-cause closure; specialist must resolve open items, issue
+    remaining balance, and complete reporting
+  sla:
+    warn_pct: 80
+    breach_seconds: 432000
+  success_criteria:
+  - balance disbursed within 5 business days of closure
+  - all recurring transactions cancelled before closure date
+  - dormancy review and unclaimed property report filed if applicable
+  - 1099-INT prepared for interest-bearing accounts
+  title: Process account closure
+  version: 1.0.0
+- actor:
+    role: aml_analyst
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: bsa_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: alert_id
+    kind: text
+    label: Alert ID
+    required: true
+    pii: false
+  - id: alert_type
+    kind: enum
+    label: Alert scenario type
+    required: true
+    pii: false
+  - id: subject_account
+    kind: text
+    label: Subject account
+    required: true
+    pii: false
+  - id: transaction_summary
+    kind: textarea
+    label: Transaction summary
+    required: true
+    pii: false
+  - id: risk_score
+    kind: number
+    label: Model risk score
+    required: true
+    pii: false
+  - id: disposition
+    kind: enum
+    label: Disposition
+    required: true
+    pii: false
+  - id: narrative
+    kind: textarea
+    label: Analyst narrative
+    required: true
+    pii: false
+  - id: sar_reference
+    kind: text
+    label: SAR reference (if filed)
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: tipping_off_risk
+    condition: customer_contacted_about_alert = true
+    handle: escalate
+  - id: law_enforcement_request
+    condition: leo_request_311_received = true
+    handle: branch
+    branch_to: leo_response
+  - id: batch_pattern
+    condition: alert_linked_to_prior_sar = true
+    handle: escalate
+  id: handle_aml_alert
+  metrics:
+  - alert_closure_rate
+  - true_positive_rate
+  - sar_filing_timeliness
+  - false_positive_rate
+  motivation: identify and report suspicious activity to FinCEN while minimizing false positive burden
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: aml_analyst
+  - trigger: approved
+    channel: in_app
+    audience: aml_analyst
+  - trigger: sla_warn
+    channel: in_app
+    audience: aml_analyst
+  - trigger: sla_breach
+    channel: slack
+    audience: bsa_officer
+  outcome: alert closed as false positive with documentation, or SAR filing initiated with 30-day completion
+  requires: []
+  situation: transaction monitoring system generates an AML alert; analyst must review, gather evidence, determine true positive
+    or dismiss, and escalate to SAR if warranted
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - alert reviewed within 5 business days of generation
+  - true positive escalated to BSA officer within 24 hours
+  - SAR filed within 30 days of determination
+  - documentation of disposition retained for 5 years
+  title: Investigate AML transaction monitoring alert
+  version: 1.0.0
+- actor:
+    role: trade_finance_specialist
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: trade_finance_specialist
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: applicant_name
+    kind: text
+    label: Applicant name
+    required: true
+    pii: true
+  - id: beneficiary_name
+    kind: text
+    label: Beneficiary name
+    required: true
+    pii: true
+  - id: instrument_type
+    kind: enum
+    label: LC or BG
+    required: true
+    pii: false
+  - id: instrument_amount
+    kind: money
+    label: Instrument amount
+    required: true
+    pii: false
+  - id: expiry_date
+    kind: date
+    label: Expiry date
+    required: true
+    pii: false
+  - id: underlying_contract
+    kind: file
+    label: Underlying contract
+    required: true
+    pii: false
+  - id: ofac_result
+    kind: text
+    label: OFAC screening result
+    required: true
+    pii: false
+  - id: swift_reference
+    kind: text
+    label: SWIFT reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: ofac_hit
+    condition: ofac_result = match
+    handle: reject
+  - id: credit_excess
+    condition: instrument_amount > available_credit_line
+    handle: escalate
+  - id: restricted_country
+    condition: country_risk_rating = high
+    handle: escalate
+  id: originate_trade_finance
+  metrics:
+  - instrument_issuance_time
+  - document_examination_accuracy
+  - fee_income_per_instrument
+  motivation: support customer trade activity, earn fee income, and limit bank exposure within credit appetite
+  notifications:
+  - trigger: state_enter
+    channel: email
+    audience: applicant
+  - trigger: approved
+    channel: email
+    audience: applicant
+  - trigger: sla_warn
+    channel: in_app
+    audience: trade_finance_specialist
+  - trigger: sla_breach
+    channel: slack
+    audience: cfo
+  outcome: LC or BG issued via SWIFT MT700/MT760, collateral booked, customer charged fees
+  requires: []
+  situation: corporate customer requests issuance of letter of credit or bank guarantee to support an import/export transaction;
+    specialist must assess credit, draft instrument, and issue via SWIFT
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - OFAC and sanctions screening on all parties before issuance
+  - credit limit verified before issuance
+  - UCP 600 / URDG 758 terms applied correctly
+  - SWIFT message authenticated and sent within 2 business days of approval
+  title: Originate trade finance transaction (LC/BG)
+  version: 1.0.0
+- actor:
+    role: treasury_analyst
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: cfo
+    policy: authority_tier
+    tier: 2
+  compliance:
+  - SOX
+  data_capture:
+  - id: trade_id
+    kind: text
+    label: Trade ID
+    required: true
+    pii: false
+  - id: security_isin
+    kind: text
+    label: Security ISIN
+    required: true
+    pii: false
+  - id: counterparty
+    kind: text
+    label: Counterparty
+    required: true
+    pii: false
+  - id: notional_amount
+    kind: money
+    label: Notional amount
+    required: true
+    pii: false
+  - id: settlement_date
+    kind: date
+    label: Settlement date
+    required: true
+    pii: false
+  - id: settlement_instruction
+    kind: text
+    label: Settlement instruction
+    required: true
+    pii: false
+  - id: settlement_ref
+    kind: text
+    label: Settlement reference
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: funding_shortfall
+    condition: nostro_balance < settlement_amount
+    handle: escalate
+  - id: fail_risk
+    condition: settlement_time > cutoff - 30min
+    handle: escalate
+  - id: counterparty_default
+    condition: counterparty_credit_event = true
+    handle: reject
+  id: settle_treasury
+  metrics:
+  - settlement_fail_rate
+  - nostro_reconciliation_time
+  - counterparty_confirmation_rate
+  motivation: achieve clean settlement to avoid fails charges, maintain liquidity ratios, and earn positive carry
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: treasury_analyst
+  - trigger: approved
+    channel: email
+    audience: treasury_analyst
+  - trigger: sla_warn
+    channel: in_app
+    audience: treasury_analyst
+  - trigger: sla_breach
+    channel: slack
+    audience: cfo
+  outcome: security delivered-vs-payment settled, confirmation archived, position updated in treasury system
+  requires: []
+  situation: treasury desk trades a security (T-bill, repo, swap); analyst must confirm trade details, ensure pre-settlement
+    funding, and settle via DTC/Fedwire Securities on value date
+  sla:
+    warn_pct: 85
+    breach_seconds: 86400
+  success_criteria:
+  - trade confirmed with counterparty before T+1 noon
+  - funding verified in nostro before settlement cutoff
+  - DTC/Fedwire settlement confirmed on value date
+  - FRTB risk data captured by EOD
+  title: Settle treasury/investment security transaction
+  version: 1.0.0
+- actor:
+    role: bsa_officer
+  annotations:
+    compliance_detail:
+    - SOX
+    data_sensitivity_detail:
+    - PII
+    - regulated
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: bsa_officer
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  compliance:
+  - SOX
+  data_capture:
+  - id: investigation_ref
+    kind: text
+    label: Investigation reference
+    required: true
+    pii: false
+  - id: subject_name
+    kind: text
+    label: Subject name
+    required: false
+    pii: true
+  - id: subject_account
+    kind: text
+    label: Subject account(s)
+    required: true
+    pii: false
+  - id: suspicious_activity
+    kind: textarea
+    label: SAR narrative
+    required: true
+    pii: false
+  - id: amount_involved
+    kind: money
+    label: Dollar amount involved
+    required: true
+    pii: false
+  - id: activity_start
+    kind: date
+    label: Activity start date
+    required: true
+    pii: false
+  - id: activity_end
+    kind: date
+    label: Activity end date
+    required: true
+    pii: false
+  - id: fincen_confirmation
+    kind: text
+    label: 'FinCEN confirmation #'
+    required: false
+    pii: false
+  data_sensitivity:
+  - PII
+  - regulated
+  documents_required: []
+  edge_cases:
+  - id: law_enforcement_request
+    condition: leo_section_314a_request = true
+    handle: escalate
+  - id: continuation_sar
+    condition: activity_ongoing_at_90_days = true
+    handle: branch
+    branch_to: continuation_sar
+  - id: voluntary_disclosure
+    condition: bank_self_reports_compliance_failure
+    handle: escalate
+  id: file_sar
+  metrics:
+  - sar_filing_timeliness
+  - sar_quality_score
+  - continuation_sar_rate
+  - false_positive_sar_rate
+  motivation: fulfill legal reporting obligation, protect bank from criminal liability, and contribute to law enforcement
+    investigations
+  notifications:
+  - trigger: state_enter
+    channel: in_app
+    audience: bsa_officer
+  - trigger: approved
+    channel: in_app
+    audience: bsa_officer
+  - trigger: sla_warn
+    channel: in_app
+    audience: bsa_officer
+  - trigger: sla_breach
+    channel: slack
+    audience: bsa_officer
+  outcome: SAR filed on FinCEN BSA E-Filing system, confirmation archived, subject file updated without tipping off
+  requires: []
+  situation: AML investigation concludes suspicious activity; BSA officer must prepare, review, and electronically file SAR
+    with FinCEN within mandatory timeframes
+  sla:
+    warn_pct: 80
+    breach_seconds: 2592000
+  success_criteria:
+  - SAR filed within 30 days of initial suspicious activity determination (60 if suspect unknown)
+  - narrative meets FinCEN 'five Ws' standard
+  - continuation SAR filed if activity continues beyond 90 days
+  - SAR and supporting documentation retained for 5 years
+  - subject account not tipped off about filing
+  title: File Suspicious Activity Report (SAR)
+  version: 1.0.0
+- actor:
+    role: mortgage_loan_officer
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: underwriter
+    policy: 1_of_1
+  - role: closing_officer
+    policy: 1_of_1
+  data_capture:
+  - id: loan_application_number
+    kind: text
+    label: Loan application number
+    required: true
+    pii: false
+  - id: borrower_name
+    kind: text
+    label: Borrower full name
+    required: true
+    pii: true
+  - id: property_address
+    kind: text
+    label: Property address
+    required: true
+    pii: false
+  - id: loan_amount
+    kind: money
+    label: Loan amount requested
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_mortgage_origination
+  metrics:
+  - mortgage_cycle_days
+  - pull_through_rate
+  motivation: close the loan within rate-lock period and RESPA/TRID disclosure deadlines
+  notifications:
+  - trigger: approved
+    channel: email
+    audience: borrower
+  - trigger: closed
+    channel: email
+    audience: borrower
+  outcome: loan closed and funded; HMDA data collected; loan sold or retained
+  requires: []
+  situation: retail borrower applies for home purchase or refinance; LO must take application, run credit, collect docs, order
+    appraisal, underwrite to GSE guidelines, satisfy conditions, and fund within RESPA timeline
+  sla:
+    warn_pct: 75
+    breach_seconds: 3888000
+  success_criteria:
+  - Loan Estimate delivered within 3 business days of application
+  - appraisal ordered within 3 days
+  - closing disclosure delivered 3 business days before closing
+  - HMDA data collected at origination
+  title: Originate residential mortgage loan
+  version: 1.0.0
+- actor:
+    role: credit_analyst
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: credit_officer
+    policy: 1_of_1
+  - role: credit_committee
+    policy: 1_of_1
+  data_capture:
+  - id: facility_id
+    kind: text
+    label: Facility ID
+    required: true
+    pii: false
+  - id: borrower_name
+    kind: text
+    label: Borrower name
+    required: true
+    pii: false
+  - id: current_rating
+    kind: text
+    label: Current risk rating
+    required: true
+    pii: false
+  - id: exposure_amount
+    kind: money
+    label: Total exposure amount
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_credit_facility_review
+  metrics:
+  - credit_review_cycle_days
+  - covenant_breach_detection_rate
+  motivation: detect credit deterioration early and maintain accurate risk ratings for capital adequacy
+  notifications:
+  - trigger: review_due
+    channel: email
+    audience: relationship_manager
+  - trigger: approved
+    channel: email
+    audience: relationship_manager
+  outcome: credit committee memo approved; risk rating updated; renewal executed or workout initiated
+  requires: []
+  situation: 'commercial credit facility requires annual review: financial statement spreading, covenant testing, risk rating
+    update, and credit committee memo before maturity or annual renewal'
+  sla:
+    warn_pct: 75
+    breach_seconds: 5184000
+  success_criteria:
+  - financial statements spread within 30 days of receipt
+  - covenant compliance tested
+  - risk rating updated in LOS
+  - credit committee memo approved
+  title: Conduct annual credit facility review
+  version: 1.0.0
+- actor:
+    role: fraud_operations_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: fraud_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: account_number
+    kind: text
+    label: Account number (masked)
+    required: true
+    pii: false
+  - id: check_number
+    kind: text
+    label: Check number
+    required: true
+    pii: false
+  - id: fraud_amount
+    kind: money
+    label: Fraud amount
+    required: true
+    pii: false
+  - id: fraud_type
+    kind: text
+    label: Fraud type (counterfeit/altered/forged)
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_check_fraud_claim
+  metrics:
+  - check_fraud_recovery_rate
+  - avg_investigation_days
+  motivation: recover funds and resolve liability under UCC within Reg E and UCC timeframes
+  notifications:
+  - trigger: investigation_complete
+    channel: email
+    audience: customer
+  outcome: fraud determined; funds recovered or loss taken; UCC claim filed if applicable
+  requires: []
+  situation: customer reports counterfeit or altered check; bank must freeze funds, conduct investigation under UCC Article
+    3, determine liability, and initiate recovery
+  sla:
+    warn_pct: 75
+    breach_seconds: 864000
+  success_criteria:
+  - funds frozen within 1 business day
+  - investigation completed within 10 business days
+  - UCC claim filed if bank error
+  - customer notified of outcome
+  title: Process check fraud claim
+  version: 1.0.0
+- actor:
+    role: personal_banker
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: personal_banker
+    policy: 1_of_1
+  data_capture:
+  - id: customer_name
+    kind: text
+    label: Customer full name
+    required: true
+    pii: true
+  - id: ssn_last4
+    kind: text
+    label: SSN last 4 digits
+    required: true
+    pii: true
+  - id: id_document_type
+    kind: text
+    label: ID document type
+    required: true
+    pii: false
+  - id: account_type
+    kind: text
+    label: Account type requested
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: onboard_retail_customer
+  metrics:
+  - cip_completion_rate
+  - avg_account_opening_minutes
+  motivation: open account compliantly within session while preventing identity fraud
+  notifications:
+  - trigger: approved
+    channel: email
+    audience: customer
+  - trigger: activated
+    channel: email
+    audience: customer
+  outcome: account opened; CIP documentation filed; online banking activated
+  requires: []
+  situation: individual opens checking or savings account; banker must verify identity under CIP, screen against OFAC/PEP
+    lists, collect beneficial ownership if business, and activate account in core banking system
+  sla:
+    warn_pct: 75
+    breach_seconds: 3600
+  success_criteria:
+  - identity verified through government-issued ID
+  - OFAC and PEP screening completed
+  - account opened in core system
+  - online banking credentials issued
+  title: Onboard retail deposit customer
+  version: 1.0.0
+- actor:
+    role: loan_operations_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: loan_operations_manager
+    policy: 1_of_1
+  data_capture:
+  - id: loan_id
+    kind: text
+    label: Loan ID
+    required: true
+    pii: false
+  - id: collateral_type
+    kind: text
+    label: Collateral type
+    required: true
+    pii: false
+  - id: collateral_value
+    kind: money
+    label: Collateral appraised value
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_collateral_perfection
+  metrics:
+  - lien_perfection_cycle_days
+  - collateral_monitoring_compliance_rate
+  motivation: maintain first-priority lien position throughout loan term to protect collateral value
+  notifications:
+  - trigger: perfected
+    channel: email
+    audience: relationship_manager
+  - trigger: insurance_expiring
+    channel: email
+    audience: borrower
+  outcome: UCC filed; lien recorded; collateral file complete; monitoring schedule set
+  requires: []
+  situation: commercial loan secured by real estate, equipment, or receivables requires UCC filing, deed of trust recording,
+    lien search, and ongoing perfection monitoring
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - UCC-1 filed within 5 days of closing
+  - deed of trust recorded within 10 days
+  - lien search updated
+  - insurance certificate on file and monitored
+  title: Perfect and manage loan collateral
+  version: 1.0.0
+- actor:
+    role: ach_operations_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: ach_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: trace_number
+    kind: text
+    label: ACH trace number
+    required: true
+    pii: false
+  - id: return_code
+    kind: text
+    label: NACHA return reason code
+    required: true
+    pii: false
+  - id: transaction_amount
+    kind: money
+    label: Transaction amount
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_ach_exception
+  metrics:
+  - ach_return_rate
+  - nacha_deadline_compliance_rate
+  motivation: resolve ACH exceptions within NACHA return windows to preserve settlement rights
+  notifications:
+  - trigger: processed
+    channel: email
+    audience: originator
+  outcome: return processed within NACHA deadline; customer account adjusted; exception documented
+  requires: []
+  situation: ACH item returned by RDFI or originated item disputed; must be processed within NACHA timeframes, ODFI notified,
+    customer debited or credited, and exception logged
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - return processed within NACHA return window
+  - customer account credited or debited
+  - ODFI notification sent
+  - exception logged in ACH system
+  title: Process ACH return and exception
+  version: 1.0.0
+- actor:
+    role: bsa_analyst
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: bsa_officer
+    policy: 1_of_1
+  data_capture:
+  - id: customer_id
+    kind: text
+    label: Customer ID
+    required: true
+    pii: false
+  - id: review_trigger
+    kind: text
+    label: Review trigger (periodic/event)
+    required: true
+    pii: false
+  - id: risk_rating
+    kind: text
+    label: Updated risk rating
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: conduct_bsa_cdd_review
+  metrics:
+  - cdd_refresh_timeliness_rate
+  - edd_escalation_rate
+  motivation: maintain current CDD and detect changes in customer risk profile before examiner review
+  notifications:
+  - trigger: edd_required
+    channel: email
+    audience: bsa_officer
+  - trigger: complete
+    channel: email
+    audience: relationship_manager
+  outcome: CDD refreshed; risk rating updated; EDD initiated if elevated; documentation filed
+  requires: []
+  situation: 'existing customer triggers periodic or event-driven CDD refresh: updated beneficial ownership, source of funds,
+    transaction profile review, and risk rating update'
+  sla:
+    warn_pct: 75
+    breach_seconds: 1296000
+  success_criteria:
+  - CDD review completed within policy timeframe
+  - beneficial ownership updated
+  - risk rating updated in system
+  - EDD initiated for elevated-risk customers
+  title: Conduct BSA Customer Due Diligence review
+  version: 1.0.0
+- actor:
+    role: international_payments_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: payments_supervisor
+    policy: 1_of_1
+  data_capture:
+  - id: payment_amount
+    kind: money
+    label: Payment amount
+    required: true
+    pii: false
+  - id: currency
+    kind: text
+    label: Currency
+    required: true
+    pii: false
+  - id: beneficiary_name
+    kind: text
+    label: Beneficiary name
+    required: true
+    pii: true
+  - id: beneficiary_bank_bic
+    kind: text
+    label: Beneficiary bank BIC
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_international_payment
+  metrics:
+  - payment_settlement_rate
+  - ofac_false_positive_rate
+  motivation: execute payment on value date while meeting OFAC screening and correspondent banking requirements
+  notifications:
+  - trigger: settled
+    channel: email
+    audience: customer
+  - trigger: ofac_hold
+    channel: email
+    audience: compliance_officer
+  outcome: payment settled on value date; SWIFT confirmation received; nostro reconciled
+  requires: []
+  situation: corporate customer initiates cross-border payment; specialist must OFAC screen beneficiary and intermediary banks,
+    select correspondent route, generate SWIFT MT103/MX pacs.008, and reconcile nostro account
+  sla:
+    warn_pct: 75
+    breach_seconds: 86400
+  success_criteria:
+  - OFAC screening completed before release
+  - SWIFT message generated correctly
+  - payment settled on value date
+  - nostro reconciled within T+1
+  title: Process cross-border payment (SWIFT/SEPA)
+  version: 1.0.0
+- actor:
+    role: compliance_director
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_compliance_officer
+    policy: 1_of_1
+  - role: board
+    policy: 1_of_1
+  data_capture:
+  - id: regulator
+    kind: text
+    label: Regulatory agency
+    required: true
+    pii: false
+  - id: exam_type
+    kind: text
+    label: Examination type
+    required: true
+    pii: false
+  - id: exam_start_date
+    kind: date
+    label: Examination start date
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_regulatory_exam_response
+  metrics:
+  - exam_response_timeliness_rate
+  - mra_closure_rate
+  motivation: demonstrate strong compliance culture and minimize examination findings
+  notifications:
+  - trigger: exam_received
+    channel: email
+    audience: executive_team
+  - trigger: finding_issued
+    channel: email
+    audience: board
+  outcome: all examiner requests responded to on time; findings documented; MRA action plan submitted
+  requires: []
+  situation: OCC or Fed examiner requests documents, transaction samples, and policies for examination; bank must triage requests,
+    gather materials, brief management, and submit response packages within examiner deadlines
+  sla:
+    warn_pct: 75
+    breach_seconds: 864000
+  success_criteria:
+  - initial document production within examiner deadline
+  - examiner meeting briefings prepared
+  - draft findings reviewed by legal
+  - MRA response plan approved by board
+  title: Manage regulatory examination response
+  version: 1.0.0
+- actor:
+    role: trade_finance_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: credit_officer
+    policy: 1_of_1
+  - role: trade_finance_manager
+    policy: 1_of_1
+  data_capture:
+  - id: lc_amount
+    kind: money
+    label: LC amount
+    required: true
+    pii: false
+  - id: currency
+    kind: text
+    label: Currency
+    required: true
+    pii: false
+  - id: beneficiary_name
+    kind: text
+    label: Beneficiary name
+    required: true
+    pii: false
+  - id: expiry_date
+    kind: date
+    label: LC expiry date
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_letter_of_credit
+  metrics:
+  - lc_issuance_cycle_days
+  - document_examination_compliance_rate
+  motivation: support customer trade without taking unauthorized credit risk; comply with UCP600
+  notifications:
+  - trigger: issued
+    channel: email
+    audience: customer
+  - trigger: documents_received
+    channel: email
+    audience: trade_finance_specialist
+  outcome: LC issued; documents examined; payment effected on compliant presentation
+  requires: []
+  situation: corporate customer requests LC for international trade; bank must review application, credit-approve, issue LC
+    via SWIFT MT700, manage document presentation under UCP600, and effect payment
+  sla:
+    warn_pct: 75
+    breach_seconds: 172800
+  success_criteria:
+  - LC issued within 2 business days of credit approval
+  - documents examined within 5 banking days
+  - compliant presentation paid on due date
+  - non-compliant presentation discrepancies communicated
+  title: Issue and manage commercial letter of credit
+  version: 1.0.0
+- actor:
+    role: treasurer
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_risk_officer
+    policy: 1_of_1
+  - role: alco_chair
+    policy: 1_of_1
+  data_capture:
+  - id: report_period
+    kind: text
+    label: Report period (quarter)
+    required: true
+    pii: false
+  - id: nii_sensitivity_bps
+    kind: text
+    label: NII sensitivity at +200bps (%)
+    required: true
+    pii: false
+  - id: eve_sensitivity_bps
+    kind: text
+    label: EVE sensitivity at +200bps (%)
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_interest_rate_risk
+  metrics:
+  - alco_report_timeliness
+  - irr_limit_breach_rate
+  motivation: ensure NII and EVE exposures are within board-approved risk appetite
+  notifications:
+  - trigger: limit_breach
+    channel: email
+    audience: cro
+  - trigger: alco_presented
+    channel: email
+    audience: board
+  outcome: ALCO report presented; limit breaches escalated; hedging action taken if required
+  requires: []
+  situation: 'quarterly ALCO requires IRR report: NII sensitivity simulation, EVE shock analysis, and comparison to internal
+    policy limits and regulatory guidance'
+  sla:
+    warn_pct: 75
+    breach_seconds: 1296000
+  success_criteria:
+  - NII sensitivity modeled for at least 6 rate scenarios
+  - EVE shock analysis completed
+  - results compared to policy limits
+  - ALCO presentation prepared and delivered
+  title: Manage interest rate risk (IRRBB)
+  version: 1.0.0
+- actor:
+    role: estate_services_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: estate_services_manager
+    policy: 1_of_1
+  data_capture:
+  - id: deceased_name
+    kind: text
+    label: Deceased customer name
+    required: true
+    pii: true
+  - id: date_of_death
+    kind: date
+    label: Date of death
+    required: true
+    pii: false
+  - id: account_numbers
+    kind: text
+    label: Account numbers
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: handle_deceased_customer_estate
+  metrics:
+  - estate_settlement_cycle_days
+  - escheatment_compliance_rate
+  motivation: settle estate account efficiently while complying with state probate and escheatment requirements
+  notifications:
+  - trigger: legal_rep_identified
+    channel: email
+    audience: estate_services_specialist
+  - trigger: closed
+    channel: mail
+    audience: legal_representative
+  outcome: estate settled; funds transferred to legal representative or escheated; accounts closed
+  requires: []
+  situation: customer dies leaving deposit accounts, safe deposit box, and/or loans; bank must verify death, identify legal
+    representative, inventory assets, process estate transfers or payoffs, and close accounts per state escheatment rules
+  sla:
+    warn_pct: 75
+    breach_seconds: 7776000
+  success_criteria:
+  - death verified within 5 days
+  - legal representative identified
+  - assets inventoried
+  - funds transferred or escheated within state timeframe
+  title: Handle deceased customer estate settlement
+  version: 1.0.0
+- actor:
+    role: fair_lending_analyst
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: chief_compliance_officer
+    policy: 1_of_1
+  - role: board_audit_committee
+    policy: 1_of_1
+  data_capture:
+  - id: review_year
+    kind: text
+    label: Review year
+    required: true
+    pii: false
+  - id: loan_products_reviewed
+    kind: textarea
+    label: Loan products reviewed
+    required: true
+    pii: false
+  - id: findings_summary
+    kind: textarea
+    label: Findings summary
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: conduct_fair_lending_review
+  metrics:
+  - fair_lending_finding_rate
+  - hmda_error_rate
+  motivation: detect fair lending risk before examination and demonstrate proactive compliance
+  notifications:
+  - trigger: complete
+    channel: email
+    audience: cco
+  outcome: analysis completed; findings documented; corrective actions initiated; management report filed
+  requires: []
+  situation: 'annual ECOA/FHA compliance review: disparate treatment analysis of loan decisions, pricing analysis by protected
+    class, redlining screen for CRA assessment areas, and HMDA data integrity check'
+  sla:
+    warn_pct: 75
+    breach_seconds: 7776000
+  success_criteria:
+  - disparate treatment analysis completed for all loan products
+  - pricing analysis by protected class completed
+  - redlining screen for all CRA assessment areas
+  - HMDA data validated and corrected
+  title: Conduct fair lending self-assessment
+  version: 1.0.0
+- actor:
+    role: sba_loan_officer
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: sba_credit_officer
+    policy: 1_of_1
+  - role: sba_closing_officer
+    policy: 1_of_1
+  data_capture:
+  - id: borrower_name
+    kind: text
+    label: Borrower name
+    required: true
+    pii: false
+  - id: loan_amount
+    kind: money
+    label: Loan amount requested
+    required: true
+    pii: false
+  - id: sba_program
+    kind: text
+    label: SBA program (7a/504/EIDL)
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_sba_loan
+  metrics:
+  - sba_approval_rate
+  - avg_sba_cycle_days
+  motivation: provide guaranteed financing to small business while meeting SBA program requirements
+  notifications:
+  - trigger: sba_authorized
+    channel: email
+    audience: borrower
+  - trigger: disbursed
+    channel: email
+    audience: borrower
+  outcome: SBA authorization issued; loan closed per SOP; funds disbursed; SBA loan number assigned
+  requires: []
+  situation: small business applies for SBA 7(a) or 504 loan; LO must submit application to SBA ETRAN, meet SBA eligibility
+    rules, obtain SBA authorization, close under SBA SOP requirements, and disburse
+  sla:
+    warn_pct: 75
+    breach_seconds: 5184000
+  success_criteria:
+  - SBA eligibility verified
+  - ETRAN submission complete
+  - SBA authorization received
+  - loan closed per current SOP
+  - disbursement reported to SBA
+  title: Process SBA-guaranteed loan
+  version: 1.0.0
+- actor:
+    role: unclaimed_property_coordinator
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: operations_manager
+    policy: 1_of_1
+  - role: compliance_officer
+    policy: 1_of_1
+  data_capture:
+  - id: state
+    kind: text
+    label: State
+    required: true
+    pii: false
+  - id: reporting_year
+    kind: text
+    label: Reporting year
+    required: true
+    pii: false
+  - id: account_count
+    kind: text
+    label: Number of dormant accounts
+    required: true
+    pii: false
+  - id: remittance_amount
+    kind: money
+    label: Total remittance amount
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_dormant_account_escheatment
+  metrics:
+  - escheatment_timeliness_rate
+  - dormant_account_identification_accuracy
+  motivation: comply with state unclaimed property laws and avoid regulatory penalty
+  notifications:
+  - trigger: notices_sent
+    channel: mail
+    audience: account_holder
+  - trigger: report_filed
+    channel: email
+    audience: compliance_officer
+  outcome: dormant accounts identified; notices sent; state report filed; funds remitted
+  requires: []
+  situation: accounts with no owner-generated activity for state-mandated dormancy period must be escheated; coordinator must
+    identify dormant accounts, send required notices, report to state, and remit funds
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - dormant accounts identified per state dormancy period
+  - due diligence notices sent
+  - state unclaimed property report filed on time
+  - funds remitted to state by deadline
+  title: Manage dormant account and unclaimed property
+  version: 1.0.0
+- actor:
+    role: loss_mitigation_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: loss_mitigation_manager
+    policy: 1_of_1
+  - role: investor_servicer
+    policy: 1_of_1
+  data_capture:
+  - id: loan_number
+    kind: text
+    label: Loan number
+    required: true
+    pii: false
+  - id: borrower_name
+    kind: text
+    label: Borrower name
+    required: true
+    pii: true
+  - id: hardship_type
+    kind: text
+    label: Hardship type
+    required: true
+    pii: false
+  - id: current_payment
+    kind: money
+    label: Current monthly payment
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: process_loan_modification
+  metrics:
+  - modification_approval_rate
+  - re_default_rate
+  motivation: prevent avoidable foreclosure while recovering maximum NPV for investor
+  notifications:
+  - trigger: modification_approved
+    channel: mail
+    audience: borrower
+  - trigger: trial_payment_due
+    channel: email
+    audience: borrower
+  outcome: modification approved and executed; trial period started; terms documented
+  requires: []
+  situation: distressed borrower requests loan modification, forbearance, or short sale approval; specialist must evaluate
+    financial hardship, underwrite modification terms, obtain investor approval, execute modification agreement
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - hardship verified with documentation
+  - NPV analysis completed
+  - investor approval obtained
+  - modification agreement executed
+  - trial period payments tracked
+  title: Process loan modification or forbearance
+  version: 1.0.0
+- actor:
+    role: operational_risk_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: cro
+    policy: 1_of_1
+  data_capture:
+  - id: event_type
+    kind: text
+    label: OR event type (Basel category)
+    required: true
+    pii: false
+  - id: gross_loss
+    kind: money
+    label: Gross loss amount
+    required: true
+    pii: false
+  - id: recovery_amount
+    kind: money
+    label: Recovery amount
+    required: false
+    pii: false
+  - id: business_line
+    kind: text
+    label: Business line
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_operational_risk_event
+  metrics:
+  - or_event_capture_rate
+  - corrective_action_closure_rate
+  motivation: capture OR losses accurately for regulatory capital modeling and prevent recurrence
+  notifications:
+  - trigger: logged
+    channel: email
+    audience: operational_risk_manager
+  - trigger: regulatory_threshold_exceeded
+    channel: email
+    audience: cco
+  outcome: OR event logged; root cause identified; regulatory notification filed if required; corrective action implemented
+  requires: []
+  situation: material operational loss event triggers OR event logging, root cause analysis, loss quantification, regulatory
+    notification if threshold exceeded, and corrective action tracking
+  sla:
+    warn_pct: 75
+    breach_seconds: 259200
+  success_criteria:
+  - OR event logged within 3 days of discovery
+  - root cause analysis completed within 30 days
+  - regulatory notification filed if threshold exceeded
+  - corrective action plan implemented
+  title: Manage operational risk loss event
+  version: 1.0.0
+- actor:
+    role: capital_planning_analyst
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: cfo
+    policy: 1_of_1
+  - role: cro
+    policy: 1_of_1
+  - role: board
+    policy: 1_of_1
+  data_capture:
+  - id: reporting_year
+    kind: text
+    label: DFAST reporting year
+    required: true
+    pii: false
+  - id: regulator
+    kind: text
+    label: Primary regulator (OCC/Fed/FDIC)
+    required: true
+    pii: false
+  - id: minimum_cet1_stressed
+    kind: text
+    label: Minimum CET1 ratio under stress (%)
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: conduct_stress_test_reporting
+  metrics:
+  - dfast_submission_timeliness
+  - stress_capital_ratio_above_minimum
+  motivation: demonstrate capital adequacy under stressed conditions and meet regulatory submission deadline
+  notifications:
+  - trigger: submitted
+    channel: email
+    audience: regulator
+  - trigger: results_complete
+    channel: email
+    audience: board
+  outcome: DFAST results submitted on time; capital ratios under all scenarios above minimums
+  requires: []
+  situation: annual DFAST submission requires designing severely adverse macro scenarios, running credit loss models across
+    loan portfolios, projecting NII and expenses, and submitting results to OCC/Fed
+  sla:
+    warn_pct: 75
+    breach_seconds: 2592000
+  success_criteria:
+  - all scenarios modeled per regulatory guidance
+  - credit loss models run for all portfolios
+  - capital ratios calculated for all 9 quarters
+  - submission completed on or before deadline
+  title: Conduct regulatory stress test (DFAST/CCAR)
+  version: 1.0.0
+- actor:
+    role: card_operations_specialist
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: card_operations_manager
+    policy: 1_of_1
+  data_capture:
+  - id: customer_name
+    kind: text
+    label: Customer name
+    required: true
+    pii: true
+  - id: credit_limit
+    kind: money
+    label: Approved credit limit
+    required: true
+    pii: false
+  - id: card_product
+    kind: text
+    label: Card product
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_credit_card_issuance
+  metrics:
+  - card_issuance_cycle_days
+  - activation_rate
+  motivation: activate card-holder quickly to capture interchange revenue and deepen customer relationship
+  notifications:
+  - trigger: card_mailed
+    channel: email
+    audience: customer
+  - trigger: activated
+    channel: email
+    audience: customer
+  outcome: card issued and activated; credit limit set; rewards enrolled; first statement generated
+  requires: []
+  situation: approved credit card applicant must receive a card, activate it, set initial credit limit, and be enrolled in
+    rewards program; ongoing management includes limit increases and delinquency management
+  sla:
+    warn_pct: 75
+    breach_seconds: 432000
+  success_criteria:
+  - card mailed within 5 business days of approval
+  - activation enabled via phone or online
+  - credit limit set per underwriting
+  - rewards program enrolled
+  - first statement generated on cycle date
+  title: Issue and manage credit card account
+  version: 1.0.0
+- actor:
+    role: loan_operations_manager
+  annotations:
+    stages:
+    - name: discover
+    - name: execute
+    - name: error_handle
+    - name: report
+    - name: audit
+  approvals:
+  - role: loan_operations_manager
+    policy: 1_of_1
+  - role: legal_counsel
+    policy: 1_of_1
+  data_capture:
+  - id: portfolio_segment
+    kind: text
+    label: Portfolio segment
+    required: true
+    pii: false
+  - id: loan_count
+    kind: text
+    label: Number of affected loans
+    required: true
+    pii: false
+  - id: transition_date
+    kind: date
+    label: SOFR transition date
+    required: true
+    pii: false
+  documents_required: []
+  edge_cases: []
+  id: manage_libor_sofr_transition
+  metrics:
+  - sofr_transition_completion_rate
+  - customer_consent_rate
+  motivation: complete IBOR transition before contractual fallback trigger while minimizing customer friction
+  notifications:
+  - trigger: amendment_sent
+    channel: mail
+    audience: borrower
+  - trigger: transition_complete
+    channel: email
+    audience: loan_operations_manager
+  outcome: all affected loans amended; customer consents obtained; system rate indices updated
+  requires: []
+  situation: legacy floating-rate loans referencing LIBOR must be amended to SOFR-based fallback rates; operations must identify
+    affected loans, prepare amendment letters, obtain customer consent, and update core system rate indices
+  sla:
+    warn_pct: 75
+    breach_seconds: 5184000
+  success_criteria:
+  - all LIBOR-referencing loans identified
+  - amendment letters sent to all borrowers
+  - customer consent rate tracked
+  - core system indices updated before transition date
+  title: Manage LIBOR-to-SOFR loan transition
+  version: 1.0.0

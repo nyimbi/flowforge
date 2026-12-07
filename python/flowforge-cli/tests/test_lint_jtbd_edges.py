@@ -168,3 +168,30 @@ def test_print_report_counts_by_severity(severity: str, capsys) -> None:
 	)
 	_print_report(Path("spec.json"), report)
 	assert "r" in capsys.readouterr().out
+
+
+def test_lint_reads_stages_from_canonical_annotations():
+	"""Canonical JtbdSpec has no stages field; migrated stages live in annotations."""
+	from flowforge_cli.commands.jtbd_lint import _adapt_to_lint_bundle
+
+	bundle = {
+		"project": {"name": "baseline"},
+		"shared": {"roles": ["user"]},
+		"jtbds": [{
+			"id": "job",
+			"actor": {"role": "user"},
+			"annotations": {
+				"stages": [
+					{"name": "discover"},
+					{"name": "execute"},
+					{"name": "error_handle"},
+					{"name": "report"},
+					{"name": "audit"},
+				],
+			},
+		}],
+	}
+	adapted = _adapt_to_lint_bundle(bundle)
+	assert [stage["name"] for stage in adapted["jtbds"][0]["stages"]] == [
+		"discover", "execute", "error_handle", "report", "audit",
+	]
