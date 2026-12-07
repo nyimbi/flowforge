@@ -183,7 +183,7 @@ class McpToolClient:
             1 for item in notifications
             if item.get("method") == "notifications/tools/list_changed"
         )
-        self._transport.notifications = []
+        setattr(self._transport, "notifications", [])
         return count
 
     async def list_resources(self) -> list[McpResource]:
