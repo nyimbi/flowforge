@@ -20,7 +20,10 @@ export type BpmnNodeType =
 	| "adHocSubProcess"
 	| "transaction"
 	| "choreographyTask"
-	| "callChoreography";
+	| "callChoreography"
+	| "decisionTask"
+	| "businessRuleTask"
+	| "eventSubprocess";
 
 export interface BpmnNode {
 	id: string;

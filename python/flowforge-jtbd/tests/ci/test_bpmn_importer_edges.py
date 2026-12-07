@@ -231,3 +231,34 @@ def test_bare_lane_elements_are_read_when_the_document_has_no_namespace() -> Non
 	result = BpmnImporter().parse(xml)
 	assert result["metadata"]["lanes"] == ["finance"]
 	assert _state(result, "start")["swimlane"] == "finance"
+
+
+def test_advanced_bpmn_constructs_map_to_executable_states():
+    from flowforge_jtbd.importers.bpmn import BpmnImporter
+
+    xml = '''<?xml version="1.0"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL">
+ <bpmn:process id="advanced" name="Advanced">
+  <bpmn:startEvent id="start"/>
+  <bpmn:decisionTask id="decision" decisionRef="dmn-claim"/>
+  <bpmn:subProcess id="event_sub" triggeredByEvent="true">
+   <bpmn:signalEventDefinition/>
+  </bpmn:subProcess>
+  <bpmn:boundaryEvent id="comp" attachedToRef="decision">
+   <bpmn:compensateEventDefinition/>
+  </bpmn:boundaryEvent>
+  <bpmn:endEvent id="end"/>
+  <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="decision"/>
+  <bpmn:sequenceFlow id="f2" sourceRef="decision" targetRef="end"/>
+ </bpmn:process>
+</bpmn:definitions>'''
+    result = BpmnImporter().parse(xml)
+    states = {state["name"]: state for state in result["states"]}
+    assert states["decision"]["kind"] == "automatic"
+    assert states["event_sub"]["kind"] == "signal_wait"
+    assert states["event_sub"]["signal_name"] == "signal_wait"
+    assert result["metadata"]["bpmn_decisions"]["decision"] == "dmn-claim"
+    assert any(
+        effect.get("compensation_kind") == "compensate_decision"
+        for transition in result["transitions"] for effect in transition.get("effects", [])
+    ) or "comp" in states

@@ -8,6 +8,7 @@ const NODE_TAGS: BpmnNodeType[] = [
 	"subProcess", "callActivity", "exclusiveGateway", "parallelGateway",
 	"inclusiveGateway", "eventBasedGateway", "complexGateway",
 	"adHocSubProcess", "transaction", "choreographyTask", "callChoreography",
+	"decisionTask", "businessRuleTask",
 ];
 
 function attr(tag: string, key: string): string | undefined {
@@ -43,7 +44,9 @@ export function parseBpmn(xml: string): BpmnModel {
 		for (const element of elements(xml, tag)) {
 			const id = attr(element, "id");
 			if (!id) continue;
-			const node: BpmnNode = { id, type: tag, name: decode(attr(element, "name")) };
+			const triggered = tag === "subProcess" && attr(element, "triggeredByEvent") === "true";
+			const nodeType = triggered ? "eventSubprocess" : tag === "businessRuleTask" ? "decisionTask" : tag;
+			const node: BpmnNode = { id, type: nodeType, name: decode(attr(element, "name")) };
 			node.attachedToRef = attr(element, "attachedToRef");
 			const eventDef = elements(element, "timerEventDefinition")[0]
 				?? elements(element, "messageEventDefinition")[0]

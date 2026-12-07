@@ -102,3 +102,20 @@ describe("broad BPMN 2.0 support", () => {
 		});
 	});
 });
+
+describe("advanced BPMN executable mapping", () => {
+  it("maps decision tasks and event subprocesses", () => {
+    const xml = `<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL">
+      <bpmn:process id="p" name="Advanced">
+        <bpmn:decisionTask id="d1" name="Decide" decisionRef="dmn-1"/>
+        <bpmn:subProcess id="es1" triggeredByEvent="true">
+          <bpmn:signalEventDefinition/>
+        </bpmn:subProcess>
+      </bpmn:process>
+    </bpmn:definitions>`;
+    const model = parseBpmn(xml);
+    expect(model.nodes.map((n) => n.type).sort()).toEqual(["decisionTask", "eventSubprocess"]);
+    expect(model.nodes.find((n) => n.type === "eventSubprocess")?.eventDefinition).toBe("signal");
+    expect(checkFidelity(xml)).toEqual({ ok: true, unsupported: [] });
+  });
+});

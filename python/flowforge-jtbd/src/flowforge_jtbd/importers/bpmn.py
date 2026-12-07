@@ -225,6 +225,13 @@ class BpmnImporter:
 						"label": elem_name, "swimlane": swimlane,
 					}
 
+				elif tag in ("decisionTask", "businessRuleTask"):
+					elements[elem_id] = {
+						"tag": "decisionTask", "name": _clean_id(elem_id),
+						"label": elem_name, "swimlane": swimlane,
+						"dmn_decision_id": child.get("decisionRef") or elem_id,
+					}
+
 				elif tag in ("serviceTask", "scriptTask", "task", "callActivity"):
 					elements[elem_id] = {
 						"tag": "serviceTask", "name": _clean_id(elem_id),
@@ -232,9 +239,13 @@ class BpmnImporter:
 					}
 
 				elif tag in ("subProcess", "adHocSubProcess", "transaction"):
+					triggered = child.get("triggeredByEvent", "false").lower() == "true"
+					event_kind = _detect_event_kind(child) if triggered else None
 					elements[elem_id] = {
-						"tag": "subProcess", "name": _clean_id(elem_id),
-						"label": elem_name, "swimlane": swimlane,
+						"tag": "eventSubprocess" if triggered else "subProcess",
+						"name": _clean_id(elem_id), "label": elem_name,
+						"swimlane": swimlane,
+						"signal_name": event_kind if triggered else None,
 					}
 					# Recurse to collect inner flows (generates sub-transitions)
 					if depth < 2:
@@ -355,6 +366,10 @@ class BpmnImporter:
 				kind = "manual_review"
 			elif tag == "subProcess":
 				kind = "subworkflow"
+			elif tag == "eventSubprocess":
+				kind = "signal_wait"
+			elif tag == "decisionTask":
+				kind = "automatic"
 			elif tag == "parallelGateway":
 				kind = "parallel_join" if inc_count > 1 else "parallel_fork"
 			elif tag == "eventBasedGateway":
@@ -374,6 +389,8 @@ class BpmnImporter:
 				kind = "automatic"
 
 			state: dict[str, Any] = {"name": name, "kind": kind}
+			if tag == "eventSubprocess":
+				state["signal_name"] = elem.get("signal_name") or "signal"
 			if swimlane:
 				state["swimlane"] = swimlane
 
@@ -489,6 +506,10 @@ class BpmnImporter:
 				"boundary_events_count": len(boundary_events),
 				"message_flows_count": len(message_flows),
 				"lanes": sorted(set(lane_map.values())),
+				"bpmn_decisions": {
+					elem["name"]: elem["dmn_decision_id"]
+					for elem in elements.values() if elem["tag"] == "decisionTask"
+				},
 			},
 			"states": states,
 			"transitions": transitions,
