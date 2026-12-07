@@ -540,6 +540,17 @@ class JtbdProject(BaseModel):
     compliance: list[ComplianceRegime] = Field(default_factory=list)
     data_sensitivity: list[DataSensitivity] = Field(default_factory=list)
     annotations: dict[str, Any] = Field(default_factory=dict)
+    inherits: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _inheritance_refs(self) -> "JtbdProject":
+        import re
+
+        pattern = r"^[a-z][a-z0-9_]*@\d+\.\d+\.\d+:.+\.(?:json|ya?ml)$"
+        for reference in self.inherits:
+            if not re.match(pattern, reference):
+                raise ValueError(f"invalid inheritance reference: {reference}")
+        return self
 
 
 class JtbdShared(BaseModel):

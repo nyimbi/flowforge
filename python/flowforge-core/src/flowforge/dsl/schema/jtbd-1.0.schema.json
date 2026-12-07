@@ -1,504 +1,26 @@
 {
-  "$id": "https://flowforge.dev/schemas/jtbd-1.0.json",
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "JTBDBundle",
-  "type": "object",
-  "required": [
-    "project",
-    "jtbds"
-  ],
-  "additionalProperties": false,
-  "properties": {
-    "project": {
-      "type": "object",
-      "required": [
-        "name",
-        "package",
-        "domain"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "package": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
-        },
-        "domain": {
-          "type": "string"
-        },
-        "tenancy": {
-          "enum": [
-            "none",
-            "single",
-            "multi"
-          ],
-          "default": "single"
-        },
-        "languages": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "currencies": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "frontend_framework": {
-          "enum": [
-            "nextjs",
-            "remix",
-            "vite-react"
-          ],
-          "default": "nextjs"
-        },
-        "frontend": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "form_renderer": {
-              "enum": [
-                "skeleton",
-                "real"
-              ],
-              "default": "skeleton"
-            }
-          }
-        },
-        "idempotency": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "ttl_hours": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 8760
-            }
-          }
-        },
-        "lineage": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "retention_years": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 99
-            }
-          }
-        },
-        "design": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "primary": {
-              "type": "string",
-              "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?([0-9a-fA-F]{2})?$"
-            },
-            "accent": {
-              "type": "string",
-              "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?([0-9a-fA-F]{2})?$"
-            },
-            "font_family": {
-              "type": "string",
-              "minLength": 1
-            },
-            "density": {
-              "enum": [
-                "compact",
-                "comfortable"
-              ],
-              "default": "comfortable"
-            },
-            "radius_scale": {
-              "type": "number",
-              "minimum": 0.0,
-              "maximum": 4.0,
-              "default": 1.0
-            }
-          }
-        },
-        "data_sensitivity": {
-          "type": "array",
-          "description": "Bundle-level data sensitivity categories applicable to this project.",
-          "items": {
-            "enum": [
-              "PII",
-              "PHI",
-              "PCI",
-              "secrets",
-              "regulated"
-            ]
-          }
-        },
-        "compliance": {
-          "type": "array",
-          "description": "Bundle-level compliance regimes this project must satisfy.",
-          "items": {
-            "enum": [
-              "GDPR",
-              "SOX",
-              "HIPAA",
-              "PCI-DSS",
-              "ISO27001",
-              "SOC2",
-              "NIST-800-53",
-              "CCPA"
-            ]
-          }
-        },
-        "annotations": {
-          "type": "object",
-          "description": "Human and AI-assisted authoring notes for this project.",
-          "additionalProperties": true
-        }
-      }
-    },
-    "shared": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "roles": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "permissions": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "entities": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        }
-      }
-    },
-    "jtbds": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/$defs/jtbd"
-      }
-    }
-  },
   "$defs": {
-    "jtbd": {
-      "type": "object",
-      "required": [
-        "id",
-        "actor",
-        "situation",
-        "motivation",
-        "outcome",
-        "success_criteria"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
-        },
-        "title": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string",
-          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.-]+)?(\\+[A-Za-z0-9.-]+)?$",
-          "default": "1.0.0"
-        },
-        "status": {
-          "enum": [
-            "draft",
-            "in_review",
-            "published",
-            "deprecated",
-            "archived"
-          ],
-          "default": "draft"
-        },
-        "actor": {
-          "$ref": "#/$defs/actor"
-        },
-        "situation": {
-          "type": "string"
-        },
-        "motivation": {
-          "type": "string"
-        },
-        "outcome": {
-          "type": "string"
-        },
-        "success_criteria": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "type": "string"
-          }
-        },
-        "edge_cases": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/edge_case"
-          }
-        },
-        "data_capture": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/field"
-          }
-        },
-        "documents_required": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/doc_req"
-          }
-        },
-        "approvals": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/approval"
-          }
-        },
-        "sla": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "warn_pct": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 99
-            },
-            "breach_seconds": {
-              "type": "integer",
-              "minimum": 60
-            }
-          }
-        },
-        "notifications": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/notification"
-          }
-        },
-        "metrics": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "requires": {
-          "type": "array",
-          "description": "JTBD ids that must be available before this JTBD can run.",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*$"
-          }
-        },
-        "data_sensitivity": {
-          "type": "array",
-          "description": "Data sensitivity categories applicable to this JTBD (E-22).",
-          "items": {
-            "enum": [
-              "PII",
-              "PHI",
-              "PCI",
-              "secrets",
-              "regulated"
-            ]
-          }
-        },
-        "compliance": {
-          "type": "array",
-          "description": "Compliance regimes this JTBD must satisfy (E-22).",
-          "items": {
-            "enum": [
-              "GDPR",
-              "SOX",
-              "HIPAA",
-              "PCI-DSS",
-              "ISO27001",
-              "SOC2",
-              "NIST-800-53",
-              "CCPA"
-            ]
-          }
-        },
-        "annotations": {
-          "type": "object",
-          "description": "Human and AI-assisted authoring notes for this JTBD.",
-          "additionalProperties": true
-        }
-      }
-    },
     "actor": {
-      "type": "object",
-      "required": [
-        "role"
-      ],
       "additionalProperties": false,
       "properties": {
-        "role": {
-          "type": "string"
-        },
         "department": {
           "type": "string"
         },
         "external": {
-          "type": "boolean",
-          "default": false
-        }
-      }
-    },
-    "edge_case": {
-      "type": "object",
-      "required": [
-        "id",
-        "condition",
-        "handle"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "condition": {
-          "type": "string"
-        },
-        "handle": {
-          "enum": [
-            "branch",
-            "reject",
-            "escalate",
-            "compensate",
-            "loop"
-          ]
-        },
-        "branch_to": {
-          "type": "string"
-        }
-      }
-    },
-    "field": {
-      "type": "object",
-      "required": [
-        "id",
-        "kind",
-        "pii"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "kind": {
-          "enum": [
-            "text",
-            "number",
-            "money",
-            "date",
-            "datetime",
-            "enum",
-            "boolean",
-            "party_ref",
-            "document_ref",
-            "email",
-            "phone",
-            "address",
-            "textarea",
-            "signature",
-            "file"
-          ]
-        },
-        "label": {
-          "type": "string"
-        },
-        "required": {
-          "type": "boolean",
-          "default": false
-        },
-        "pii": {
+          "default": false,
           "type": "boolean"
         },
-        "validation": {
-          "type": "object",
-          "additionalProperties": true
-        },
-        "sensitivity": {
-          "type": "array",
-          "description": "Granular sensitivity tags for this field (superset of pii bool, E-22).",
-          "items": {
-            "enum": [
-              "PII",
-              "PHI",
-              "PCI",
-              "secrets",
-              "regulated"
-            ]
-          }
-        }
-      }
-    },
-    "doc_req": {
-      "type": "object",
-      "required": [
-        "kind"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "kind": {
-          "type": "string"
-        },
-        "min": {
-          "type": "integer",
-          "default": 1
-        },
-        "max": {
-          "type": "integer"
-        },
-        "freshness_days": {
-          "type": "integer"
-        },
-        "av_required": {
-          "type": "boolean",
-          "default": true
-        }
-      }
-    },
-    "approval": {
-      "type": "object",
-      "required": [
-        "role",
-        "policy"
-      ],
-      "additionalProperties": false,
-      "properties": {
         "role": {
           "type": "string"
-        },
-        "policy": {
-          "enum": [
-            "1_of_1",
-            "2_of_2",
-            "n_of_m",
-            "authority_tier"
-          ]
-        },
-        "n": {
-          "type": "integer"
-        },
-        "tier": {
-          "type": "integer"
         }
       },
+      "required": [
+        "role"
+      ],
+      "type": "object"
+    },
+    "approval": {
+      "additionalProperties": false,
       "oneOf": [
         {
           "properties": {
@@ -534,27 +56,300 @@
             }
           }
         }
-      ]
-    },
-    "notification": {
-      "type": "object",
-      "required": [
-        "trigger",
-        "channel",
-        "audience"
       ],
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "policy": {
+          "enum": [
+            "1_of_1",
+            "2_of_2",
+            "n_of_m",
+            "authority_tier"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "role",
+        "policy"
+      ],
+      "type": "object"
+    },
+    "doc_req": {
       "additionalProperties": false,
       "properties": {
-        "trigger": {
+        "av_required": {
+          "default": true,
+          "type": "boolean"
+        },
+        "freshness_days": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "min": {
+          "default": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "edge_case": {
+      "additionalProperties": false,
+      "properties": {
+        "branch_to": {
+          "type": "string"
+        },
+        "condition": {
+          "type": "string"
+        },
+        "handle": {
           "enum": [
-            "state_enter",
-            "state_exit",
-            "sla_warn",
-            "sla_breach",
-            "approved",
-            "rejected",
-            "escalated"
+            "branch",
+            "reject",
+            "escalate",
+            "compensate",
+            "loop"
           ]
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "condition",
+        "handle"
+      ],
+      "type": "object"
+    },
+    "field": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "text",
+            "number",
+            "money",
+            "date",
+            "datetime",
+            "enum",
+            "boolean",
+            "party_ref",
+            "document_ref",
+            "email",
+            "phone",
+            "address",
+            "textarea",
+            "signature",
+            "file"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "pii": {
+          "type": "boolean"
+        },
+        "required": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sensitivity": {
+          "description": "Granular sensitivity tags for this field (superset of pii bool, E-22).",
+          "items": {
+            "enum": [
+              "PII",
+              "PHI",
+              "PCI",
+              "secrets",
+              "regulated"
+            ]
+          },
+          "type": "array"
+        },
+        "validation": {
+          "additionalProperties": true,
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "pii"
+      ],
+      "type": "object"
+    },
+    "jtbd": {
+      "additionalProperties": false,
+      "properties": {
+        "actor": {
+          "$ref": "#/$defs/actor"
+        },
+        "annotations": {
+          "additionalProperties": true,
+          "description": "Human and AI-assisted authoring notes for this JTBD.",
+          "type": "object"
+        },
+        "approvals": {
+          "items": {
+            "$ref": "#/$defs/approval"
+          },
+          "type": "array"
+        },
+        "compliance": {
+          "description": "Compliance regimes this JTBD must satisfy (E-22).",
+          "items": {
+            "enum": [
+              "GDPR",
+              "SOX",
+              "HIPAA",
+              "PCI-DSS",
+              "ISO27001",
+              "SOC2",
+              "NIST-800-53",
+              "CCPA"
+            ]
+          },
+          "type": "array"
+        },
+        "data_capture": {
+          "items": {
+            "$ref": "#/$defs/field"
+          },
+          "type": "array"
+        },
+        "data_sensitivity": {
+          "description": "Data sensitivity categories applicable to this JTBD (E-22).",
+          "items": {
+            "enum": [
+              "PII",
+              "PHI",
+              "PCI",
+              "secrets",
+              "regulated"
+            ]
+          },
+          "type": "array"
+        },
+        "documents_required": {
+          "items": {
+            "$ref": "#/$defs/doc_req"
+          },
+          "type": "array"
+        },
+        "edge_cases": {
+          "items": {
+            "$ref": "#/$defs/edge_case"
+          },
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "type": "string"
+        },
+        "metrics": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "motivation": {
+          "type": "string"
+        },
+        "notifications": {
+          "items": {
+            "$ref": "#/$defs/notification"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "requires": {
+          "description": "JTBD ids that must be available before this JTBD can run.",
+          "items": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "situation": {
+          "type": "string"
+        },
+        "sla": {
+          "additionalProperties": false,
+          "properties": {
+            "breach_seconds": {
+              "minimum": 60,
+              "type": "integer"
+            },
+            "warn_pct": {
+              "maximum": 99,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "status": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "in_review",
+            "published",
+            "deprecated",
+            "archived"
+          ]
+        },
+        "success_criteria": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        },
+        "version": {
+          "default": "1.0.0",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(-[A-Za-z0-9.-]+)?(\\+[A-Za-z0-9.-]+)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "actor",
+        "situation",
+        "motivation",
+        "outcome",
+        "success_criteria"
+      ],
+      "type": "object"
+    },
+    "notification": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "type": "string"
         },
         "channel": {
           "enum": [
@@ -565,10 +360,215 @@
             "in_app"
           ]
         },
-        "audience": {
-          "type": "string"
+        "trigger": {
+          "enum": [
+            "state_enter",
+            "state_exit",
+            "sla_warn",
+            "sla_breach",
+            "approved",
+            "rejected",
+            "escalated"
+          ]
         }
-      }
+      },
+      "required": [
+        "trigger",
+        "channel",
+        "audience"
+      ],
+      "type": "object"
     }
-  }
+  },
+  "$id": "https://flowforge.dev/schemas/jtbd-1.0.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "jtbds": {
+      "items": {
+        "$ref": "#/$defs/jtbd"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "project": {
+      "additionalProperties": false,
+      "properties": {
+        "annotations": {
+          "additionalProperties": true,
+          "description": "Human and AI-assisted authoring notes for this project.",
+          "type": "object"
+        },
+        "compliance": {
+          "description": "Bundle-level compliance regimes this project must satisfy.",
+          "items": {
+            "enum": [
+              "GDPR",
+              "SOX",
+              "HIPAA",
+              "PCI-DSS",
+              "ISO27001",
+              "SOC2",
+              "NIST-800-53",
+              "CCPA"
+            ]
+          },
+          "type": "array"
+        },
+        "currencies": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "data_sensitivity": {
+          "description": "Bundle-level data sensitivity categories applicable to this project.",
+          "items": {
+            "enum": [
+              "PII",
+              "PHI",
+              "PCI",
+              "secrets",
+              "regulated"
+            ]
+          },
+          "type": "array"
+        },
+        "design": {
+          "additionalProperties": false,
+          "properties": {
+            "accent": {
+              "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            "density": {
+              "default": "comfortable",
+              "enum": [
+                "compact",
+                "comfortable"
+              ]
+            },
+            "font_family": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "primary": {
+              "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            "radius_scale": {
+              "default": 1.0,
+              "maximum": 4.0,
+              "minimum": 0.0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
+        "domain": {
+          "type": "string"
+        },
+        "frontend": {
+          "additionalProperties": false,
+          "properties": {
+            "form_renderer": {
+              "default": "skeleton",
+              "enum": [
+                "skeleton",
+                "real"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "frontend_framework": {
+          "default": "nextjs",
+          "enum": [
+            "nextjs",
+            "remix",
+            "vite-react"
+          ]
+        },
+        "idempotency": {
+          "additionalProperties": false,
+          "properties": {
+            "ttl_hours": {
+              "maximum": 8760,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "languages": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lineage": {
+          "additionalProperties": false,
+          "properties": {
+            "retention_years": {
+              "maximum": 99,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
+        "name": {
+          "type": "string"
+        },
+        "package": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "type": "string"
+        },
+        "tenancy": {
+          "default": "single",
+          "enum": [
+            "none",
+            "single",
+            "multi"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "package",
+        "domain"
+      ],
+      "type": "object"
+    },
+    "shared": {
+      "additionalProperties": false,
+      "properties": {
+        "entities": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "permissions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "project",
+    "jtbds"
+  ],
+  "title": "JTBDBundle",
+  "type": "object"
 }

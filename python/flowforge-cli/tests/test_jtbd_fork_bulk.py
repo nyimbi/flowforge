@@ -66,3 +66,28 @@ def test_cli_fork_all(tmp_path):
                                       "--tenant", "t1", "--out", str(tmp_path / "out")])
     assert result.exit_code == 0, result.output
     assert "forked 1 bundles" in result.output
+
+
+def test_replay_accepts_canonical_event_log(tmp_path):
+    from typer.testing import CliRunner
+
+    from flowforge.replay.event_log import export_event_log
+    from flowforge_cli.main import app
+
+    definition = {
+        "key": "d", "version": "1", "subject_kind": "s", "initial_state": "draft",
+        "states": [{"name": "draft", "kind": "automatic"},
+                   {"name": "done", "kind": "terminal_success"}],
+        "transitions": [{"id": "t1", "from_state": "draft", "to_state": "done", "event": "go"}],
+    }
+    def_path = tmp_path / "def.json"
+    def_path.write_text(json.dumps(definition))
+    log = export_event_log([{
+        "seq": 1, "event": "go", "from_state": "draft", "to_state": "done",
+        "occurred_at": "2026-01-01T00:00:00+00:00", "payload": {},
+    }], instance_id="i1", def_key="d", def_version="1")
+    log_path = tmp_path / "log.json"
+    log_path.write_text(json.dumps(log))
+    result = CliRunner().invoke(app, ["replay", "--def", str(def_path),
+                                      "--event-log", str(log_path)])
+    assert result.exit_code == 0, result.output

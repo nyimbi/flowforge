@@ -39,6 +39,7 @@ dependencies = [
 	"starlette>=0.40",
 	"pydantic>=2.5",
 	"jsonpatch>=1.33",
+	"strawberry-graphql[fastapi]>=0.250",
 ]
 
 [project.optional-dependencies]

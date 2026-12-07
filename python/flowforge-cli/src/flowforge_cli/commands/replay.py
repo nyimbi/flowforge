@@ -46,6 +46,10 @@ def replay_cmd(
 		help="Optional initial-context JSON/YAML fixture.",
 	),
 	instance_id: str | None = typer.Option(None, "--instance-id", help="Optional deterministic instance id."),
+	event_log: Path | None = typer.Option(
+		None, "--event-log", exists=True, dir_okay=False,
+		help="Canonical portable event-log document to replay.",
+	),
 ) -> None:
 	"""Replay events through the deterministic engine reconstructor."""
 
@@ -55,7 +59,20 @@ def replay_cmd(
 	try:
 		workflow = WorkflowDef.model_validate(load_structured(def_path))
 		initial_context = load_structured(context_path) if context_path is not None else None
-		replay_events = _load_events(event, events_file)
+		if event_log is not None:
+			from flowforge.replay.event_log import import_event_log, validate_event_log
+
+			document = load_structured(event_log)
+			validate_event_log(document)
+			replay_events: list[tuple[str, dict]] = []
+			import_event_log(
+				document, tenant_id="default",
+				insert=lambda **kwargs: replay_events.append(
+					(kwargs["event"], kwargs["payload"])
+				) is None or True,
+			)
+		else:
+			replay_events = _load_events(event, events_file)
 		instance = asyncio.run(
 			reconstruct(
 				workflow,
