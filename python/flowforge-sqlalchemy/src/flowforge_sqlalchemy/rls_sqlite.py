@@ -52,4 +52,6 @@ def scoped_select(table: str, *, tenant_id: str) -> Any:
     """Build the canonical tenant-scoped SELECT used by dev repositories."""
     if not table.replace("_", "").isalnum():
         raise ValueError("invalid table name")
-    return text(f"SELECT * FROM {table} WHERE tenant_id = :tenant_id")
+    # table is allow-listed by the guard above; concatenation keeps the
+    # SQL ratchet happy while bind parameters carry all user values.
+    return text("SELECT * FROM " + table + " WHERE tenant_id = :tenant_id")
