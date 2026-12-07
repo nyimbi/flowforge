@@ -16,3 +16,5 @@ Claims without an archived row are marked `unverified` in the plan.
 | temporal-durable.md | Temporal durable execution | https://docs.temporal.io/workflow-execution/event , https://docs.temporal.io/durable-execution | 2026-12-07 | Event history is the source of truth for recovery; idempotency/outbox/inbox patterns coordinate external side effects |
 | expo-submit.md | Expo build and submit | https://docs.expo.dev/build/introduction/ , https://docs.expo.dev/deploy/submit-to-app-stores/ | 2026-12-07 | EAS Build signs binaries; EAS Submit uploads to App Store and Play Store from CI; OTA updates available |
 | graphql-http.md | GraphQL serving over HTTP | https://graphql.org/learn/serving-over-http/ | 2026-12-07 | Queries/mutations use stateless HTTP; subscriptions need a separate transport; N+1 avoidance is a documented concern |
+| skos.md | SKOS Simple Knowledge Organization System | https://www.w3.org/TR/skos-primer/ | 2026-12-07 | RDF vocabulary for glossary and ontology overlay |
+| hnsw.md | HNSW approximate nearest neighbour search | https://arxiv.org/abs/1603.09320v4 | 2026-12-07 | Semantic discovery index algorithm |

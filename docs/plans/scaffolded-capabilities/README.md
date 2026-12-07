@@ -67,30 +67,38 @@ Apply these rules to every unit.
    Record outbox envelope `wf.timer.armed` with
    `body = {"instance_id": ..., "timer_kind": "hibernate", "wake_at": ...}`
    when `hibernate_seconds > 0`.
-3. Add `FireBlocked(reason="hibernate_pending", event=..., state=...)` for any
-   event other than `hibernate_wake` while `__hibernate__.status == "waiting"`.
-   Add `hibernate_pending` to `_KIND_TO_BLOCK_REASON` in `fire.py`.
-4. On `event == "hibernate_wake"`, verify
-   `now >= datetime.fromisoformat(__hibernate__.woken_at)`, set
-   `__hibernate__.status = "awake"`, emit `wf.timer.cancelled`, and let the
-   normal transition selection continue.
+3. The existing `engine/hibernate.py` already provides `begin_hibernate`
+   (writes `HibernationRecord` into `context["__hibernate__"]` and appends a
+   `hibernate:entered` history marker), `is_due_for_wake`, and
+   `WakeScheduler.check_hibernations`. Do not reimplement them. Add
+   `FireBlocked(reason="hibernate_pending", event=..., state=...)` for any
+   event other than `wake` while the record has a future `wake_at`. Add
+   `hibernate_pending` to `_KIND_TO_BLOCK_REASON` in `fire.py`.
+4. On `event == "wake"`, call `is_due_for_wake(instance, now=now)`. When true,
+   set `context["__hibernate__"]["woken_at"] = now.isoformat()` and let the
+   normal transition selection continue. The existing `WakeScheduler` fires
+   the `wake` event itself, so no new event name is introduced.
 5. For the `hibernate` *effect*, write the same metadata into context and emit
    the same envelope. Do not change the instance state. This keeps the effect
    a fire-and-forget suspension marker.
-6. Expose `WakeScheduler.check_hibernations(...)` in
-   `python/flowforge-scheduler/src/flowforge_scheduler/service.py` that claims
-   due instances with `FOR UPDATE SKIP LOCKED` and fires `hibernate_wake`,
-   mirroring `check_timers`.
+6. Add `check_hibernations` to
+   `python/flowforge-scheduler/src/flowforge_scheduler/service.py`: load
+   instances whose current state kind is `hibernate`, build
+   `HibernationCandidate` rows, and delegate to the existing
+   `WakeScheduler.check_hibernations(candidates, now=..., tenant_id=...)`.
+   The scheduler wrapper only does the DB read; the core class owns the fire
+   decision.
 7. Change the DSL reference state and effect tables from Rejected to Executes
-   and document `hibernate_wake` in Runtime behaviour.
+   and document the `wake` event and `hibernate_pending` block reason in
+   Runtime behaviour.
 
 **Named tests.**
 
 | Test id | Setup | Expected |
 |---|---|---|
 | `hibernate_state_executes` | `kind=hibernate`, `hibernate_seconds=60` | fire entry sets `__hibernate__.status=waiting`, emits `wf.timer.armed` |
-| `hibernate_zero_waits_for_event` | `hibernate_seconds=0` | no envelope; only `hibernate_wake` accepted |
-| `hibernate_early_wake_blocked` | wake before `woken_at` | `FireBlocked.reason == "hibernate_pending"` |
+| `hibernate_zero_waits_for_event` | `hibernate_seconds=0` | no envelope; only `wake` accepted |
+| `hibernate_early_wake_blocked` | wake before `wake_at` | `FireBlocked.reason == "hibernate_pending"` |
 | `hibernate_effect_marker` | transition with `hibernate` effect | context metadata set, state unchanged |
 | `hibernate_bad_field` | `hibernate_seconds` on automatic state | `ValidationError("hibernate_seconds only allowed on hibernate states")` |
 
@@ -258,32 +266,41 @@ arbitrary HTTP access.
 **Goal.** Remove `NotImplementedError` from the shipped Claude provider path.
 
 **Files.** `python/flowforge-jtbd/src/flowforge_jtbd/ports/llm.py`,
-`python/flowforge-jtbd/src/flowforge_jtbd/providers/llm_claude.py` (or the
-existing provider module), `python/flowforge-jtbd/tests/unit/test_ports_llm_claude.py`,
+`python/flowforge-jtbd/src/flowforge_jtbd/ports/llm_claude.py`,
+`python/flowforge-jtbd/src/flowforge_jtbd/ports/embedding_openai.py` (new),
+`python/flowforge-jtbd/tests/unit/test_ports_llm_claude.py`,
+`python/flowforge-jtbd/tests/unit/test_embedding_openai.py`,
 `docs/ai-design-assist.md`.
 
 **Algorithm.**
 
-1. Keep the `LlmProvider` protocol unchanged. Add
-   `LlmCapability(Enum)` with `GENERATE`, `EMBED`, `STREAM` and a
-   `supports(capability) -> bool` method on each adapter.
-2. Implement `embed` using the provider's embeddings endpoint with the model
-   `claude-embedding-3` (fixed). Validate the response vector is a non-empty
-   list of finite floats; otherwise raise `LlmProviderError("invalid embedding")`.
-3. Implement `stream_chat` as an async generator over server-sent events.
-   Yield each `text_delta`; on an error event raise
-   `LlmProviderError("stream failed: <status>")`. Guarantee the generator
-   closes the HTTP response in a `finally` block so tab-switch cancellation
-   cannot leak connections.
-4. Replace `test_embed_raises_not_implemented` with
-   `test_embed_returns_vector`, `test_embed_invalid_vector`,
-   `test_stream_chat_yields_deltas`, `test_stream_chat_error`,
-   `test_supports_capabilities`.
-5. Persist the adapter id alongside any embedding produced by callers; add
-   `embedding_adapter_id` to the recommendations record if one exists.
+1. Fact check: `LlmProviderClaude.stream_chat` is already implemented over
+   the Anthropic streaming context; do not rewrite it. `embed` is the only
+   unsupported method, and it correctly explains that Claude has no
+   first-party embedding API.
+2. Split the contract: add `EmbeddingProvider(Protocol)` in `ports/llm.py`
+   with `async def embed(self, text: str) -> list[float]` and
+   `embedding_model_id(self) -> str`. Leave `LlmProvider` unchanged so no
+   caller breaks. Add `LlmCapability(Enum)` with `GENERATE`, `EMBED`,
+   `STREAM` and a `supports_capability(cap) -> bool` method on every adapter.
+   Do not use `isinstance(provider, EmbeddingProvider)` for feature testing:
+   the Claude adapter still declares `embed`, so a runtime-checkable protocol
+   would report a false positive. `LlmProviderClaude.supports_capability(EMBED)`
+   returns `False`; the new OpenAI adapter returns `True` for `EMBED`.
+3. Implement `OpenAiEmbeddingProvider(model="text-embedding-3-small")` in
+   `ports/embedding_openai.py`. POST to the official embeddings endpoint,
+   validate a non-empty list of finite floats, and raise
+   `LlmProviderError("invalid embedding")` otherwise. The API key comes from
+   the environment, never from config files.
+4. Update the JTBD recommender to feature-test with `supports_embed` and to
+   persist `embedding_model_id` beside every vector. If no embedding provider
+   is configured, fall back to lexical matching over the JTBD id and title.
+5. Tests: `claude_stream_deltas`, `claude_stream_error`, `claude_no_embed_capability`,
+   `openai_embed_vector`, `openai_invalid_vector`, `recommender_lexical_fallback`,
+   `recommender_persists_model_id`.
 
-**Acceptance.** No shipped adapter raises `NotImplementedError`; the security
-audit's C-03 row is updated to closed with a test reference.
+**Acceptance.** The security audit C-03 row is closed with a test reference;
+no shipped provider claims an embedding capability it does not have.
 
 ### U08. Declare OCR extras and make the default extractor real
 
@@ -393,13 +410,11 @@ audit's C-03 row is updated to closed with a test reference.
    `event`, `surface`, `result`; emit histogram
    `flowforge_product_duration_ms` when `duration_ms` is present. Raw
    session hashes are never attributes.
-2. Change `install()` to accept `telemetry_sink: TelemetrySink | None = None`
-   and `telemetry_batch_size: int = 100`. When provided, construct
-   `TelemetryCollector(sink, privacy=PrivacyFilter())`, assign it to
-   `config.telemetry`, and return it as a third tuple element. Keep the
-   existing two-element unpacking working by returning a named tuple
-   `OtelInstallResult(tracing, metrics, telemetry)` whose `__iter__` yields
-   the first two for backward compatibility.
+2. Add a separate `install_telemetry(sink: TelemetrySink, *, batch_size: int = 100)
+   -> TelemetryCollector` in `wiring.py`. Do not change the return type of
+   `install()`; existing hosts unpack two values. `install_telemetry`
+   constructs `TelemetryCollector(sink, privacy=PrivacyFilter())`, assigns it
+   to `config.telemetry`, and returns it for shutdown flushing.
 3. Router `build_telemetry_router(collector, principal_extractor, tenant_resolver)`
    exposes `POST /telemetry/events` with body
    `{"events": [{"name": ..., "properties": ..., "consent": true}]}` and
@@ -459,8 +474,8 @@ audit's C-03 row is updated to closed with a test reference.
 
 **Algorithm.**
 
-1. Dependencies: `signxml>=4,<5`, `cryptography>=45`, `flowforge>=0.5`.
-   Do not add `pysaml2`.
+1. Dependencies in the new package: `signxml>=4,<5`, `cryptography>=45`,
+   `defusedxml>=0.7`, `flowforge>=0.5`. Do not add `pysaml2`.
 2. `SamlConfig` Pydantic model: `issuer`, `idp_entity_id`, `idp_sso_url`,
    `idp_certificate_pem`, `audience`, `clock_skew_seconds=60`.
 3. `metadata_document(config)` builds an SP metadata XML element with the
@@ -495,8 +510,11 @@ not claim production federation without that input.
 **Algorithm.**
 
 1. Training input: `workflow_events` rows grouped by `(tenant_id, instance_id)`,
-   sorted by `(occurred_at, seq)`, split by case id with
-   `pm4py.ml.split_train_test(log, train_percentage=0.8, case_id_key="case:concept:name")`.
+   sorted by `(occurred_at, seq)`. Convert each row to a pandas DataFrame row
+   with columns `case:concept:name` (instance id), `concept:name` (event name),
+   and `time:timestamp` (UTC datetime). Call
+   `pm4py.ml.split_train_test(df, train_percentage=0.8, case_id_key="case:concept:name")`.
+   Do not pass the `CaseEvent` dataclasses directly; PM4Py needs those column names.
 2. Features, in fixed order: `prefix_length`, `elapsed_seconds`,
    `state_encoding` (one-hot over the ten most frequent states),
    `hour_of_day`, `day_of_week`, `variant_frequency`. The encoder vocabulary
@@ -624,7 +642,11 @@ claim a pass without the signed artifact.
 
 **Algorithm.**
 
-1. Use Expo SDK 54 with React Native 0.81 and `expo-router`. Share the
+1. Use Expo with `expo-router`. Pin the SDK version by running
+   `pnpm dlx create-expo-app@latest flowforge-mobile-native --template`
+   once, then commit the generated `app.json` and `package.json`; the SDK
+   version in `app.json` is the fixed version for this unit and must be
+   recorded in `docs/mobile-and-bpmn.md`. Do not upgrade mid-unit. Share the
    offline queue by importing `enqueue/readQueue/syncQueue` from
    `@flowforge/mobile`; replace `localStorage` with `AsyncStorage` via an
    adapter object that satisfies the same `Storage` shape.
@@ -655,7 +677,10 @@ before a published release URL exists.
 1. CRD `FlowForgeTenant` spec fields: `tenantId`, `plan`, `databaseRef`,
    `redisRef`, `signingSecretRef`, `resourceQuota`. Status fields:
    `phase`, `conditions`, `endpoint`.
-2. Controller reconcile loop: create namespace, Secret references (never
+2. Implement the controller with `kopf>=1.36,<2` (Python Kubernetes operator
+   framework) so no watch/retry loop is hand-written. The reconcile handler
+   is `@kopf.on.create("flowforge.dev", "v1", "flowforgetenants")` plus an
+   `@kopf.on.update` with identical body. Create namespace, Secret references (never
    copy secret values), Postgres schema plus RLS policy for the tenant, a
    Deployment pinned to the released image, a Service, and an Ingress with
    the tenant subdomain. Apply idempotently with labeled resources.
@@ -700,7 +725,7 @@ tenant has been provisioned and billed.
 **Acceptance.** No domain package remains in an unnamed scaffold state; every
 row has either a starter rebrand or a shipping signoff.
 
-## 4. Phase D: remaining portability and tooling gaps (S-21 to S-30)
+## 4. Phase D: remaining portability, tooling and editor gaps (S-21 to S-40)
 
 ### U21. Compatibility matrix
 
@@ -879,11 +904,15 @@ row has either a starter rebrand or a shipping signoff.
 1. `SqliteRlsBinder` implements `RlsBinder` by injecting a deterministic
    `tenant_id = :tenant` predicate into queries built through a thin query
    builder. It never rewrites raw SQL strings.
-2. `bind(session, tenant_id)` stores the tenant on the session info dict and
-   sets a SQLAlchemy `do_connect` event that is a no-op for SQLite, with an
-   explicit debug log `rls_sqlite_app_layer`.
-3. Provide `assert_tenant_scoped(statement, tenant_id)` used by repository
-   functions; a statement without the predicate raises `RlsViolation`.
+2. `bind(session, tenant_id)` stores the tenant on `session.info["tenant_id"]`.
+   SQLite has no RLS, so the binder does not pretend to set a GUC. It exposes
+   `TenantScopedSession`, a thin wrapper whose `execute(statement)` calls
+   `assert_tenant_scoped` before delegating to the real session.
+3. `assert_tenant_scoped(statement, tenant_id)` inspects the compiled
+   statement's bind parameters for a `tenant_id` key equal to the session
+   tenant; a statement without it raises `RlsViolation("tenant predicate missing")`.
+   All repository functions in this adapter must use `TenantScopedSession`;
+   using a raw session in a test is a failure.
 4. Tests: `sqlite_tenant_isolation`, `missing_predicate_rejected`,
    `postgres_binder_unchanged`, `fallback_logged`.
 5. Update KL-1: Postgres remains the production backend; SQLite is explicit
@@ -908,8 +937,11 @@ row has either a starter rebrand or a shipping signoff.
    Mutations: `fire(instanceId, input)`, `claimTask(id, expectedVersion)`,
    `completeTask(id, input)`. Every resolver calls the existing service
    function; no duplicated business logic.
-4. Use a per-request DataLoader keyed by `(tenant_id, instance_id)` to batch
-   instance lookups and avoid N+1. Document this in the resolver docstring.
+4. Use `strawberry.dataloader.DataLoader` created per request and keyed by
+   `(tenant_id, instance_id)`. Its batch function issues one
+   `WHERE id IN (...)` query and returns results in key order; this is the
+   documented N+1 avoidance mechanism for GraphQL resolvers. Register the
+   loader in the Strawberry context, not on a module-level singleton.
 5. Tenant and principal come from the same trusted resolvers as the REST
    routers. A request without them fails with GraphQL error
    `tenant resolver missing` and status 401 at the HTTP layer.
@@ -944,7 +976,297 @@ row has either a starter rebrand or a shipping signoff.
 5. Mark the capability `Implemented` only after the cross-runtime gate is
    green; until then keep the `unverified` product-requirement note.
 
-## 5. Verification matrix
+
+## 5. Phase E: editor and host-surface completion (U31 to U40)
+
+### U31. Job map drag-to-reorder
+
+**Goal.** Complete E-7 so authors can reorder JTBD boxes by dragging.
+
+**Files.** `js/flowforge-jtbd-editor/src/JobMap.tsx`,
+`js/flowforge-jtbd-editor/src/layout.ts`,
+`js/flowforge-jtbd-editor/__tests__/editor.test.tsx`,
+`js/flowforge-jtbd-editor/README.md`.
+
+**Algorithm.**
+
+1. Add `onReorder?: (orderedIds: string[]) => void` to `JobMapProps`. Keep
+   the existing pure `layoutJobMap(bundle)` as the source of initial positions.
+2. On `pointerdown` on a node with `data-testid^="ff-jobmap-node-"`, record
+   `dragId` and the pointer x/y. On `pointermove`, set a local `dragOffset`
+   state and render the node at `x + dx`, `y + dy` without mutating props.
+3. On `pointerup`, compute the target column by rounding `(x + dx - FIRST_NODE_X) / NODE_X_GAP`
+   and the target row within that lane by rounding `(y + dy - NODE_Y_OFFSET) / LANE_HEIGHT`.
+   Clamp to `[0, laneCount-1]` and `[0, maxRowInLane]`.
+4. Build `orderedIds` by removing `dragId` from its source lane and inserting
+   it at the target index. Call `onReorder(orderedIds)` exactly once. Reset
+   local drag state.
+5. `JtbdEditor` passes `onReorder` that uses the existing `updateSelectedDependency`
+   pattern to persist order in `bundle.jtbds` and calls `onChange`.
+6. Keyboard equivalent: when a node has focus, `Alt+ArrowLeft/Right` moves it
+   one column and `Alt+ArrowUp/Down` one row. Announce the new position via
+   an `aria-live="polite"` element.
+7. Remove "Drag-to-reorder (E-7)" from the README out-of-scope list.
+
+**Named tests.** `drag_reorder_same_lane`, `drag_reorder_cross_lane`,
+`drag_clamped_at_edges`, `keyboard_reorder`, `reorder_persists_on_change`.
+
+### U32. Glossary and ontology overlay
+
+**Goal.** Complete E-8 with SKOS-based term definitions and collision handling.
+
+**Files.** `js/flowforge-jtbd-editor/src/glossary.ts` (new),
+`js/flowforge-jtbd-editor/src/GlossaryOverlay.tsx` (new),
+`js/flowforge-jtbd-editor/src/JobMap.tsx`,
+`python/flowforge-jtbd/src/flowforge_jtbd/dsl/spec.py` (add `project.glossary_path`),
+`js/flowforge-jtbd-editor/__tests__/glossary.test.tsx`,
+`docs/jtbd-editor-arch.md`.
+
+**Algorithm.**
+
+1. Glossary file is SKOS RDF/XML or Turtle at `project.glossary_path`, loaded
+   through a host-injected `fetchGlossary(path) -> Promise<GlossaryTerm[]>`.
+   Each term has `id`, `preferredLabel`, `altLabels: string[]`, `definition`,
+   and `broader: string[]`.
+2. Build an index from lowercased label to term ids. When a JTBD title or
+   success criterion contains a label, annotate it; when a label maps to one
+   term, show definition on hover/focus. When it maps to two or more, show all
+   matching preferred labels and let the author choose the canonical one; the
+   choice is stored in `bundle.glossary_choices: dict[str,str]`.
+3. For three or more collisions, list every definition and require an explicit
+   choice; do not auto-pick. This closes architecture finding A-8.
+4. Rendering uses a positioned `<aside aria-label="Glossary">` next to the
+   job map; entries are buttons with `aria-expanded` and a definition panel.
+5. Tests: `single_term_annotation`, `two_way_collision_choice`,
+   `three_way_collision_no_autopick`, `choice_persisted`,
+   `missing_glossary_fails_soft` (no overlay, debug log, no thrown error).
+
+### U33. Marketplace install from the JTBD editor
+
+**Goal.** Let an author browse and enable connectors discovered by U10.
+
+**Files.** `js/flowforge-jtbd-editor/src/ConnectorPanel.tsx` (new),
+`js/flowforge-jtbd-editor/src/Editor.tsx`,
+`js/flowforge-jtbd-editor/__tests__/connector_panel.test.tsx`,
+`js/flowforge-jtbd-editor/README.md`.
+
+**Algorithm.**
+
+1. Add `connectorApi` to `JtbdEditorProps`: object with
+   `list(): Promise<ConnectorManifestView[]>`,
+   `enable(id, credentialsRef): Promise<void>`,
+   `disable(id): Promise<void>`, and `health(id): Promise<{status: string}>`.
+   The host supplies it from the U10 router; no fetch URL is hard-coded.
+2. Toolbar gains a `Connectors` button that opens a right-hand panel with a
+   search input, category filter, and one row per manifest showing name,
+   category, capabilities, required credentials, and health.
+3. `Enable` is disabled until every required credential has a non-empty
+   reference string. The reference is a secret-store key, never a secret.
+4. On enable/disable failure, show an inline `role="alert"` with the server
+   detail and keep the previous state. On success, refresh health.
+5. Remove "Marketplace install (E-21)" from the README out-of-scope list.
+6. Tests: `list_and_filter`, `enable_requires_credentials`,
+   `enable_failure_keeps_state`, `health_refresh`, `disable_success`.
+
+### U34. Definition versioning
+
+**Goal.** Assemble the version lifecycle from existing designer primitives.
+
+**Files.** `js/flowforge-designer/src/Designer.tsx`,
+`js/flowforge-designer/src/versioning.ts` (new),
+`js/flowforge-designer/__tests__/versioning.test.tsx`,
+`docs/workflow-ed.md`.
+
+**Algorithm.**
+
+1. Reuse `ForkButton` for `Branch from published version`: it posts a new
+   draft with `based_on = <version>` and `def_key` unchanged.
+2. Reuse `DiffViewer` for side-by-side visual diff. Compute the diff from two
+   `WorkflowDef` documents by stable id sets: added, removed, and changed
+   nodes/edges. Highlight with `data-diff="added|removed|changed"`.
+3. `Promote draft to review` calls the host API
+   `POST /definitions/<key>/promote` with `from_version` and `actor`; the
+   publish action requires an approval gate provided by the host, never a
+   client-side boolean.
+4. `Tag release` writes semver (`MAJOR.MINOR.PATCH`) into `definition.version`
+   and into a signed tag record from U40.
+5. `Pin instance migrations` renders a table of old versions with choices
+   `auto_upgrade` or `stay_on_version`; the host stores the choice per version.
+6. Tests: `branch_creates_draft`, `diff_added_removed_changed`,
+   `promote_requires_host_approval`, `tag_semver`, `migration_pin_persists`.
+
+### U35. Reporting, saved views and alerting
+
+**Goal.** Complete the operator reporting surface from `docs/workflow-ed.md` section 5.
+
+**Files.** `js/flowforge-ops-console/src/Reports.tsx` (new),
+`js/flowforge-ops-console/src/Alerts.tsx` (new),
+`python/flowforge-fastapi/src/flowforge_fastapi/reports_router.py` (new),
+`python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/rollup.py`,
+`python/flowforge-sqlalchemy/alembic_bundle/versions/r15_saved_views.py` (new),
+`js/flowforge-ops-console/__tests__/reports.test.tsx`.
+
+**Algorithm.**
+
+1. Saved views table r15: `(tenant_id, view_id, name, query_json, created_by, updated_at)`
+   with primary key `(tenant_id, view_id)`. `query_json` is validated with a
+   frozen allow-list of keys: `state`, `def_key`, `since`, `until`, `metric`.
+2. Reports query the existing `workflow_metrics_rollup`: volume, throughput,
+   cycle time (sum of dwell seconds divided by exited count), lead time
+   (first entry to terminal), compliance counts (`breach_count`,
+   `failure_count`), and forecast (linear regression over the last 28 daily
+   buckets using ordinary least squares, no external ML dependency).
+3. Threshold alerts: rule fields `metric`, `operator`, `threshold`,
+   `window_minutes`, `route`. Evaluate each rule every 60 seconds from the
+   rollup and emit `wf.notify` outbox envelopes. Anomaly detection flags a
+   volume outside `mean ± 3 * standard deviation` over 28 buckets.
+4. On-call routing comes from a host-injected `RoutingPort`; no pager
+   credentials are stored in the repository.
+5. Tests: `saved_view_round_trip`, `saved_view_rejects_unknown_key`,
+   `cycle_time_formula`, `forecast_ols_fixture`, `threshold_alert_emitted`,
+   `anomaly_flag`, `routing_port_required`.
+
+### U36. Key management
+
+**Goal.** Close the v0.2 backlog item for token issuance and rotation.
+
+**Files.** `js/flowforge-ops-console/src/Keys.tsx` (new),
+`python/flowforge-fastapi/src/flowforge_fastapi/keys_router.py` (new),
+`python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/key_store.py` (new),
+`python/flowforge-sqlalchemy/alembic_bundle/versions/r16_key_metadata.py` (new),
+`docs/audit-2026/SECURITY-NOTE.md`.
+
+**Algorithm.**
+
+1. Key metadata table r16: `(tenant_id, key_id, algorithm, public_key_pem,
+   created_at, rotated_at, revoked_at, status)`; private keys and signing
+   secrets are never stored here. The signing secret stays in the host secret
+   manager.
+2. `POST /keys` generates an RSA-2048 keypair in memory, stores only the
+   public key, and returns `key_id` plus the public key. `POST /keys/{id}/rotate`
+   creates a new key with `rotated_at` set on the old one. `POST /keys/{id}/revoke`
+   writes `revoked_at` and updates the existing `RevocationList`.
+3. JWKS endpoint `GET /.well-known/jwks.json` returns non-revoked public keys
+   in RFC 7517 format with `kid`, `kty`, `n`, and `e`.
+4. UI lists keys with status, age, and Rotate/Revoke buttons, each requiring a
+   typed confirmation of the `key_id`. Every action is audit logged with kind
+   `key.<action>`.
+5. Tests: `generate_stores_only_public`, `rotate_preserves_old_for_verification`,
+   `revoke_removes_from_jwks`, `confirmation_required`, `audit_written`,
+   `no_secret_in_logs`.
+
+### U37. Semantic search service
+
+**Goal.** Answer queries such as "find all JTBDs touching HIPAA" across bundles.
+
+**Files.** `python/flowforge-jtbd/src/flowforge_jtbd/discovery.py` (new),
+`python/flowforge-fastapi/src/flowforge_fastapi/discovery_router.py` (new),
+`python/flowforge-cli/src/flowforge_cli/commands/jtbd_discover.py` (new),
+`tests/integration/test_discovery.py`,
+`docs/jtbd-user-guide.md`.
+
+**Algorithm.**
+
+1. Index build: for every JTBD, create a document containing
+   `id`, `title`, `actor.role`, `compliance`, `data_sensitivity`,
+   `situation`, `motivation`, `outcome`, and `success_criteria`. Store the
+   embedding from the configured `EmbeddingProvider` (U07) plus lexical tokens.
+2. Vector index uses HNSW `M=16`, `efConstruction=200`, `efSearch=64`,
+   cosine distance. Persist the index with the embedding model id; a model
+   change rebuilds the index. This is the algorithm from the archived HNSW
+   source.
+3. Query endpoint `POST /discovery/jtbds` body
+   `{"query": str, "filters": {"compliance": [], "data_sensitivity": [], "role": []}, "limit": 20}`.
+   Apply filters first, then rank by cosine similarity, then break ties by
+   `jtbd_id` lexicographically. Return `id`, `title`, `domain`, `score`, and
+   the matched field names.
+4. Lexical fallback when no embedding provider exists: BM25 over the same
+   document fields with `k1=1.5`, `b=0.75`.
+5. Tests: `filter_compliance`, `filter_sensitivity`, `semantic_ranking`,
+   `lexical_fallback`, `tie_break_stable`, `model_change_rebuilds_index`.
+
+### U38. Tokenised form portal URLs
+
+**Goal.** Close architecture open question 3 with signed short-lived links.
+
+**Files.** `python/flowforge-fastapi/src/flowforge_fastapi/portal.py` (new),
+`python/flowforge-fastapi/src/flowforge_fastapi/router_runtime.py`,
+`python/flowforge-core/src/flowforge/ports/signing.py`,
+`python/flowforge-fastapi/tests/test_portal.py`,
+`docs/workflow-ed-arch.md`.
+
+**Algorithm.**
+
+1. `PortalToken` Pydantic model: `instance_id`, `task_id`, `tenant_id`,
+   `exp`, `scope: Literal["form"]`, `nonce`.
+2. Token format is `base64url(json).base64url(hmac_sha256(secret, json))`
+   using `hmac.compare_digest` for verification. Secret comes from
+   `SigningPort`, never an env default. Default TTL is 900 seconds; maximum
+   86400.
+3. `GET /portal/tasks/{token}` verifies signature, expiry, and tenant scope;
+   on success it renders only the form for that task, never the task inbox.
+   On failure it returns 403 with detail `portal link invalid`.
+4. One-time use is recorded in a revoked-nonce table with TTL 24 hours.
+5. Tests: `valid_portal_link`, `expired_link`, `bad_signature`,
+   `cross_tenant_link`, `nonce_replay_rejected`, `no_secret_in_payload`.
+
+### U39. External i18n catalog storage
+
+**Goal.** Close architecture open question 4 without changing generated defaults.
+
+**Files.** `python/flowforge-core/src/flowforge/ports/catalog.py` (new),
+`python/flowforge-fastapi/src/flowforge_fastapi/i18n_router.py` (new),
+`python/flowforge-sqlalchemy/src/flowforge_sqlalchemy/catalog_store.py` (new),
+`python/flowforge-cli/src/flowforge_cli/jtbd/generators/i18n.py`,
+`docs/workflow-ed-arch.md`.
+
+**Algorithm.**
+
+1. `CatalogPort` protocol: `async def get(self, tenant_id, lang, key) -> str | None`
+   and `async def upsert(self, tenant_id, lang, key, value) -> None`.
+2. Default implementation reads the generated catalog file; a host may wire
+   a Postgres implementation with table
+   `i18n_catalog (tenant_id, lang, key, value, updated_at)`.
+3. Generator still emits the local catalog as the fallback. At runtime,
+   `useT()` calls the FastAPI endpoint `GET /i18n/<lang>/<key>` first and
+   falls back to the bundled catalog on 404.
+4. Missing translations emit metric `flowforge_i18n_missing_total` with
+   labels `lang` and `key`; no raw user text is logged.
+5. Tests: `local_fallback`, `external_override`, `upsert_tenant_isolation`,
+   `missing_metric`, `invalid_lang_rejected` (locale regex `^[a-z]{2}(-[A-Z]{2})?$`).
+
+### U40. Signed definition bundle portability
+
+**Goal.** Close architecture open question 5 with verifiable exported bundles.
+
+**Files.** `python/flowforge-core/src/flowforge/dsl/bundle.py` (new),
+`python/flowforge-cli/src/flowforge_cli/commands/bundle.py` (new),
+`python/flowforge-fastapi/src/flowforge_fastapi/bundles_router.py` (new),
+`tests/cross_runtime/fixtures/bundle_v1.json` (new),
+`docs/workflow-framework-portability.md`.
+
+**Algorithm.**
+
+1. Bundle format v1: JSON with `schema_version`, `definitions: list[WorkflowDef]`,
+   `checksums: dict[str,str]` (sha256 of canonical definition JSON), and
+   `signature` (base64url of Ed25519 signature over the canonical bytes).
+   Canonical JSON uses sorted keys, compact separators, and UTC ISO timestamps.
+2. `build_bundle(definitions, signing_port) -> dict` computes checksums then
+   signs. `verify_bundle(document, verify_port) -> list[WorkflowDef]` checks
+   schema version, every checksum, then the signature; any failure raises
+   `BundleInvalid` with the exact failing field.
+3. CLI `flowforge bundle build --def <dir> --out <file>` and
+   `flowforge bundle verify --file <file>`; no network required.
+4. FastAPI `POST /bundles/import` verifies then stores definitions as
+   drafts; `GET /bundles/<key>/export` builds a signed bundle.
+5. Cross-runtime test: Python builds the bundle, TypeScript verifies it from
+   `tests/cross_runtime/fixtures/bundle_v1.json`, and both compute the same
+   checksum hash.
+6. Tests: `bundle_round_trip`, `tampered_checksum`, `tampered_signature`,
+   `wrong_schema_version`, `cross_runtime_checksum_parity`.
+
+
+## 6. Verification matrix
 
 After all units, the following must hold:
 
@@ -958,7 +1280,7 @@ After all units, the following must hold:
 | Capability ledger | `docs/research/sota-parity/CAPABILITY_STATUS.md` | every row Implemented, or Blocked with a named external input |
 | Site | `uv run python scripts/build_site.py --out site --base /flowforge/` | build succeeds; gallery images present |
 
-## 6. Execution order
+## 7. Execution order
 
 Units are ordered by dependency, not by difficulty. Do not start a later unit
 before its predecessors are verified.
@@ -970,11 +1292,14 @@ before its predecessors are verified.
    only when the named external inputs exist; otherwise record `BLOCKED_ON`.
 5. U21 to U30: portability and tooling; U24 depends on U21 for version data,
    U30 depends on U24 for cross-runtime replay.
-6. Final verification matrix, then update
+6. U31 to U40: editor and host-surface completion. U33 depends on U10,
+   U34 depends on U40 for signed tags, U36 depends on the existing signing
+   port, U37 depends on U07.
+7. Final verification matrix, then update
    `docs/research/sota-parity/CAPABILITY_STATUS.md` and
    `docs/research/sota-parity/WORLD_CLASS_STATUS.md`.
 
-## 7. Research decisions
+## 8. Research decisions
 
 | Decision | Chosen | Why | Source |
 |---|---|---|---|
@@ -988,6 +1313,8 @@ before its predecessors are verified.
 | Native delivery | Expo EAS Build and Submit | Signed store binaries without local Xcode/Android SDK | [Expo](../../research/scaffolded-capabilities/sources/expo-submit.md) |
 | GraphQL surface | Strawberry over FastAPI, no subscriptions in v1 | Async Python integration; queries and mutations are stateless over HTTP | [GraphQL](../../research/scaffolded-capabilities/sources/graphql-http.md) |
 | BPMN depth | Map event subprocess, compensation, DMN, choreography to existing DSL | Keeps one execution engine; avoids a second runtime | [BPMN 2.0](../../research/scaffolded-capabilities/sources/bpmn-2.0.md) |
+| Glossary interchange | SKOS RDF vocabulary | W3C standard for controlled vocabularies and collision-aware labels | [SKOS](../../research/scaffolded-capabilities/sources/skos.md) |
+| Discovery index | HNSW with `M=16`, `efConstruction=200`, `efSearch=64` | Establish ANN algorithm with tunable recall and no external service | [HNSW](../../research/scaffolded-capabilities/sources/hnsw.md) |
 
 Claims not backed by the archived rows above are marked `unverified` in the
 inventory and must not be used as a release criterion without new research.

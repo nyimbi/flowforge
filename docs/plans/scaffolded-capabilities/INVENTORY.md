@@ -56,6 +56,17 @@ claims without an archived source are marked `unverified`.
 | S-29 | GraphQL adapter | `docs/workflow-framework-portability.md` KL-2; [GraphQL over HTTP](../../research/scaffolded-capabilities/sources/graphql-http.md) | REST + WebSocket only; no GraphQL query/mutation/subscription surface. |
 | S-30 | Durable execution portability | [Temporal event history](../../research/scaffolded-capabilities/sources/temporal-durable.md) | FlowForge has its own event log and replay, but no portable event-store adapter or cross-engine replay format. Marked `unverified` as a product requirement; the local implementation is real. |
 
+| S-31 | JTBD drag-to-reorder | `js/flowforge-jtbd-editor/README.md` out-of-scope E-7; `docs/jtbd-editor-arch.md` | The job map is rendered and clickable but has no drag-to-reorder interaction. |
+| S-32 | JTBD glossary and ontology overlay | `js/flowforge-jtbd-editor/README.md` out-of-scope E-8; `docs/jtbd-editor-arch.md` section 7.3; [SKOS](../../research/scaffolded-capabilities/sources/skos.md) | No term definitions, synonyms, collision resolution, or overlay rendering. |
+| S-33 | Marketplace install from the JTBD editor | `js/flowforge-jtbd-editor/README.md` out-of-scope E-21; `python/flowforge-connectors/src/flowforge_connectors/registry.py` | The editor cannot browse, enable, or configure connectors; U10 builds the catalog API but no UI consumes it. |
+| S-34 | Definition versioning UI | `docs/workflow-ed.md` section 2 "Versioning UI"; `js/flowforge-designer/src/{ForkButton,DiffViewer,ReviewPanel}.tsx` | Branch, diff and review primitives exist; promote/tag/pin-migration workflow is not assembled. |
+| S-35 | Reporting, saved views and alerting | `docs/workflow-ed.md` section 5; `docs/process-intelligence.md`; `js/flowforge-ops-console/src/views.tsx` | Rollups, funnel, heatmap and stuck summary exist; saved views, scheduled reports, threshold alerts, anomaly detection and on-call routing are absent. |
+| S-36 | JWT key-management UI | `docs/v0.2.0-plan-v0.md` section 12; `python/flowforge-fastapi/src/flowforge_fastapi/auth.py` | Extractor and revocation list exist; there is no issuance, rotation or revocation UI. |
+| S-37 | Cross-domain JTBD discovery API | `docs/v0.2.0-plan-v0.md` section 12; [HNSW](../../research/scaffolded-capabilities/sources/hnsw.md) | Domain packages are independent; no query such as "find all JTBDs touching HIPAA" across bundles. |
+| S-38 | Tokenised form portal URLs | `docs/workflow-ed-arch-review.md` open question 3; `python/flowforge-fastapi/src/flowforge_fastapi/router_runtime.py` | Initial context notes a `portal` source, but no signed short-lived URL flow exists. |
+| S-39 | External i18n catalog storage | `docs/workflow-ed-arch-review.md` open question 4; `python/flowforge-cli/src/flowforge_cli/jtbd/generators/i18n.py` | Per-bundle generated catalogs exist; no host-editable external catalog or translation sync. |
+| S-40 | Signed definition bundle portability | `docs/workflow-ed-arch-review.md` open question 5 | Signed JSON bundle recommendation is deferred; no signing/verification of exported workflow definitions. |
+
 ## Evidence method
 
 1. `rg` for `TODO|FIXME|NotImplementedError|not implemented|placeholder|stub|no-op` over `python/`, `js/`, `docs/plans/`, `docs/audit/`, `docs/research/`.
