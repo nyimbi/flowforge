@@ -27,6 +27,7 @@ RATCHETS=(
 	no_idempotency_bypass.sh
 	no_design_token_hardcode.sh
 	no_orphan_promql_metrics.sh
+	no_generated_todo.sh
 )
 
 FAILED=()
