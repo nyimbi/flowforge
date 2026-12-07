@@ -5,6 +5,8 @@ multi-tenant business applications from a declarative workflow DSL and
 jobs-to-be-done (JTBD) bundles. The core is pure Python with no I/O
 dependencies; hosts wire infrastructure through explicit ports.
 
+**Public documentation:** [nyimbi.github.io/flowforge](https://nyimbi.github.io/flowforge/).
+
 ## Why this project exists
 
 Business workflows tend to rot into scattered service code. The rules that
@@ -783,6 +785,7 @@ Non-negotiable safety gates:
 
 ## Documentation
 
+- [public documentation site](docs/github-pages.md): what is published and how it deploys.
 - [flowforge handbook](docs/flowforge-handbook.md): comprehensive system handbook.
 - [JTBD user guide](docs/jtbd-user-guide.md): write, manage, generate, review,
   and edit JTBD-driven applications.

@@ -30,6 +30,7 @@ Status values used below:
 | `states` | yes | List of states. |
 | `transitions` | no | List of transitions. |
 | `escalations` | no | List of SLA-driven escalations. |
+| `triggers` | no | List of schedule triggers (`cron`, `interval`, `once`). See [Triggers](#triggers). |
 
 ## States
 
@@ -46,6 +47,11 @@ Status values used below:
 | `hibernate_seconds` | Seconds before auto-wake. `0` means wake by manual action only. Used by `hibernate` states. |
 | `timer_seconds` | Required for `timer` states. Seconds to wait, at least 1. |
 | `signal_name` | Required for `signal_wait` states. The event that releases the wait. |
+| `subworkflow_input` | Child context path to parent path mapping. Only on `subworkflow` states. |
+| `subworkflow_output` | Parent context key to child path mapping. Only on `subworkflow` states. |
+| `subworkflow_close` | `terminate`, `abandon`, or `request_cancel` (default). |
+| `subworkflow_timeout_seconds` | Arms a `subworkflow_timeout` timer when set. |
+| `ai` | `AiCallSpec` config. Only on `ai_call` states and effects. |
 
 ### State kinds
 
@@ -61,6 +67,7 @@ Status values used below:
 | `timer` | Executes | Waits until a deadline, then accepts `timer_elapsed`. See [Wait and fan-out states](#wait-and-fan-out-states). |
 | `signal_wait` | Executes | Waits for an external event named by `signal_name`. See [Wait and fan-out states](#wait-and-fan-out-states). |
 | `subworkflow` | Executes | Waits for a child workflow named by `subworkflow_key`. See [Wait and fan-out states](#wait-and-fan-out-states). |
+| `ai_call` | Executes | Calls a governed model and waits for `ai_result` or `ai_failed`. See [AI calls](#ai-calls). |
 | `hibernate` | Rejected | Long-running suspension. The helper in `engine/hibernate.py` is not wired into the fire path. |
 
 The `start_subworkflow` effect is a separate, fire-and-forget request to start
@@ -152,15 +159,54 @@ that no transition accepts.
 - Hosts must register a handler for `wf.subworkflow.start`. Otherwise the
   outbox dead-letters it.
 
+### `ai_call`
+
+```json
+{
+  "name": "summarise_claim",
+  "kind": "ai_call",
+  "ai": {
+    "prompt_template": "Summarise {{claim}} for review",
+    "inputs": { "claim": "context.claim_text" },
+    "output_schema": { "type": "object", "properties": { "summary": { "type": "string" } } },
+    "review": true
+  }
+}
+```
+
+Entering an `ai_call` state emits `wf.ai.call` with a `call_id`. While the
+call is outstanding, only `ai_result` and `ai_failed` may advance the
+instance; other events return `awaiting_ai_result`.
+
+| `ai` field | Default | Rule |
+|---|---|---|
+| `model` | none | Must be in `ai.model_allow_list`. |
+| `prompt_template` | required | Each `{{name}}` placeholder needs a matching input. |
+| `inputs` | `{}` | Values are context dot-paths beginning with `context.`. |
+| `output_schema` | `{}` | Valid JSON Schema, Draft 2020-12. |
+| `max_tokens` | 1024 | 1 to 8192. |
+| `max_cost_usd` | 0.50 | Greater than 0, at most 50. |
+| `timeout_seconds` | 60 | 1 to 300. |
+| `retries` | 2 | 0 to 3. |
+| `review` | false | Output fields must be reviewable types. |
+
+With `review: true` the worker emits `wf.human_task.create` instead of a
+result, and the instance resumes on `approve` or `reject`. Refusal reasons,
+settings, and replay behaviour are documented in
+[AI execution](ai-execution.md).
+
 ### SLA
 
 ```json
 "sla": { "warn_pct": 80, "breach_seconds": 86400, "pause_aware": true }
 ```
 
-- `warn_pct`: integer 1 to 99. Percentage of the budget at which to warn.
-- `breach_seconds`: integer, at least 60.
+- `warn_pct`: optional integer percentage of the budget at which to warn.
+- `breach_seconds`: optional integer breach budget.
 - `pause_aware`: default `true`. Paused time does not count toward the budget.
+- `clock`: `calendar` (default) or `business`. A business clock needs a
+  `calendar_key` naming a tenant business calendar.
+- `calendar_key`: required when `clock` is `business`.
 
 The breach detector lives in `engine/sla_scheduler.py`.
 
@@ -217,6 +263,7 @@ passing silently.
 | `compensate` | Executes | Appends `compensation_kind` and `values` to the saga ledger. |
 | `http_call` | Executes | Emits a `wf.http_call` outbox envelope for `url`. |
 | `fork_items` | Executes | Evaluates `expr` to a list and emits one outbox row per item, each with `index` and `total`. A non-list result raises. |
+| `ai_call` | Executes | Emits `wf.ai.call` using the `ai` config. See [AI calls](#ai-calls). |
 | `hibernate` | Rejected | |
 
 Effect field `retry` (`RetryPolicy`) is accepted by the model and schema, but
@@ -262,16 +309,54 @@ the worker's own defaults apply, which are not the defaults shown above.
 ```json
 {
   "trigger": { "kind": "sla_breach", "state": "review" },
+  "level": 1,
+  "after_seconds": 0,
   "actions": [ { "kind": "notify", "role": "supervisor", "template": "sla_breach" } ],
   "cooldown_seconds": 600
 }
 ```
 
-- `trigger.kind`: `sla_breach` (optionally scoped to `state`) or `manual`.
-- `actions`: each has a `kind`, and optionally `role` and `template`.
+- `trigger.kind`: `sla_warn`, `sla_breach`, or `manual`. A state scope is
+  optional. A workflow may declare only one escalation level per state.
+- `level`: escalation tier, at least 1. Default 1.
+- `after_seconds`: delay before the escalation runs. Default 0.
+- `repeat`: whether the escalation may fire again after cooldown. Default false.
+- `actions`: each has a `kind` of `notify`, `reassign`, `fire_event`, or
+  `create_ops_task`, with optional `role`, `template`, `level`,
+  `after_seconds`, and `repeat`.
 - `cooldown_seconds`: minimum gap between repeated escalations. Default 600.
 
 Escalations are run by `engine/sla_scheduler.py`.
+
+## Triggers
+
+Top-level `triggers` describe schedules declaratively. A host arms them as
+`workflow_schedules` rows; the sweep then claims due rows with
+`FOR UPDATE SKIP LOCKED`. A definition alone does not start a worker.
+
+| Field | Rule |
+|---|---|
+| `id` | Lowercase identifier, unique within the workflow. |
+| `kind` | `cron`, `interval`, or `once`. |
+| `expr` | Five-field cron expression. Required only for `cron`. |
+| `every_seconds` | 60 or more. Required only for `interval`. |
+| `at` | Timezone-aware instant. Required only for `once`. |
+| `timezone` | IANA name used for cron occurrences. Default `UTC`. |
+| `misfire` | `fire_once` (default) or `skip`. |
+| `misfire_grace_seconds` | 0 to 86400, default 300. |
+| `enabled` | Default true. |
+| `event` | Event fired into new instances. Default `scheduled`. |
+| `payload` | Context payload for the fired event. |
+
+A late fire beyond the grace period either fires with `misfired: true` and
+`lateness_seconds`, or advances without firing and writes audit
+`schedule.misfire_skipped`. Cron occurrences in a spring-forward gap fire
+at the first valid instant after the gap; fall-back overlaps fire once at
+the first occurrence. Interval triggers add UTC seconds and ignore DST.
+
+Sweep execution is gated by `scheduler.enabled`; arming and cancellation
+envelopes are emitted regardless. See [Scheduler](scheduler.md) for the
+persistence model and flag details.
 
 ## Runtime behaviour
 
@@ -309,8 +394,9 @@ permissions.
 
 `js/flowforge-types/src/workflow_def.ts` is generated from the JSON schema.
 After changing the schema, run `pnpm run gen` from `js/flowforge-types`. Run
-`pnpm run gen:check` to confirm the generated file is current. No CI job runs
-that check yet.
+`pnpm run gen:check` to confirm the generated file is current. The full gate
+runs both `pnpm types:check` and `pnpm runtime-schemas:check`, so drift fails
+CI.
 
 ## Keeping this document accurate
 
