@@ -134,6 +134,8 @@ analytics: Any = None
 # M2 / M6 — task inbox and AI ports.
 task_inbox: Any = None
 ai: Any = None
+webhook: Any = None
+telemetry: Any = None
 
 # Tunables (see portability §7 customisation table)
 snapshot_interval: int = 100
