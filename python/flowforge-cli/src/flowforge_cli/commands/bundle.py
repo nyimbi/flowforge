@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
-from typing import Any
 
 import typer
 
@@ -32,8 +31,10 @@ def register(app: typer.Typer) -> None:
 
 
 def build_cmd(
-    defs: list[Path] = typer.Option(..., "--def", exists=True, dir_okay=False,
-                                    help="Workflow definition files."),
+    defs: list[Path] = typer.Option(
+        ..., "--def", exists=True, dir_okay=False,
+        help="Workflow definition files.",
+    ),
     out: Path = typer.Option(..., "--out", help="Output bundle JSON file."),
     secret: str = typer.Option(..., "--secret", help="HMAC secret for signing."),
 ) -> None:
@@ -48,8 +49,10 @@ def build_cmd(
 
 
 def verify_cmd(
-    file: Path = typer.Option(..., "--file", exists=True, dir_okay=False,
-                              help="Signed bundle JSON file."),
+    file: Path = typer.Option(
+        ..., "--file", exists=True, dir_okay=False,
+        help="Signed bundle JSON file.",
+    ),
     secret: str = typer.Option(..., "--secret", help="HMAC secret for verification."),
 ) -> None:
     """Verify a signed bundle and print its definition keys."""
@@ -63,53 +66,3 @@ def verify_cmd(
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from exc
     typer.echo(f"verified {len(definitions)} definitions: " + ", ".join(d.key for d in definitions))
-PY
-python3 - <<'PY'
-from pathlib import Path
-p=Path('python/flowforge-cli/src/flowforge_cli/main.py'); s=p.read_text()
-s=s.replace('''	audit_2026_health,
-''','''	audit_2026_health,
-	bundle,
-''',1)
-s=s.replace('''lifecycle.register(app)
-''','''bundle.register(app)
-lifecycle.register(app)
-''',1)
-p.write_text(s)
-PY
-cat > python/flowforge-cli/tests/test_bundle_cli.py <<'PY'
-"""U40: bundle build and verify CLI."""
-
-from __future__ import annotations
-
-import json
-
-from typer.testing import CliRunner
-
-from flowforge_cli.main import app
-
-DEFINITION = {
-    "key": "claim", "version": "1.0.0", "subject_kind": "claim", "initial_state": "draft",
-    "states": [{"name": "draft", "kind": "automatic"},
-               {"name": "done", "kind": "terminal_success"}],
-    "transitions": [{"id": "t1", "from_state": "draft", "to_state": "done", "event": "go"}],
-}
-
-
-def test_bundle_round_trip(tmp_path):
-    runner = CliRunner()
-    definition = tmp_path / "def.json"
-    definition.write_text(json.dumps(DEFINITION))
-    bundle = tmp_path / "bundle.json"
-    built = runner.invoke(app, ["bundle", "build", "--def", str(definition),
-                                "--out", str(bundle), "--secret", "s"])
-    assert built.exit_code == 0, built.output
-    verified = runner.invoke(app, ["bundle", "verify", "--file", str(bundle),
-                                   "--secret", "s"])
-    assert verified.exit_code == 0, verified.output
-    assert "verified 1 definitions: claim" in verified.output
-    failed = runner.invoke(app, ["bundle", "verify", "--file", str(bundle),
-                                 "--secret", "wrong"])
-    assert failed.exit_code == 2
-PY
-cd python/flowforge-cli && uv run pytest tests/test_bundle_cli.py -q --tb=short 2>&1 | tail -8
