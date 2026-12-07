@@ -187,3 +187,26 @@ async def test_policy_cap_bounds_an_exponential_retry_delay():
         if second.tzinfo is None:
             second = second.replace(tzinfo=UTC)
         assert second < before + timedelta(seconds=16)
+
+
+async def test_effect_retry_wins_over_workflow_execution():
+    """U06: effect_retry is the first policy level; fields are not merged."""
+    reg = HandlerRegistry()
+
+    async def failing(env: OutboxEnvelope) -> None:
+        raise ValueError("boom")
+
+    reg.register("effect.retry", failing)
+    envelope = OutboxEnvelope(
+        kind="effect.retry", tenant_id="t1",
+        body={
+            "effect_retry": {"max_attempts": 1},
+            "execution": {"max_attempts": 9, "backoff_seconds": 1},
+        },
+    )
+    async with aiosqlite.connect(":memory:") as conn:
+        worker = await _make_worker(conn, reg, max_retries=9)
+        row_id = await worker.enqueue(envelope)
+        await worker.run_once()
+        info = await _row_status(conn, row_id)
+        assert info["status"] == "dead"

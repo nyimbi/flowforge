@@ -360,6 +360,8 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 		execution = _execution_for(effect, ctx)
 		if execution is not None:
 			notify_body["execution"] = execution
+		if effect.retry is not None:
+			notify_body["effect_retry"] = effect.retry.model_dump(exclude_unset=True)
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.notify",
@@ -387,6 +389,8 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 			execution = _execution_for(effect, ctx)
 			if execution is not None:
 				body["execution"] = execution
+			if effect.retry is not None:
+				body["effect_retry"] = effect.retry.model_dump(exclude_unset=True)
 			outboxes.append(
 				OutboxEnvelope(
 					kind="wf.map_item",
@@ -423,6 +427,8 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 		execution = _execution_for(effect, ctx)
 		if execution is not None:
 			signal_body["execution"] = execution
+		if effect.retry is not None:
+			signal_body["effect_retry"] = effect.retry.model_dump(exclude_unset=True)
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.signal",
@@ -462,6 +468,8 @@ def _apply_effect(effect: Effect, instance: Instance, ctx: dict[str, Any]) -> tu
 		execution = _execution_for(effect, ctx)
 		if execution is not None:
 			body["execution"] = execution
+		if effect.retry is not None:
+			body["effect_retry"] = effect.retry.model_dump(exclude_unset=True)
 		outboxes.append(
 			OutboxEnvelope(
 				kind="wf.http_call",

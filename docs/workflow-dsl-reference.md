@@ -268,9 +268,10 @@ passing silently.
 | `ai_call` | Executes | Emits `wf.ai.call` using the `ai` config. See [AI calls](#ai-calls). |
 | `hibernate` | Executes | Writes `__hibernate__` context and emits `wf.timer.armed` when `hibernate_seconds > 0`. |
 
-Effect field `retry` (`RetryPolicy`) is accepted by the model and schema, but
-no engine or worker code reads it. Use the top-level `execution` policy for
-retry behaviour instead.
+Effect field `retry` (`RetryPolicy`) is copied to outbox envelopes as
+`effect_retry`. The outbox worker uses it as the first policy level, then the
+top-level `execution` block, then worker defaults. Fields are not merged
+across levels.
 
 #### `fork_items` example
 

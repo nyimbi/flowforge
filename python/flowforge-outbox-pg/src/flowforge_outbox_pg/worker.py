@@ -582,7 +582,10 @@ class DrainWorker:
             dedupe_key=row.dedupe_key,
         )
 
-        policy = (envelope.body or {}).get("execution") or {}
+        body = envelope.body or {}
+        # Effect-level retry wins as a whole; the workflow-level execution
+        # block is the fallback. Fields are never merged across levels.
+        policy = body.get("effect_retry") or body.get("execution") or {}
         timeout_seconds = policy.get("timeout_seconds")
         try:
             dispatch = self._registry.dispatch(envelope, backend=self._backend)
