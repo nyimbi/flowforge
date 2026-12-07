@@ -6,7 +6,9 @@ import asyncio
 import base64
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from lxml import etree as ET
+from defusedxml.lxml import fromstring as _parse_xml, tostring as _serialize_xml
+
+ET = SimpleNamespace(fromstring=_parse_xml, tostring=_serialize_xml)
 
 import pytest
 from cryptography import x509
