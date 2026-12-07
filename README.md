@@ -661,7 +661,7 @@ flowforge/
   scripts/
 ```
 
-The monorepo has 49 Python workspace members and 10 JS workspace members.
+The monorepo has 50 Python workspace members and 10 JS workspace members.
 Fifteen Python packages are strategic shipping packages; the 30
 `flowforge-jtbd-*` domain libraries remain source/workspace members until
 each passes the rebrand or content-review gate.

@@ -208,13 +208,13 @@ def test_DOC_02_readme_pkg_count_matches_filesystem() -> None:
 	"""``README.md`` must reference the real package count."""
 	text = _README.read_text(encoding="utf-8")
 	on_disk = len(_list_python_packages())
-	assert on_disk == 49, f"unexpected package count on disk: {on_disk}"
+	assert on_disk == 50, f"unexpected package count on disk: {on_disk}"
 	# Reject the historical "12" claim outright.
 	assert not re.search(r"\b12\s+(PyPI\s+)?packages\b", text, re.IGNORECASE), (
 		"README still claims '12 PyPI packages' — update to the real count"
 	)
 	# Positive: the README mentions the real total.
-	assert re.search(r"\b49\b", text), "README does not reference the real package total"
+	assert re.search(r"\b50\b", text), "README does not reference the real package total"
 
 
 def test_DOC_02_handbook_path_drift_fixed() -> None:
