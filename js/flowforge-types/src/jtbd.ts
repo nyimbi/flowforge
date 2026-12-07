@@ -2,9 +2,9 @@
 // Run `pnpm gen` to regenerate.
 
 export type Approval = {
-  role: string;
-  policy: "1_of_1" | "2_of_2" | "n_of_m" | "authority_tier";
   n?: number;
+  policy: "1_of_1" | "2_of_2" | "n_of_m" | "authority_tier";
+  role: string;
   tier?: number;
 } & Approval1;
 export type Approval1 =
@@ -22,107 +22,101 @@ export type Approval1 =
     };
 
 export interface JTBDBundle {
+  /**
+   * @minItems 1
+   */
+  jtbds: [Jtbd, ...Jtbd[]];
   project: {
-    name: string;
-    package: string;
-    domain: string;
-    tenancy?: "none" | "single" | "multi";
-    languages?: string[];
-    currencies?: string[];
-    frontend_framework?: "nextjs" | "remix" | "vite-react";
-    frontend?: {
-      form_renderer?: "skeleton" | "real";
-    };
-    idempotency?: {
-      ttl_hours?: number;
-    };
-    lineage?: {
-      retention_years?: number;
-    };
-    design?: {
-      primary?: string;
-      accent?: string;
-      font_family?: string;
-      density?: "compact" | "comfortable";
-      radius_scale?: number;
-    };
-    /**
-     * Bundle-level data sensitivity categories applicable to this project.
-     */
-    data_sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
-    /**
-     * Bundle-level compliance regimes this project must satisfy.
-     */
-    compliance?: ("GDPR" | "SOX" | "HIPAA" | "PCI-DSS" | "ISO27001" | "SOC2" | "NIST-800-53" | "CCPA")[];
     /**
      * Human and AI-assisted authoring notes for this project.
      */
     annotations?: {
       [k: string]: unknown;
     };
+    /**
+     * Bundle-level compliance regimes this project must satisfy.
+     */
+    compliance?: ("GDPR" | "SOX" | "HIPAA" | "PCI-DSS" | "ISO27001" | "SOC2" | "NIST-800-53" | "CCPA")[];
+    currencies?: string[];
+    /**
+     * Bundle-level data sensitivity categories applicable to this project.
+     */
+    data_sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
+    design?: {
+      accent?: string;
+      density?: "compact" | "comfortable";
+      font_family?: string;
+      primary?: string;
+      radius_scale?: number;
+    };
+    domain: string;
+    frontend?: {
+      form_renderer?: "skeleton" | "real";
+    };
+    frontend_framework?: "nextjs" | "remix" | "vite-react";
+    idempotency?: {
+      ttl_hours?: number;
+    };
+    languages?: string[];
+    lineage?: {
+      retention_years?: number;
+    };
+    name: string;
+    package: string;
+    tenancy?: "none" | "single" | "multi";
   };
   shared?: {
-    roles?: string[];
-    permissions?: string[];
     entities?: {}[];
+    permissions?: string[];
+    roles?: string[];
   };
-  /**
-   * @minItems 1
-   */
-  jtbds: [Jtbd, ...Jtbd[]];
 }
 export interface Jtbd {
-  id: string;
-  title?: string;
-  version?: string;
-  status?: "draft" | "in_review" | "published" | "deprecated" | "archived";
   actor: Actor;
-  situation: string;
-  motivation: string;
-  outcome: string;
-  /**
-   * @minItems 1
-   */
-  success_criteria: [string, ...string[]];
-  edge_cases?: EdgeCase[];
-  data_capture?: Field[];
-  documents_required?: DocReq[];
-  approvals?: Approval[];
-  sla?: {
-    warn_pct?: number;
-    breach_seconds?: number;
-  };
-  notifications?: Notification[];
-  metrics?: string[];
-  /**
-   * JTBD ids that must be available before this JTBD can run.
-   */
-  requires?: string[];
-  /**
-   * Data sensitivity categories applicable to this JTBD (E-22).
-   */
-  data_sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
-  /**
-   * Compliance regimes this JTBD must satisfy (E-22).
-   */
-  compliance?: ("GDPR" | "SOX" | "HIPAA" | "PCI-DSS" | "ISO27001" | "SOC2" | "NIST-800-53" | "CCPA")[];
   /**
    * Human and AI-assisted authoring notes for this JTBD.
    */
   annotations?: {
     [k: string]: unknown;
   };
+  approvals?: Approval[];
+  /**
+   * Compliance regimes this JTBD must satisfy (E-22).
+   */
+  compliance?: ("GDPR" | "SOX" | "HIPAA" | "PCI-DSS" | "ISO27001" | "SOC2" | "NIST-800-53" | "CCPA")[];
+  data_capture?: Field[];
+  /**
+   * Data sensitivity categories applicable to this JTBD (E-22).
+   */
+  data_sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
+  documents_required?: DocReq[];
+  edge_cases?: EdgeCase[];
+  id: string;
+  metrics?: string[];
+  motivation: string;
+  notifications?: Notification[];
+  outcome: string;
+  /**
+   * JTBD ids that must be available before this JTBD can run.
+   */
+  requires?: string[];
+  situation: string;
+  sla?: {
+    breach_seconds?: number;
+    warn_pct?: number;
+  };
+  status?: "draft" | "in_review" | "published" | "deprecated" | "archived";
+  /**
+   * @minItems 1
+   */
+  success_criteria: [string, ...string[]];
+  title?: string;
+  version?: string;
 }
 export interface Actor {
-  role: string;
   department?: string;
   external?: boolean;
-}
-export interface EdgeCase {
-  id: string;
-  condition: string;
-  handle: "branch" | "reject" | "escalate" | "compensate" | "loop";
-  branch_to?: string;
+  role: string;
 }
 export interface Field {
   id: string;
@@ -143,25 +137,31 @@ export interface Field {
     | "signature"
     | "file";
   label?: string;
-  required?: boolean;
   pii: boolean;
-  validation?: {
-    [k: string]: unknown;
-  };
+  required?: boolean;
   /**
    * Granular sensitivity tags for this field (superset of pii bool, E-22).
    */
   sensitivity?: ("PII" | "PHI" | "PCI" | "secrets" | "regulated")[];
+  validation?: {
+    [k: string]: unknown;
+  };
 }
 export interface DocReq {
-  kind: string;
-  min?: number;
-  max?: number;
-  freshness_days?: number;
   av_required?: boolean;
+  freshness_days?: number;
+  kind: string;
+  max?: number;
+  min?: number;
+}
+export interface EdgeCase {
+  branch_to?: string;
+  condition: string;
+  handle: "branch" | "reject" | "escalate" | "compensate" | "loop";
+  id: string;
 }
 export interface Notification {
-  trigger: "state_enter" | "state_exit" | "sla_warn" | "sla_breach" | "approved" | "rejected" | "escalated";
-  channel: "email" | "sms" | "slack" | "webhook" | "in_app";
   audience: string;
+  channel: "email" | "sms" | "slack" | "webhook" | "in_app";
+  trigger: "state_enter" | "state_exit" | "sla_warn" | "sla_breach" | "approved" | "rejected" | "escalated";
 }
