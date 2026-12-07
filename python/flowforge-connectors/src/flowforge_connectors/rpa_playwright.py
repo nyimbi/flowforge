@@ -27,27 +27,28 @@ class PlaywrightRpaDriver:
             raise ValueError(f"unsupported browser: {browser_name}")
         self._browser_name = browser_name
         self._headless = headless
-        self._pw = playwright_module
-        self._browser: Any | None = None
-        self._context: Any | None = None
-        self._page: Any | None = None
+        self._pw: Any = playwright_module
+        self._pw_handle: Any = None
+        self._browser: Any = None
+        self._context: Any = None
+        self._page: Any = None
 
     async def start(self) -> None:
         if self._page is not None:
             return
         if self._pw is None:
             try:
-                from playwright.async_api import async_playwright
+                from playwright.async_api import async_playwright  # type: ignore[import-not-found]
             except ImportError as exc:  # pragma: no cover - depends on extras
                 raise RpaDriverError(
                     "RPA requires the optional playwright dependency"
                 ) from exc
             self._pw = async_playwright()
-        manager = self._pw
-        starter = manager.start() if hasattr(manager, "start") else manager
+        manager: Any = self._pw
+        starter: Any = manager.start() if hasattr(manager, "start") else manager
         self._pw_handle = starter() if callable(starter) else starter
-        browser_type = await self._pw_handle.__aenter__()
-        browser_launcher = getattr(browser_type, self._browser_name)
+        browser_type: Any = await self._pw_handle.__aenter__()
+        browser_launcher: Any = getattr(browser_type, self._browser_name)
         self._browser = await browser_launcher.launch(headless=self._headless)
         self._context = await self._browser.new_context()
         self._page = await self._context.new_page()
