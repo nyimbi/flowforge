@@ -31,12 +31,15 @@ def test_registry_publishes_only_product_docs():
 
 def test_build_creates_pages_and_assets(tmp_path: Path):
     written = build(out=tmp_path, base="/flowforge/")
-    assert len(written) == 18
+    assert len(written) == 19
     assert (tmp_path / "index.html").exists()
     assert (tmp_path / "404.html").exists()
     assert (tmp_path / "robots.txt").read_text(encoding="utf-8").startswith("User-agent:")
     assert (tmp_path / "assets" / "style.css").exists()
     assert (tmp_path / "assets" / "site.js").exists()
+    assert (tmp_path / "assets" / "screenshots" / "visual-editor.png").exists()
+    gallery = (tmp_path / "screenshots" / "index.html").read_text(encoding="utf-8")
+    assert 'src="/flowforge/assets/screenshots/jtbd-editor.png"' in gallery
 
     home = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert "Why this project exists" in home

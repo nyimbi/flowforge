@@ -29,6 +29,9 @@ Flowforge separates those concerns:
 
 ## What you can build
 
+![FlowForge visual workflow editor](../docs/screenshots/visual-editor.png)
+
+
 - A claims, permitting, or hiring application generated from a JTBD bundle.
 - A durable state machine with fork/join, timers, SLAs, escalation,
   sub-workflows, human tasks, and governed AI steps.

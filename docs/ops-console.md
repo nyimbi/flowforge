@@ -1,5 +1,11 @@
 # Ops console
 
+The console brings instance counts, the human task inbox, the instance
+browser, and stuck work into one operator surface.
+
+![FlowForge operations console](screenshots/ops-console.png)
+
+
 The ops console is a role-aware surface over the runtime and ops APIs. All
 `/ops/*` routes are gated by the `ops.enabled` setting (default false: 404)
 and by the permission for the action. Read-only views require

@@ -3,39 +3,135 @@
     {
       "title": "Get started",
       "pages": [
-        { "slug": "index", "title": "Home", "description": "Why FlowForge exists and what you can build with it", "source": "site-src/index.md" },
-        { "slug": "quickstart", "title": "Quickstart", "description": "Scaffold, generate, validate, and simulate in five minutes", "source": "site-src/quickstart.md" },
-        { "slug": "concepts", "title": "Core concepts", "description": "JTBD bundles, workflow definitions, ports, and the two-phase engine", "source": "site-src/concepts.md" }
+        {
+          "slug": "index",
+          "title": "Home",
+          "description": "Why FlowForge exists and what you can build with it",
+          "source": "site-src/index.md"
+        },
+        {
+          "slug": "quickstart",
+          "title": "Quickstart",
+          "description": "Scaffold, generate, validate, and simulate in five minutes",
+          "source": "site-src/quickstart.md"
+        },
+        {
+          "slug": "concepts",
+          "title": "Core concepts",
+          "description": "JTBD bundles, workflow definitions, ports, and the two-phase engine",
+          "source": "site-src/concepts.md"
+        },
+        {
+          "slug": "screenshots",
+          "title": "Product screenshots",
+          "description": "Real captures of the editor, job map, console, and mobile app",
+          "source": "site-src/screenshots.md"
+        }
       ]
     },
     {
       "title": "Build",
       "pages": [
-        { "slug": "jtbd-guide", "title": "JTBD user guide", "description": "Write and manage jobs-to-be-done bundles", "source": "docs/jtbd-user-guide.md" },
-        { "slug": "generation", "title": "Application generation", "description": "What the deterministic generator emits", "source": "docs/jtbd-generation.md" },
-        { "slug": "workflow-dsl", "title": "Workflow DSL reference", "description": "The authoritative reference for workflow definitions", "source": "docs/workflow-dsl-reference.md" },
-        { "slug": "editor", "title": "Visual editor", "description": "Modelling workflows in the designer", "source": "docs/workflow-ed.md" },
-        { "slug": "mobile-bpmn", "title": "Mobile and BPMN", "description": "Mobile task app and BPMN 2.0 support", "source": "docs/mobile-and-bpmn.md" }
+        {
+          "slug": "jtbd-guide",
+          "title": "JTBD user guide",
+          "description": "Write and manage jobs-to-be-done bundles",
+          "source": "docs/jtbd-user-guide.md"
+        },
+        {
+          "slug": "generation",
+          "title": "Application generation",
+          "description": "What the deterministic generator emits",
+          "source": "docs/jtbd-generation.md"
+        },
+        {
+          "slug": "workflow-dsl",
+          "title": "Workflow DSL reference",
+          "description": "The authoritative reference for workflow definitions",
+          "source": "docs/workflow-dsl-reference.md"
+        },
+        {
+          "slug": "editor",
+          "title": "Visual editor",
+          "description": "Modelling workflows in the designer",
+          "source": "docs/workflow-ed.md"
+        },
+        {
+          "slug": "mobile-bpmn",
+          "title": "Mobile and BPMN",
+          "description": "Mobile task app and BPMN 2.0 support",
+          "source": "docs/mobile-and-bpmn.md"
+        }
       ]
     },
     {
       "title": "Run",
       "pages": [
-        { "slug": "scheduler", "title": "Scheduler", "description": "Durable triggers, timers, and misfire policy", "source": "docs/scheduler.md" },
-        { "slug": "tasks", "title": "Human tasks", "description": "Inbox, delegation, and completion", "source": "docs/tasks.md" },
-        { "slug": "subworkflows", "title": "Sub-workflows", "description": "Child processes, mapping, and close policies", "source": "docs/subworkflows.md" },
-        { "slug": "ai-execution", "title": "AI execution", "description": "Governed AI steps, review gates, and replay", "source": "docs/ai-execution.md" },
-        { "slug": "ai-design", "title": "AI design assist", "description": "AI-assisted process drafting and linting", "source": "docs/ai-design-assist.md" },
-        { "slug": "deployments", "title": "Definition deployments", "description": "Gated rollouts with blue/green and canary split", "source": "docs/deployments.md" },
-        { "slug": "process-intelligence", "title": "Process intelligence", "description": "Mining, custom KPIs, and prediction", "source": "docs/process-intelligence.md" },
-        { "slug": "integrations", "title": "Integrations", "description": "OCR, iPaaS, RPA, OIDC federation, MCP", "source": "docs/integrations-p3.md" }
+        {
+          "slug": "scheduler",
+          "title": "Scheduler",
+          "description": "Durable triggers, timers, and misfire policy",
+          "source": "docs/scheduler.md"
+        },
+        {
+          "slug": "tasks",
+          "title": "Human tasks",
+          "description": "Inbox, delegation, and completion",
+          "source": "docs/tasks.md"
+        },
+        {
+          "slug": "subworkflows",
+          "title": "Sub-workflows",
+          "description": "Child processes, mapping, and close policies",
+          "source": "docs/subworkflows.md"
+        },
+        {
+          "slug": "ai-execution",
+          "title": "AI execution",
+          "description": "Governed AI steps, review gates, and replay",
+          "source": "docs/ai-execution.md"
+        },
+        {
+          "slug": "ai-design",
+          "title": "AI design assist",
+          "description": "AI-assisted process drafting and linting",
+          "source": "docs/ai-design-assist.md"
+        },
+        {
+          "slug": "deployments",
+          "title": "Definition deployments",
+          "description": "Gated rollouts with blue/green and canary split",
+          "source": "docs/deployments.md"
+        },
+        {
+          "slug": "process-intelligence",
+          "title": "Process intelligence",
+          "description": "Mining, custom KPIs, and prediction",
+          "source": "docs/process-intelligence.md"
+        },
+        {
+          "slug": "integrations",
+          "title": "Integrations",
+          "description": "OCR, iPaaS, RPA, OIDC federation, MCP",
+          "source": "docs/integrations-p3.md"
+        }
       ]
     },
     {
       "title": "Deploy",
       "pages": [
-        { "slug": "self-hosting", "title": "Self-hosting", "description": "Docker Compose, Kubernetes, and Helm", "source": "docs/saas-deployment.md" },
-        { "slug": "ops-console", "title": "Operations console", "description": "The React operator surface", "source": "docs/ops-console.md" }
+        {
+          "slug": "self-hosting",
+          "title": "Self-hosting",
+          "description": "Docker Compose, Kubernetes, and Helm",
+          "source": "docs/saas-deployment.md"
+        },
+        {
+          "slug": "ops-console",
+          "title": "Operations console",
+          "description": "The React operator surface",
+          "source": "docs/ops-console.md"
+        }
       ]
     }
   ]

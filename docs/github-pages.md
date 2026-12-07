@@ -36,6 +36,22 @@ The build is deterministic: the same sources and base path always produce
 identical bytes. `tests/audit_2026/test_site_build.py` checks the curated
 set, link rewriting, page assets, and determinism.
 
+## Product screenshots
+
+Real UI captures live in `docs/screenshots/`. They are produced by mounting
+the actual React components in Chromium with Playwright:
+
+```bash
+cd tests/visual_regression
+node capture_docs_screenshots.mjs
+```
+
+The harness at `tests/visual_regression/docs-harness/` mounts the designer,
+JTBD editor, job map, operations console, and mobile inbox. The builder
+copies the PNGs into `site/assets/screenshots/` and rewrites Markdown image
+links to match the configured base path. Do not hand-edit these images;
+regenerate them when the UI changes.
+
 ## Deployment
 
 `.github/workflows/pages.yml` runs on changes to the site sources and on

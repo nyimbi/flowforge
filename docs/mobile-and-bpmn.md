@@ -2,6 +2,11 @@
 
 ## Mobile task app
 
+The offline task inbox is installable as a progressive web app.
+
+![FlowForge mobile task app](screenshots/mobile-tasks.png)
+
+
 `js/flowforge-mobile` is an installable PWA (manifest + SVG icon + service
 worker) with an offline-first human task inbox:
 

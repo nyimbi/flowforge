@@ -11,7 +11,8 @@
 		"test:browser-full-stack": "playwright test --project=browser-full-stack",
 		"test:playwright": "playwright test",
 		"update-baselines": "UPDATE_BASELINES=1 playwright test",
-		"typecheck": "tsc --noEmit"
+		"typecheck": "tsc --noEmit",
+		"capture:docs": "node capture_docs_screenshots.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.47.0",

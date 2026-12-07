@@ -98,6 +98,15 @@ def _flatten(pages: list[Any]) -> list[dict[str, Any]]:
 
 
 def _rewrite_links(markdown: str, source: Path, path_to_slug: dict[str, str], base: str) -> str:
+    def replace_image(match: re.Match[str]) -> str:
+        alt, target = match.groups()
+        if "screenshots/" not in target:
+            return match.group(0)
+        filename = Path(target.split("#")[0].split("?")[0]).name
+        return f"![{alt}]({base}assets/screenshots/{filename})"
+
+    markdown = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", replace_image, markdown)
+
     def replace(match: re.Match[str]) -> str:
         label, target, closing = match.groups()
         path_part, _, anchor = target.partition("#")
@@ -161,6 +170,10 @@ def build(*, out: Path, base: str, root: Path = ROOT) -> list[str]:
     (out / "assets").mkdir(exist_ok=True)
     for name in ("style.css", "site.js"):
         (out / "assets" / name).write_bytes((ASSETS / name).read_bytes())
+    screenshot_dir = out / "assets" / "screenshots"
+    screenshot_dir.mkdir(exist_ok=True)
+    for image in sorted((root / "docs" / "screenshots").glob("*.png")):
+        (screenshot_dir / image.name).write_bytes(image.read_bytes())
 
     search_entries = [
         {

@@ -266,6 +266,16 @@ article code {
   font-family: var(--mono);
   font-size: 0.86em;
 }
+article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 24px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  background: var(--surface);
+}
 article pre {
   position: relative;
   margin: 20px 0;

@@ -1,0 +1,47 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: #f7f9fb;
+  color: #16202e;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.shell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 56px;
+  padding: 0 20px;
+  background: #ffffff;
+  border-bottom: 1px solid #e3e8ee;
+}
+.shell-brand { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+.shell-tag { color: #5d6b7d; font-size: 12px; }
+.shell-body { flex: 1; min-height: 0; overflow: auto; padding: 20px; }
+.shell-body.tight { padding: 0; }
+.designer-shell { height: calc(100vh - 96px); min-height: 620px; }
+.jtbd-shell { max-width: 1200px; margin: 0 auto; }
+.jobmap-shell { max-width: 1280px; margin: 0 auto; background: #ffffff; border: 1px solid #e3e8ee; border-radius: 12px; padding: 16px; }
+.ops-shell { max-width: 1200px; margin: 0 auto; display: grid; gap: 16px; }
+.ops-card { background: #ffffff; border: 1px solid #e3e8ee; border-radius: 12px; padding: 16px; }
+.mobile-shell { width: 390px; margin: 0 auto; background: #ffffff; min-height: 760px; border-radius: 18px; overflow: hidden; box-shadow: 0 12px 40px rgba(18,32,47,.12); }
+.mobile-shell main { padding: 18px; }
+.mobile-shell button {
+  margin: 8px 8px 0 0;
+  padding: 8px 14px;
+  border: 1px solid #0f6f74;
+  border-radius: 8px;
+  background: #0f6f74;
+  color: #ffffff;
+  font-size: 13px;
+}
+.mobile-shell li { padding: 12px 0; border-bottom: 1px solid #e3e8ee; }
+.mobile-shell h2, .mobile-shell p { margin: 4px 0; }
+
+.ops-card table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ops-card caption { text-align: left; color: #5d6b7d; font-size: 12px; font-weight: 600; padding-bottom: 8px; }
+.ops-card th, .ops-card td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #e3e8ee; }
+.ops-card th { color: #5d6b7d; font-size: 12px; }
+.ops-card select { border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 6px; font-size: 12px; }
+.ops-card [role="status"] { color: #5d6b7d; font-size: 12px; }

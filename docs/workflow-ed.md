@@ -1,8 +1,14 @@
-# Workflow Designer — Capability Spec
+# Workflow designer: capability spec
 
-## 1. Definition Model (what you build)
+The designer renders a workflow definition as an editable canvas with a
+node palette, property panel, validation, simulation, and diff views.
 
-### Steps / States
+![FlowForge visual workflow editor](screenshots/visual-editor.png)
+
+
+## 1. Definition model (what you build)
+
+### Steps and states
 - Named state with label, kind (entry, normal, branch, parallel-fork, parallel-join, terminal-success, terminal-fail, manual-review, automated-task, signal-wait, timer-wait)
 - Optional UI hints: color, icon, swimlane (role/department), grid position
 - State-level metadata: description, help text, owner-role, tags
@@ -12,7 +18,7 @@
 - Retry policy: on transient failure, max-attempts + backoff
 - Sub-workflow embedding (call another workflow def, await completion, map outputs)
 
-### Transitions / Edges
+### Transitions and edges
 - From-state → To-state with named event (e.g., `submit`, `approve`)
 - Trigger kinds: user-action, system-event (cron/webhook/queue), timer (sla-elapsed), signal (external), guard-passed, gate-cleared
 - Guards: predicate expressions over instance.context, parties, role, time, custom Python/JS hook
@@ -40,7 +46,7 @@
 - Multi-step: tier 1 → tier 2 → tier 3 with separate SLAs each
 - Suppress conditions: vacation, business-hours-only, throttle limits
 
-### Document Requirements
+### Document requirements
 - Required document kinds per state (or per transition)
 - Cardinality: exactly-N, at-least-N, optional
 - Classification rules: required tags/types, freshness (≤ N days old), signed-by
@@ -69,7 +75,7 @@
 - Override by ops/operator
 - Conflict-of-interest filters (delegate cannot be related party)
 
-### Forms / Data Capture
+### Forms and data capture
 - Form schema bound to state or transition (JSON-schema or form-builder)
 - Fields: scalar, enum, party-picker, document-picker, date, money, repeater
 - Conditional fields, computed fields
@@ -86,14 +92,14 @@
 - Deduplication, throttling, quiet-hours, locale, timezone
 - Acknowledgement requirements (signed-read receipt for compliance)
 
-### Timers / SLAs
+### Timers and SLAs
 - SLA per state (warning at X%, breach at 100%, critical at Y%)
 - Business calendar (skip weekends/holidays per tenant)
-- Pause/resume with reason (existing pause clock — extend)
+- Pause/resume with reason (existing pause clock - extend)
 - Schedule-relative deadlines (e.g., "due 5 business days from policy effective date")
 - Recurring timers (re-evaluate every N hours)
 
-### Variables / Context Schema
+### Variables and context schema
 - Typed instance context (JSON-schema)
 - Computed expressions (read-only derived fields)
 - Variable scoping: workflow-global, per-state, per-transition
@@ -112,7 +118,7 @@
 - Comments / annotations / sticky notes
 - Versioned snapshots with named labels
 
-### Property Panel
+### Property panel
 - Context-sensitive: clicking node/edge shows its properties
 - Sectioned: basics, gates, documents, checklists, delegations, notifications, timers, variables
 - Inline validation against the schema
@@ -126,7 +132,7 @@
 - Lint rules: naming conventions, SLA sanity (≥ 1 min, ≤ 90 days), max graph fan-out, unused variables
 - Cross-version compatibility check (instances on prior version still completable)
 
-### Simulation / Test Harness
+### Simulation and test harness
 - Walk-through: pick a path, see context mutations, gate evaluations, generated notifications
 - Test cases: stored input contexts + expected end state, replay on every change
 - Fault injection: simulate gate-fail, doc-missing, sla-breach, delegation-expired
@@ -141,21 +147,21 @@
 - Tag releases (semver or date)
 - Pin instance migrations: which old instances auto-upgrade vs stay on old version
 
-### No-Code Form Builder
+### No-code form builder
 - Visual drag-drop palette of field widgets onto a form canvas
 - Field widgets: text, textarea, number, money, date, datetime, time, boolean (toggle/checkbox), enum (radio/select/segmented), multi-select (chip/checkbox group), file-upload, signature, rich-text, party-picker, document-picker, address, phone, email, URL, color, percentage, JSON, hidden
 - Layout primitives: section, fieldset, tab, accordion, two-column, repeater (array of sub-form), conditional group, divider, heading, help-text card
 - Per-field properties panel: label, key, placeholder, default value, required flag, read-only flag, hidden flag, help text, validation rules, format mask, prefix/suffix, min/max/step, regex, custom error messages, locale formatting
-- Conditional logic: show/hide field, require field, set value, disable field — based on boolean expression over other fields' values, instance.context, role, party kind
+- Conditional logic: show/hide field, require field, set value, disable field - based on boolean expression over other fields' values, instance.context, role, party kind
 - Computed fields: read-only, formula evaluated client-side and re-validated server-side (e.g., `total = price * qty * (1 + tax_rate)`)
-- Lookup fields: query an external source (parties, prior workflow output, FX rate, REST endpoint) — debounced, cacheable, with loading + empty + error states
+- Lookup fields: query an external source (parties, prior workflow output, FX rate, REST endpoint) - debounced, cacheable, with loading + empty + error states
 - Cross-field validation: declarative rules at form level (e.g., `end_date > start_date`, `at_least_one_of(phone, email)`)
 - Async validation: server-call debounced (uniqueness check, fraud-score, sanctions match)
 - Pre-population: from instance.context, prior step output, party record, query string
 - Localisation: per-field translations, RTL support, locale-aware number/date formatting
-- Accessibility: WCAG 2.2 AA — label associations, ARIA, keyboard nav, focus management, screen-reader announcements
+- Accessibility: WCAG 2.2 AA - label associations, ARIA, keyboard nav, focus management, screen-reader announcements
 - Form preview: live render alongside the editor with mock context
-- Theming: tenant brand tokens applied (colors, fonts, spacing) — read-only at form level
+- Theming: tenant brand tokens applied (colors, fonts, spacing) - read-only at form level
 - Versioning: form definitions versioned with the workflow def (no separate lifecycle)
 - Output binding: namespaced into `instance.context` (e.g., form `intake_v1` writes to `context.intake_v1.*`)
 - Schema export: emit JSON-schema for backend validation; emit TypeScript types for codegen
@@ -163,7 +169,7 @@
 - Storage: persisted as JSON `form_spec` blob; rendered by a single `FormRenderer` component on the frontend (read by the public portal too)
 - Testing: form renderer has snapshot tests + property-based tests for conditional/computed paths
 
-### Templates / Reusable Components
+### Templates and reusable components
 - Library of pre-built fragments (4-eyes-approval, KYC-block, document-collection-checklist)
 - Parameterised: drop a fragment, fill in slots
 - Tenant-private templates + operator-shared templates
@@ -179,12 +185,12 @@
 ## 3. Lifecycle (definition states)
 
 ### States
-- `draft` — editable, never executed
-- `in_review` — frozen for editing, awaiting approval
-- `published` — immutable, instantiable, default for new instances
-- `deprecated` — instances continue but no new starts allowed
-- `archived` — read-only, hidden from list, retained for audit
-- `superseded` — replaced by a newer version
+- `draft` - editable, never executed
+- `in_review` - frozen for editing, awaiting approval
+- `published` - immutable, instantiable, default for new instances
+- `deprecated` - instances continue but no new starts allowed
+- `archived` - read-only, hidden from list, retained for audit
+- `superseded` - replaced by a newer version
 
 ### Transitions
 - create → draft
@@ -202,19 +208,19 @@
 - Compatibility rules per change kind (e.g., adding states is minor, removing is major)
 - Migration scripts for in-flight instances on minor bumps
 
-## 4. Runtime / Execution
+## 4. Runtime and execution
 
 ### Engine
 - Existing engine is the foundation; needs: event-driven loop, signal handling, parallel-state coordination, sub-workflow invocation
 - Idempotent transition events (deduplicate by event_id)
-- At-least-once delivery of side effects with outbox (already built — reuse)
+- At-least-once delivery of side effects with outbox (already built - reuse)
 - Compensation actions (saga pattern) on rollback
 - Snapshotting for long-running instances
 
 ### APIs
 - REST + WebSocket
 - Start instance (POST /workflows/{key}/instances) with initial context
-- Send event (POST /instances/{id}/events) — fires a transition
+- Send event (POST /instances/{id}/events) - fires a transition
 - Query state (GET /instances/{id}) with full audit trail
 - Subscribe to events (WS /instances/{id}/stream)
 - Bulk operations: bulk-reassign, bulk-pause, bulk-cancel
@@ -225,7 +231,7 @@
 - Tenant RLS: instances scoped, no cross-tenant reads
 - Operator override path with audit
 
-## 5. Monitoring / Reporting
+## 5. Monitoring and reporting
 
 ### Per-Instance
 - Visual current-state highlight on the def graph
@@ -236,7 +242,7 @@
 - Predicted completion time (based on historical avg)
 - "Why am I stuck?" diagnosis (which gate, which doc, which approval)
 
-### Aggregate Dashboards
+### Aggregate dashboards
 - Funnel: instances entering vs completing per state
 - Bottleneck heatmap (avg dwell time per state)
 - SLA breach rate over time
@@ -257,9 +263,9 @@
 - Anomaly detection (volume drop, latency spike)
 - Routing to on-call
 
-## 6. Governance / Audit
+## 6. Governance and audit
 
-### Audit Trail
+### Audit trail
 - Every definition edit: who, when, what changed (diff)
 - Every instance event: who fired, what context was at that time
 - Tamper-evident hash chain (already built in audit table)
@@ -274,7 +280,7 @@
 - Data-residency tagging
 - Right-to-erasure compatible (link instance to data subject)
 
-### Access Control
+### Access control
 - Role-based: who can view, edit, publish, archive, instantiate, override
 - Per-definition ACL on top of role
 - Operator unlock for emergencies (with required reason)
@@ -289,7 +295,7 @@
 
 ### Outbound
 - Webhooks per event kind (configurable subscriptions)
-- Outbox-backed (already built) — at-least-once
+- Outbox-backed (already built) - at-least-once
 - Templated payloads with HMAC signing
 - Retry + DLQ
 - Per-tenant rate limiting
@@ -319,7 +325,7 @@
 - Storybook for editor components
 - Test harness with snapshot comparison
 
-## 10. Migration Path (existing → new)
+## 10. Migration path (existing to new)
 
 - All 23 Python defs survive: codify a JSON-schema reflection that emits equivalent JSON
 - Parallel runtime: new defs run on JSON engine, old defs run on Python engine, both write same workflow_instances/events tables

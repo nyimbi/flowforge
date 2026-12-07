@@ -1,5 +1,15 @@
 # JTBD User Guide
 
+The JTBD editor combines a dependency job map with an authoring panel and
+inline validation. Selecting a job opens its metadata form.
+
+![FlowForge JTBD editor](screenshots/jtbd-editor.png)
+
+The same bundle can be replayed as a firing trace.
+
+![JTBD job map and replay](screenshots/jobmap.png)
+
+
 This guide explains how to write, review, generate, and maintain Flowforge JTBD
 (jobs-to-be-done) bundles, and how to use the visual workflow editor after a
 bundle has generated a workflow definition.
@@ -36,7 +46,7 @@ uv sync
 uv run flowforge --help
 ```
 
-## Start From the Tutorial
+## Start from the tutorial
 
 ```bash
 uv run flowforge tutorial --out /tmp/flowforge-demo --no-pause
@@ -125,7 +135,7 @@ jtbds:
 `project.package` and each `jtbds[].id` must:
 
 - start with an ASCII lowercase letter;
-- contain only ASCII lowercase letters, digits, and underscores.
+- contain only ASCII lowercase letters, digits, and U+005F.
 
 Good:
 
@@ -403,7 +413,7 @@ uv run pytest python/flowforge-cli/tests/test_jtbd_generators.py -q
 uv run pytest tests/audit_2026 -q --tb=short
 ```
 
-## Use the Visual Workflow Editor
+## Use the visual workflow editor
 
 The visual editor edits workflow definitions and form specs after generation.
 It is packaged as `@flowforge/designer` under
@@ -484,7 +494,7 @@ Example with diff:
 />
 ```
 
-### Read Changes From the Store
+### Read changes from the store
 
 The store is Zustand-based. Host applications can subscribe to workflow and
 form changes and persist them through their own API.
