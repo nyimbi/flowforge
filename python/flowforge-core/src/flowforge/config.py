@@ -95,6 +95,7 @@ class RuntimeConfig:
 	entity_registry: Any = None
 	tracing: Any = None
 	webhook: Any = None
+	telemetry: Any = None
 	analytics: Any = None
 	task_inbox: Any = None
 	ai: Any = None
