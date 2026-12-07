@@ -60,3 +60,13 @@ with a live counter. The loading state is announced with `role="status"`.
 Apply is a real button, reachable by keyboard and disabled on validation
 errors. The panel passes axe with zero serious or critical violations in the
 host test suite.
+
+## Embedding capability
+
+`LlmProvider` declares `supports_capability(LlmCapability.EMBED)`. The Claude
+adapter returns false for embeddings because it has no first-party embedding
+API; its `embed` method keeps raising a descriptive error. Semantic search
+uses `OpenAiEmbeddingProvider` from `ports/embedding_openai.py`, which returns
+validated finite vectors and reports `openai:<model>` as its model id. The
+recommender's offline bag-of-words provider remains available when no vector
+provider is configured.

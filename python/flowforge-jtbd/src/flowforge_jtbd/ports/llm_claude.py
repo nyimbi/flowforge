@@ -61,6 +61,13 @@ class LlmProviderClaude:
         self._client = resolved_client
         self._model = model
 
+    def supports_capability(self, capability: Any) -> bool:
+        from .llm import LlmCapability
+
+        return capability in {
+            LlmCapability.GENERATE, LlmCapability.STREAM,
+        }
+
     async def generate(
         self,
         prompt: str,

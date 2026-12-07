@@ -16,7 +16,35 @@ duck-typed fake and ``isinstance(fake, LlmProvider)`` returns ``True``.
 
 from __future__ import annotations
 
-from typing import AsyncIterator, Protocol, runtime_checkable
+from enum import Enum
+from typing import Any, AsyncIterator, Protocol, runtime_checkable
+
+
+class LlmCapability(Enum):
+    GENERATE = "generate"
+    EMBED = "embed"
+    STREAM = "stream"
+
+
+@runtime_checkable
+class VectorEmbeddingProvider(Protocol):
+    """A provider that can produce vectors for semantic search."""
+
+    async def embed(self, text: str) -> list[float]: ...
+
+    def embedding_model_id(self) -> str: ...
+
+
+def supports_capability(provider: Any, capability: LlmCapability) -> bool:
+    """Explicit feature test; never infer embedding support from `embed` alone.
+
+    A provider may declare `embed` and still refuse it (the Claude adapter
+    does), so the capability flag is authoritative.
+    """
+    check = getattr(provider, "supports_capability", None)
+    if check is None:
+        return isinstance(provider, VectorEmbeddingProvider)
+    return bool(check(capability))
 
 
 class LlmProviderError(RuntimeError):
