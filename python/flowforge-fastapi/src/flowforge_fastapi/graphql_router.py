@@ -68,9 +68,11 @@ class Query:
 class Mutation:
     @strawberry.field
     async def fire(self, info: strawberry.Info, instance_id: str, input: FireInput) -> Instance:
+        raw_payload = input.payload
+        payload = raw_payload if isinstance(raw_payload, dict) else {}
         result = await info.context["store"].fire(
             instance_id, event="fire", tenant_id=info.context["tenant_id"],
-            payload=dict(input.payload or {}),
+            payload=payload,
         )
         return Instance(id=result["id"], def_key=result["def_key"], state=result["state"])
 
