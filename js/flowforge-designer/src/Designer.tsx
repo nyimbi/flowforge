@@ -26,6 +26,7 @@ import { useStore } from "zustand";
 import "reactflow/dist/style.css";
 
 import { DiffViewer } from "./DiffViewer.js";
+import { VersioningPanel } from "./VersioningPanel.js";
 import { RuntimeOverview } from "./RuntimeOverview.js";
 import { mapKey } from "./modeller/keyboard.js";
 import { permissionsForRole, type RolePermissions } from "./roles.js";
@@ -111,6 +112,7 @@ export interface DesignerProps {
 	 * Fetch the overview from the host when the overview tab opens. Pass `workflowKey`
 	 * to scope the figures to one workflow. `fetch` defaults to the global fetch.
 	 */
+	versioningApi?: import("./VersioningPanel.js").VersioningApi;
 	runtime?: {
 		baseUrl: string;
 		workflowKey?: string;
@@ -978,6 +980,7 @@ export const Designer = ({
 	roles,
 	runtimeSummary,
 	runtime,
+	versioningApi,
 }: DesignerProps): JSX.Element => {
 	const permissions = roles ? permissionsForRole(roles, role) : permissionsProp;
 	const readOnly = readOnlyProp || permissions?.edit === false;
@@ -1313,6 +1316,7 @@ export const Designer = ({
 			className={rootClassName}
 			style={style}
 		>
+			{versioningApi ? <VersioningPanel api={versioningApi} /> : null}
 			{readOnly ? (
 				<p role="status" data-testid="designer-readonly" style={{ margin: 0, padding: "6px 10px", fontSize: 12, background: "#fff7ed", color: "#92400e" }}>
 					Read-only: you can view this workflow but not change it.

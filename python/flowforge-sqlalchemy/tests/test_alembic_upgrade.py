@@ -380,3 +380,30 @@ def test_r14_research_sus_migration(monkeypatch: pytest.MonkeyPatch) -> None:
 	calls.clear()
 	migration.downgrade()
 	assert calls == ["workflow_research_sus"]
+
+
+def test_r17_i18n_catalog_migration(monkeypatch: pytest.MonkeyPatch) -> None:
+	"""r17 chains from r16 and creates the i18n catalog table."""
+	import importlib
+
+	migration = importlib.import_module(
+		"flowforge_sqlalchemy.alembic_bundle.versions.r17_i18n_catalog"
+	)
+	calls: list[str] = []
+
+	class FakeOp:
+		@staticmethod
+		def create_table(name: str, *columns: Any, **kwargs: Any) -> None:
+			calls.append(name)
+
+		@staticmethod
+		def drop_table(name: str) -> None:
+			calls.append(name)
+
+	monkeypatch.setattr(migration, "op", FakeOp)
+	assert migration.down_revision == "r16_key_metadata"
+	migration.upgrade()
+	assert calls == ["i18n_catalog"]
+	calls.clear()
+	migration.downgrade()
+	assert calls == ["i18n_catalog"]
